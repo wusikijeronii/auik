@@ -208,7 +208,7 @@ namespace auik
 
     void DockLayout::add_child(DockLayoutNodeID node, Widget *child, ChildLayoutFlags layout)
     {
-        assert(child && "child is null");
+        ACUL_ASSERT(child && "child is null");
         Item item{};
         item.widget = child;
         item.layout = layout;

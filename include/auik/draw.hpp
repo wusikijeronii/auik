@@ -2,7 +2,6 @@
 
 #include <acul/type_traits.hpp>
 #include <acul/enum.hpp>
-#include <assert.h>
 #include <acul/scalars.hpp>
 #include "detail/context.hpp"
 
@@ -105,7 +104,7 @@ namespace auik
 
     inline DrawDataID push_data_to_stream(DrawStream *stream, void *data)
     {
-        assert(stream && stream->push_data_to_stream && data);
+        ACUL_ASSERT(stream && stream->push_data_to_stream && data);
         return stream->push_data_to_stream(stream, data);
     }
 
@@ -113,14 +112,14 @@ namespace auik
                                           DrawDataID *out_draw_ids = nullptr)
     {
         if (count == 0) return;
-        assert(stream && "stream is null");
-        assert(stream->push_data_batch_to_stream && "batch push is not configured for this stream");
+        ACUL_ASSERT(stream && "stream is null");
+        ACUL_ASSERT(stream->push_data_batch_to_stream && "batch push is not configured for this stream");
         stream->push_data_batch_to_stream(stream, data, count, out_draw_ids);
     }
 
     inline void update_data_in_stream(DrawStream *stream, DrawDataID draw_data_id, void *data)
     {
-        assert(stream && stream->update_data_in_stream && data);
+        ACUL_ASSERT(stream && stream->update_data_in_stream && data);
         stream->update_data_in_stream(stream, draw_data_id, data);
     }
 
@@ -128,37 +127,37 @@ namespace auik
                                             u32 count)
     {
         if (count == 0) return;
-        assert(stream && "stream is null");
-        assert(draw_data_ids && "draw_data_ids is null");
-        assert(data && "data is null");
-        assert(stream->update_data_batch_in_stream && "batch update is not configured for this stream");
+        ACUL_ASSERT(stream && "stream is null");
+        ACUL_ASSERT(draw_data_ids && "draw_data_ids is null");
+        ACUL_ASSERT(data && "data is null");
+        ACUL_ASSERT(stream->update_data_batch_in_stream && "batch update is not configured for this stream");
         stream->update_data_batch_in_stream(stream, draw_data_ids, data, count);
     }
 
     inline void invalidate_data_batch_in_stream(DrawStream *stream, const DrawDataID *draw_data_ids, u32 count)
     {
         if (count == 0) return;
-        assert(stream && "stream is null");
-        assert(draw_data_ids && "draw_data_ids is null");
-        assert(stream->invalidate_data_batch_in_stream && "batch invalidate is not configured for this stream");
+        ACUL_ASSERT(stream && "stream is null");
+        ACUL_ASSERT(draw_data_ids && "draw_data_ids is null");
+        ACUL_ASSERT(stream->invalidate_data_batch_in_stream && "batch invalidate is not configured for this stream");
         stream->invalidate_data_batch_in_stream(stream, draw_data_ids, count);
     }
 
     inline void render_stream(DrawStream &stream, void *render_ctx)
     {
-        assert(stream.render);
+        ACUL_ASSERT(stream.render);
         stream.render(&stream, render_ctx, detail::get_context().gpu_ctx);
     }
 
     inline void clear_draw_stream(DrawStream *stream, u32 frame_id)
     {
-        assert(stream && stream->clear);
+        ACUL_ASSERT(stream && stream->clear);
         stream->clear(stream, frame_id);
     }
 
     inline void destroy_draw_stream(DrawStream *stream)
     {
-        assert(stream && stream->destroy);
+        ACUL_ASSERT(stream && stream->destroy);
         stream->destroy(stream);
     }
 
@@ -180,7 +179,7 @@ namespace auik
     {
         auto &ctx = detail::get_context();
         auto *gpu = ctx.gpu_ctx;
-        assert(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
         detail::RectData snapped_rect = rect;
         snapped_rect.bounds = detail::snap_rect_to_pixel_grid(rect.bounds);
         const bool force_draw_recreate = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
@@ -201,7 +200,7 @@ namespace auik
         if (hit_id == AUIK_INVALID_DRAW_DATA_ID) return false;
         auto &ctx = detail::get_context();
         auto *gpu = ctx.gpu_ctx;
-        assert(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
         detail::RectData hidden_rect{};
         const bool force_draw_recreate = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
         if (force_draw_recreate) hit_id = detail::push_hit_rect(gpu, hidden_rect);

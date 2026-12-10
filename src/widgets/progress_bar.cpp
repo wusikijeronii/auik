@@ -155,7 +155,7 @@ namespace auik
         set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
         set_layout_size(body_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "ProgressBar must have parent");
+        ACUL_ENSURE(parent() && "ProgressBar must have parent");
         set_clip_id(parent()->content_clip_id());
         rebuild_cached_visuals();
     }
@@ -171,7 +171,7 @@ namespace auik
 
     void ProgressBar::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "ProgressBar must have parent");
+        ACUL_ENSURE(parent() && "ProgressBar must have parent");
         set_clip_id(parent()->content_clip_id());
         rebuild_cached_visuals();
     }

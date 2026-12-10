@@ -5,7 +5,6 @@
 #include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/root_registration.hpp>
-#include <cstdio>
 
 
 namespace auik
@@ -89,24 +88,6 @@ namespace auik
             *entry.live = false;
         }
 
-        bool visibility_changed(Widget *widget)
-        {
-            auto &entry = *state(widget);
-            if (widget->is_visible())
-            {
-                if (entry.registered) detail::acquire_global_depth(entry.depth);
-                return false;
-            }
-            detail::dismiss_owned_windows(widget);
-            if (!is_overlay_window(widget))
-            {
-                detail::release_global_depth(entry.depth);
-                return false;
-            }
-            remove_overlay_window(widget);
-            return true;
-        }
-
         RuntimeState &ensure_state(Widget *widget)
         {
             if (auto *entry = state(widget)) return *entry;
@@ -125,7 +106,6 @@ namespace auik
             bind.on_attach_fn = attached;
             bind.on_detach_fn = detached;
             bind.on_destroy_fn = detached;
-            bind.on_visibility_fn = visibility_changed;
             return *entry;
         }
 
@@ -135,11 +115,6 @@ namespace auik
             // Ancestors only need to dismiss descendants, not their own depth UD.
             if (!bind.on_detach_fn) bind.on_detach_fn = detail::dismiss_owned_windows;
             if (!bind.on_destroy_fn) bind.on_destroy_fn = detail::dismiss_owned_windows;
-            if (!bind.on_visibility_fn)
-                bind.on_visibility_fn = [](Widget *owner) {
-                    if (!owner->is_visible()) detail::dismiss_owned_windows(owner);
-                    return false;
-                };
         }
 
         RuntimeState *resolve_root(Widget *owner)
@@ -161,7 +136,7 @@ namespace auik
         void configure(Widget *widget, RuntimeState &root, Widget *owner, DepthZone zone)
         {
             auto &entry = ensure_state(widget);
-            assert(!entry.registered);
+            ACUL_ASSERT(!entry.registered);
             *entry.live = false;
             entry.live = acul::make_shared<bool>(true);
             entry.root = &root;
@@ -332,12 +307,30 @@ namespace auik
         compact_children(root);
     }
 
+    bool detail::sync_registered_visibility(Widget *widget)
+    {
+        auto *entry = state(widget);
+        if (widget->is_visible())
+        {
+            if (entry && entry->registered) detail::acquire_global_depth(entry->depth);
+            return false;
+        }
+        detail::dismiss_owned_windows(widget);
+        if (!entry) return false;
+        if (!is_overlay_window(widget))
+        {
+            detail::release_global_depth(entry->depth);
+            return false;
+        }
+        remove_overlay_window(widget);
+        return true;
+    }
+
     void detail::defer_widget_update(Widget *widget, acul::unique_function<void()> update)
     {
-        auto &bind = widget->bind();
-        if (!bind.pending_update_live || !*bind.pending_update_live)
-            bind.pending_update_live = acul::make_shared<bool>(true);
-        auto live = bind.pending_update_live;
+        auto &token = widget->_deferred_update_live;
+        if (!token || !*token) token = acul::make_shared<bool>(true);
+        auto live = token;
         get_context().disposal_queue.emplace([live, update = acul::move(update)]() mutable {
             if (*live) update();
         });

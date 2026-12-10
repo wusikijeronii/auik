@@ -944,7 +944,7 @@ namespace auik
         {
             auto style = make_style({{ rule.extra_storage_size }});
             {{ rule.style }};
-            theme->add_style({{ rule.tag_macro }}, std::move(style){% if rule.state %}, {{ rule.state }}{% endif %});
+            theme->add_style({{ rule.tag_macro }}, acul::move(style){% if rule.state %}, {{ rule.state }}{% endif %});
         }
 {% endfor %}
         return theme;

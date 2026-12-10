@@ -554,8 +554,8 @@ namespace auik
     void Dockspace::add_window(DockNodeID node, Window *window)
     {
         auto *n = get_node(node);
-        ACUL_ASSERT(n && "dock node is invalid");
-        assert(window && "window is null");
+        ACUL_ENSURE(n && "dock node is invalid");
+        ACUL_ASSERT(window && "window is null");
         auto *previous = active_window(*n);
         n->undocked_bounds.push_back(window->bounds());
         attach_window(window);

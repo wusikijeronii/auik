@@ -87,7 +87,7 @@ namespace auik
         set_position(pos);
         set_layout_size(widget_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "RadioButton must have parent");
+        ACUL_ENSURE(parent() && "RadioButton must have parent");
         set_clip_id(parent()->content_clip_id());
 
         const amal::vec2 background_size = resolve_background_size(background_style);
@@ -108,7 +108,7 @@ namespace auik
 
     void RadioButton::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "RadioButton must have parent");
+        ACUL_ENSURE(parent() && "RadioButton must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_background_draw, &_indicator_draw};
         invalidate_hit_rect_batch(hit_ids, 2);

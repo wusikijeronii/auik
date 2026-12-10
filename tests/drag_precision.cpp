@@ -1,6 +1,5 @@
 #include <auik/auik.hpp>
 #include <auik/widgets/drag.hpp>
-#include <cassert>
 
 namespace
 {
@@ -25,13 +24,13 @@ namespace
     void check_precision()
     {
         FormattingDrag<T> drag;
-        assert(drag.format(T(100), 0) == "100");
-        assert(drag.format(T(-100), 0) == "-100");
-        assert(drag.format(T(10), 0) == "10");
-        assert(drag.format(T(0), 0) == "0");
-        assert(drag.format(T(100), 2) == "100");
-        assert(drag.format(T(10.5), 2) == "10.5");
-        assert(drag.format(T(1.25), 2) == "1.25");
+        ACUL_ASSERT(drag.format(T(100), 0) == "100");
+        ACUL_ASSERT(drag.format(T(-100), 0) == "-100");
+        ACUL_ASSERT(drag.format(T(10), 0) == "10");
+        ACUL_ASSERT(drag.format(T(0), 0) == "0");
+        ACUL_ASSERT(drag.format(T(100), 2) == "100");
+        ACUL_ASSERT(drag.format(T(10.5), 2) == "10.5");
+        ACUL_ASSERT(drag.format(T(1.25), 2) == "1.25");
     }
 }
 
@@ -44,7 +43,7 @@ void test_drag_precision()
     ctx.main_viewport = &viewport;
     auik::detail::g_context = &ctx;
     auik::ModelDB shortcuts;
-    assert(auik::setup_shortcut_model(&shortcuts));
+    ACUL_ASSERT(auik::setup_shortcut_model(&shortcuts));
     {
         auik::Theme large, normal, padded;
         large.add_style(AUIK_STYLE_TAG_TEXTBOX, auik::make_style().text_size(15.f).padding({10, 8, 10, 8}));
@@ -63,12 +62,12 @@ void test_drag_precision()
         ctx.theme = &normal;
         auto *fresh = auik::make_drag_float(9811, 10.f);
         const float expected = measure(fresh);
-        assert(previous > expected);
-        assert(measure(rescaled) == expected);
+        ACUL_ASSERT(previous > expected);
+        ACUL_ASSERT(measure(rescaled) == expected);
         padded.add_style(AUIK_STYLE_TAG_TEXTBOX,
                          auik::make_style().height(22.f).text_size(12.f).padding({6, 15, 6, 15}));
         ctx.theme = &padded;
-        assert(measure(rescaled) == 42.f);
+        ACUL_ASSERT(measure(rescaled) == 42.f);
         acul::release(fresh);
         acul::release(rescaled);
         ctx.theme = nullptr;
@@ -78,13 +77,13 @@ void test_drag_precision()
     {
         FormattingDrag<f64> drag;
         f64 value;
-        assert(drag.parse("10*2", value) && value == 20);
-        assert(drag.parse("-(1 + 2*3) / .5", value) && value == -14);
-        assert(drag.parse("1e-3", value) && value == 0.001);
-        assert(!drag.parse("3 / 0", value));
-        assert(!drag.parse("10 mm", value));
-        assert(!drag.parse("(10*2", value));
-        assert(!drag.parse("10*2 mm", value));
+        ACUL_ASSERT(drag.parse("10*2", value) && value == 20);
+        ACUL_ASSERT(drag.parse("-(1 + 2*3) / .5", value) && value == -14);
+        ACUL_ASSERT(drag.parse("1e-3", value) && value == 0.001);
+        ACUL_ASSERT(!drag.parse("3 / 0", value));
+        ACUL_ASSERT(!drag.parse("10 mm", value));
+        ACUL_ASSERT(!drag.parse("(10*2", value));
+        ACUL_ASSERT(!drag.parse("10*2 mm", value));
     }
     ctx.io.shortcut_model_db = nullptr;
     auik::detail::g_context = nullptr;

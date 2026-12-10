@@ -1,4 +1,3 @@
-#include <acul/math.hpp>
 #include <acul/cstring.hpp>
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
@@ -85,8 +84,8 @@ namespace auik
             auto *vertices = const_cast<VertexStreamVertex *>(batch.vertices);
             if (!vertices) return;
 
-            const f32 c = acul::math::cos(rotate.angle);
-            const f32 s = acul::math::sin(rotate.angle);
+            const f32 c = amal::cos(rotate.angle);
+            const f32 s = amal::sin(rotate.angle);
             for (u32 i = 0; i < batch.vertex_count; ++i)
             {
                 amal::vec2 local = vertices[i].position - rotate.center;
@@ -101,8 +100,8 @@ namespace auik
             auto *vertices = const_cast<TexturedVertexStreamVertex *>(batch.vertices);
             if (!vertices) return;
 
-            const f32 c = acul::math::cos(rotate.angle);
-            const f32 s = acul::math::sin(rotate.angle);
+            const f32 c = amal::cos(rotate.angle);
+            const f32 s = amal::sin(rotate.angle);
             for (u32 i = 0; i < batch.vertex_count; ++i)
             {
                 amal::vec2 local = vertices[i].position - rotate.center;
@@ -373,7 +372,7 @@ namespace auik
         static DrawStream *get_default_stream(u32 default_stream_index)
         {
             auto *defaults = detail::get_context().streams.default_streams;
-            assert(defaults && "Default streams are not initialized");
+            ACUL_ASSERT(defaults && "Default streams are not initialized");
             return defaults[default_stream_index];
         }
 

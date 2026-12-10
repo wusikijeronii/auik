@@ -108,20 +108,20 @@ namespace auik
 
     void Column::add_child(size_t column_index, Widget *child, ChildLayoutFlags layout)
     {
-        ACUL_ASSERT(column_index < _columns.size() && "column index out of range");
+        ACUL_ENSURE(column_index < _columns.size() && "column index out of range");
         _columns[column_index]->add_child(child, layout);
     }
 
     void Column::set_child_layout(size_t column_index, size_t row_index, ChildLayoutFlags layout)
     {
-        ACUL_ASSERT(column_index < _columns.size() && "column index out of range");
+        ACUL_ENSURE(column_index < _columns.size() && "column index out of range");
         _columns[column_index]->set_child_layout(row_index, layout);
     }
 
     const Column::ColumnChildren &Column::column_children(size_t index) const
     {
         static const ColumnChildren empty;
-        ACUL_ASSERT(index < _columns.size() && "column index out of range", empty);
+        ACUL_ENSURE(index < _columns.size() && "column index out of range", empty);
         return _columns[index]->children;
     }
 
@@ -134,7 +134,7 @@ namespace auik
     const acul::vector<ChildLayoutFlags> &Column::column_layouts(size_t index) const
     {
         static const acul::vector<ChildLayoutFlags> empty;
-        ACUL_ASSERT(index < _columns.size() && "column index out of range", empty);
+        ACUL_ENSURE(index < _columns.size() && "column index out of range", empty);
         return _columns[index]->child_layouts();
     }
 
@@ -146,7 +146,7 @@ namespace auik
 
     const ::auik::Block *Column::operator[](size_t index) const
     {
-        ACUL_ASSERT(index < _columns.size() && "column index out of range", nullptr);
+        ACUL_ENSURE(index < _columns.size() && "column index out of range", nullptr);
         return _columns[index];
     }
 

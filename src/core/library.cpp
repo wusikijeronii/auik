@@ -211,9 +211,9 @@ namespace auik
         static bool update_root_widget_layout(Widget *widget, Viewport *viewport, const amal::vec4 &layout_rect)
         {
             if (!widget) return false;
-            assert(widget->viewport() && "Root widget viewport is not assigned");
+            ACUL_ASSERT(widget->viewport() && "Root widget viewport is not assigned");
             if (widget->viewport() != viewport) return false;
-            assert(!widget->parent() && "Root widget must not have a parent");
+            ACUL_ASSERT(!widget->parent() && "Root widget must not have a parent");
             widget->update_layout_min_size();
             const bool is_window = widget->get_rect().id.tag_id == AUIK_TAG_WINDOW;
             if (!is_window) widget->set_position({layout_rect.x, layout_rect.y});
@@ -247,7 +247,7 @@ namespace auik
         static bool update_widget_layout_fast(Widget *widget, Viewport *viewport, const amal::vec4 &layout_rect)
         {
             if (!widget) return false;
-            assert(widget->viewport() && "Root widget viewport is not assigned");
+            ACUL_ASSERT(widget->viewport() && "Root widget viewport is not assigned");
             if (widget->viewport() != viewport) return false;
             if (widget->parent()) return false;
 
@@ -685,7 +685,7 @@ namespace auik
         const bool need_hit_rect_draw = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
 
         sync_hit_rect_cache();
-        assert(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
+        ACUL_ASSERT(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
                "record_layout_commands() started with stale current-frame hit rect cache");
         ctx.dirty_flags |= DirtyFlagBits::hit_rect_draw;
         reset_clip_rect_records();
@@ -802,7 +802,7 @@ namespace auik
         if (ctx.dirty_flags & detail::layout_update_dirty_mask) return;
         ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_draw;
         sync_hit_rect_cache();
-        assert(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
+        ACUL_ASSERT(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
                "redraw_all_commands() started with stale current-frame hit rect cache");
         reset_clip_rect_records();
         reset_all_draw_records(ctx);
@@ -823,7 +823,7 @@ namespace auik
         auto &ctx = detail::get_context();
         auto &state = detail::get_clip_rects_sync_state();
         const u32 frame_id = ctx.frame_id;
-        assert(state.buffer_versions && ctx.frame_id < ctx.frames_in_flight);
+        ACUL_ASSERT(state.buffer_versions && ctx.frame_id < ctx.frames_in_flight);
         if (state.buffer_versions[frame_id] == state.master_version)
         {
             if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::clip_rect;
@@ -854,9 +854,9 @@ namespace auik
     {
         auto &ctx = detail::get_context();
         auto *gpu = ctx.gpu_ctx;
-        assert(gpu && "GPU context is not initialized");
+        ACUL_ASSERT(gpu && "GPU context is not initialized");
         auto &state = detail::get_hit_rects_sync_state();
-        assert(state.buffer_versions && ctx.frame_id < ctx.frames_in_flight);
+        ACUL_ASSERT(state.buffer_versions && ctx.frame_id < ctx.frames_in_flight);
         const u32 frame_id = ctx.frame_id;
         if (state.buffer_versions[frame_id] == state.master_version)
         {
@@ -872,10 +872,10 @@ namespace auik
 
     AUIK_EXPORT void add_widget_to_root(Widget *widget, DepthZone zone)
     {
-        assert(widget && "widget is null");
-        assert(widget->parent() == nullptr && "Root widget must not have a parent");
+        ACUL_ASSERT(widget && "widget is null");
+        ACUL_ASSERT(widget->parent() == nullptr && "Root widget must not have a parent");
         auto &ctx = detail::get_context();
-        ACUL_ASSERT(widget->viewport() && "Root widget viewport is not assigned");
+        ACUL_ENSURE(widget->viewport() && "Root widget viewport is not assigned");
         widget->set_depth_zone(zone);
         ctx.widget_tree.push_back(widget);
         detail::register_root_widget(widget, zone);
@@ -887,14 +887,14 @@ namespace auik
     AUIK_EXPORT void mark_widget_attached_to_tree(Widget *widget)
     {
         if (!widget || !widget->is_attached()) return;
-        ACUL_ASSERT(!widget->parent() && "Dynamically attached widget must be a root widget");
+        ACUL_ENSURE(!widget->parent() && "Dynamically attached widget must be a root widget");
         auto &ctx = detail::get_context();
         if (ctx.dirty_flags & DirtyFlagBits::destroying) return;
 
         widget->invalidate_layout_measure();
         widget->reset_external_draw_cull_state();
         auto *viewport = widget->viewport();
-        ACUL_ASSERT(viewport && "Root widget viewport is not assigned");
+        ACUL_ENSURE(viewport && "Root widget viewport is not assigned");
 
         const amal::vec4 viewport_rect = get_viewport_rect(viewport);
         update_root_widget_layout(widget, viewport, viewport_rect);
@@ -1014,7 +1014,7 @@ namespace auik
 
     AUIK_EXPORT void push_widget_to_transient_cache(Widget *widget)
     {
-        assert(widget && "widget is null");
+        ACUL_ASSERT(widget && "widget is null");
         if (widget->is_transient()) return;
         auto &ctx = detail::get_context();
         ctx.transient_cache.push_back(widget);
@@ -1023,7 +1023,7 @@ namespace auik
 
     AUIK_EXPORT bool erase_widget_from_transient_cache(Widget *widget)
     {
-        assert(widget && "widget is null");
+        ACUL_ASSERT(widget && "widget is null");
         if (!widget->is_transient()) return false;
         auto &transient_cache = detail::get_context().transient_cache;
         auto it = acul::find(transient_cache.begin(), transient_cache.end(), widget);
@@ -1117,7 +1117,7 @@ namespace auik
         compact_delayed_tasks(ctx);
         for (auto &fn : due_tasks)
         {
-            assert(fn && "fn is null");
+            ACUL_ASSERT(fn && "fn is null");
             fn();
         }
         return !due_tasks.empty();

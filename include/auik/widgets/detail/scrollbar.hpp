@@ -32,7 +32,7 @@ namespace auik::detail
               _scroll(scroll),
               _axis(axis)
         {
-            assert(parent && scroll);
+            ACUL_ASSERT(parent && scroll);
             set_parent(parent);
             u32 owner_id = parent->id();
             _rect.id.widget_id = owner_id;

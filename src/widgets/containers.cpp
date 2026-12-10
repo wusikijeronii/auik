@@ -261,7 +261,7 @@ namespace auik
                                   const acul::vector<ChildLayoutFlags> &layouts, const amal::rect &content_rect,
                                   f32 inline_spacing_x, f32 fill_available_width)
         {
-            assert(layout_owner && "layout owner is null");
+            ACUL_ASSERT(layout_owner && "layout owner is null");
             const amal::vec2 content_pos = content_rect.offset;
             const f32 available_width = content_rect.size.x;
             amal::vec2 cursor = content_rect.offset;
@@ -544,7 +544,7 @@ namespace auik
 
     void Block::add_children(const acul::vector<Widget *> &new_children, const acul::vector<ChildLayoutFlags> &layouts)
     {
-        ACUL_ASSERT((layouts.empty() || layouts.size() == new_children.size()) && "child layout count mismatch");
+        ACUL_ENSURE((layouts.empty() || layouts.size() == new_children.size()) && "child layout count mismatch");
         if (new_children.empty()) return;
 
         acul::vector<ChildLayoutFlags> explicit_layouts;
@@ -594,7 +594,7 @@ namespace auik
 
     void Block::add_child_to_layer(Widget *child, ChildLayoutFlags layout, DepthZone layer)
     {
-        assert(child && "child is null");
+        ACUL_ASSERT(child && "child is null");
         child->set_depth_zone(layer);
         child->set_parent(this);
         child->set_focus_parent(parent() && id() == parent()->id() ? parent() : this);
@@ -608,8 +608,8 @@ namespace auik
 
     void Block::set_child_layout(size_t index, ChildLayoutFlags layout)
     {
-        ACUL_ASSERT(index < _child_layouts.size() && "child index out of range");
-        ACUL_ASSERT(index < _explicit_child_layouts.size() && "child explicit layout index out of range");
+        ACUL_ENSURE(index < _child_layouts.size() && "child index out of range");
+        ACUL_ENSURE(index < _explicit_child_layouts.size() && "child explicit layout index out of range");
         _explicit_child_layouts[index] = layout;
         refresh_child_layout(index);
     }
@@ -1529,7 +1529,6 @@ namespace auik
         update_scroll_layout(min_size_known, draw_margin(), sum_padding(draw_padding(), content_padding()),
                              resolved_inline_spacing());
         sync_draw_bounds();
-        if (_user_bind && _user_bind->on_layout_fn) _user_bind->on_layout_fn();
     }
 
     void detail::ScrollableBlock::translate(const amal::vec2 &delta)
@@ -1899,7 +1898,7 @@ namespace auik
 
     void WidgetStack::add_layer_child(Widget *child, DepthZone layer)
     {
-        assert(child && "child is null");
+        ACUL_ASSERT(child && "child is null");
         child->set_parent(this);
         child->set_focus_parent(parent() && id() == parent()->id() ? parent() : this);
         child->update_style_invalidated();

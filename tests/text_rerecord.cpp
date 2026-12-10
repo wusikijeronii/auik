@@ -1,8 +1,7 @@
+#include <acul/io/stdio.hpp>
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/text.hpp>
-#include <cassert>
-#include <cstdio>
 
 namespace
 {
@@ -43,8 +42,8 @@ void test_text_rerecord()
         for (u32 i = 0; i < count; ++i)
         {
             if (ids[i].render_id == auik::AUIK_INVALID_DRAW_DATA_ID) continue;
-            assert(ids[i].render_id < live.size());
-            assert(live[ids[i].render_id]);
+            ACUL_ASSERT(ids[i].render_id < live.size());
+            ACUL_ASSERT(live[ids[i].render_id]);
             live[ids[i].render_id] = false;
             ++retired;
         }
@@ -58,13 +57,13 @@ void test_text_rerecord()
             u32 active = 0;
             for (bool v : live)
                 if (v) ++active;
-            assert(active == 5); // Re-recording is deliberately retained.
-            assert(retired == static_cast<u32>(n) * 5);
+            ACUL_ASSERT(active == 5); // Re-recording is deliberately retained.
+            ACUL_ASSERT(retired == static_cast<u32>(n) * 5);
         }
         text.empty();
         text.update_draw_commands(auik::DrawReasonBits::record);
-        for (bool v : live) assert(!v);
+        for (bool v : live) ACUL_ASSERT(!v);
     }
     auik::detail::g_context = nullptr;
-    puts("PASS: 1000 forced text re-records leave only current glyphs live; empty replacement retires all");
+    acul::puts("PASS: 1000 forced text re-records leave only current glyphs live; empty replacement retires all");
 }

@@ -1,16 +1,23 @@
+#include <acul/io/stdio.hpp>
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/tree.hpp>
-#include <cassert>
-#include <cstdio>
 
 namespace
 {
     struct TextProbe : auik::Text
     {
         TextProbe() : Text(9200, "Cube", {40.f, 20.f}, auik::WidgetFlagBits::visible) {}
-        void seed() { _draw_ids.resize(4); for (u32 i = 0; i < 4; ++i) _draw_ids[i].render_id = 100 + i; }
-        void check() const { assert(_draw_ids.size() == 4); for (u32 i = 0; i < 4; ++i) assert(_draw_ids[i].render_id == 100 + i); }
+        void seed()
+        {
+            _draw_ids.resize(4);
+            for (u32 i = 0; i < 4; ++i) _draw_ids[i].render_id = 100 + i;
+        }
+        void check() const
+        {
+            ACUL_ASSERT(_draw_ids.size() == 4);
+            for (u32 i = 0; i < 4; ++i) ACUL_ASSERT(_draw_ids[i].render_id == 100 + i);
+        }
         auik::StyleUpdateFlags update_style() override { return {}; }
     };
     struct Row : auik::DrawBlock
@@ -28,7 +35,7 @@ namespace
         {
             // Exercise real Text invalidation; unchanged glyph IDs must survive.
             if (ctx.reason & auik::DrawReasonBits::invalidate) text.draw(ctx);
-            else assert(!(ctx.reason & auik::DrawReasonBits::record));
+            else ACUL_ASSERT(!(ctx.reason & auik::DrawReasonBits::record));
         }
     };
     struct Owner : auik::Widget
@@ -39,11 +46,12 @@ namespace
         void update_layout(bool) override {}
         void draw(auik::DrawCtx &ctx) override
         {
-            assert(!(ctx.reason & auik::DrawReasonBits::record));
-            if (tree) for (auto &node : tree->nodes()) node.label->draw_local(ctx);
+            ACUL_ASSERT(!(ctx.reason & auik::DrawReasonBits::record));
+            if (tree)
+                for (auto &node : tree->nodes()) node.label->draw_local(ctx);
         }
     };
-}
+} // namespace
 
 void test_tree_refresh()
 {
@@ -64,10 +72,10 @@ void test_tree_refresh()
         auto *child = acul::alloc<Row>();
         auto *sibling = acul::alloc<Row>();
         const auto parent = tree.add_node(root);
-        assert(tree.node_from_widget(&root->text) == parent);
+        ACUL_ASSERT(tree.node_from_widget(&root->text) == parent);
         root->text.seed();
         tree.add_node(child, parent);
-        assert(tree.node_from_widget(&child->text) == 1u);
+        ACUL_ASSERT(tree.node_from_widget(&child->text) == 1u);
         root->text.check();
         child->text.seed();
         tree.add_node(sibling);
@@ -77,7 +85,7 @@ void test_tree_refresh()
         for (int i = 0; i < 1000; ++i)
         {
             tree.set_node_expanded(parent, false, false);
-            assert(child->text.draw_record_count() == 0);
+            ACUL_ASSERT(child->text.draw_record_count() == 0);
             root->text.check();
             sibling->text.check();
             tree.set_node_expanded(parent, true, false);
@@ -88,11 +96,11 @@ void test_tree_refresh()
         tree.set_node_expanded(parent, false, false);
         const auto child_invalidations = child->style_invalidations;
         tree.invalidate_style();
-        assert(child->style_invalidations == child_invalidations + 1);
+        ACUL_ASSERT(child->style_invalidations == child_invalidations + 1);
         tree.set_node_expanded(parent, true, false);
-        assert(!(ctx.dirty_flags & auik::DirtyFlagBits::layout));
+        ACUL_ASSERT(!(ctx.dirty_flags & auik::DirtyFlagBits::layout));
         ctx.dirty_flags |= auik::DirtyFlagBits::destroying;
     }
     auik::detail::g_context = nullptr;
-    puts("PASS: unchanged row Text draw IDs survive rebuilds; only hidden rows invalidate");
+    acul::puts("PASS: unchanged row Text draw IDs survive rebuilds; only hidden rows invalidate");
 }

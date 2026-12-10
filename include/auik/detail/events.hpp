@@ -2,7 +2,6 @@
 
 #include <acul/type_traits.hpp>
 #include <acul/enum.hpp>
-#include <assert.h>
 #include <acul/pair.hpp>
 #include <acul/scalars.hpp>
 #include <amal/rect.hpp>
@@ -109,34 +108,34 @@ namespace auik::detail
     AUIK_EXPORT void deregister_widget_shortcuts(u32 widget_id);
     inline void *get_window_handle(WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
-        assert(window_ctx->get_window_handle);
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx->get_window_handle);
         return window_ctx->get_window_handle(window_ctx);
     }
 
     inline void set_window_cursor(CursorID::enum_type id, WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
-        assert(window_ctx->set_cursor);
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx->set_cursor);
         window_ctx->set_cursor(id, window_ctx);
     }
 
     inline amal::vec2 set_unbounded_mouse_drag(bool enabled, WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
         return window_ctx->set_unbounded_mouse_drag ? window_ctx->set_unbounded_mouse_drag(enabled, window_ctx)
                                                     : amal::vec2{};
     }
 
     inline acul::string get_clipboard_string(WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
         return window_ctx->get_clipboard_string ? window_ctx->get_clipboard_string(window_ctx) : acul::string();
     }
 
     inline void set_clipboard_string(WindowContext *window_ctx, const acul::string &text)
     {
-        assert(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
         if (window_ctx->set_clipboard_string) window_ctx->set_clipboard_string(window_ctx, text);
     }
 
@@ -144,14 +143,14 @@ namespace auik::detail
 
     inline void destroy_window_context(WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
-        assert(window_ctx->destroy_backend);
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx->destroy_backend);
         window_ctx->destroy_backend(window_ctx);
     }
 
     inline void update_window_time(WindowContext *window_ctx)
     {
-        assert(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
         if (window_ctx->update_time) window_ctx->update_time(window_ctx);
     }
 
@@ -159,7 +158,7 @@ namespace auik::detail
 
     inline bool get_window_icon_image(WindowContext *window_ctx, umbf::Image2D &image)
     {
-        assert(window_ctx && "auik window context is not initialized");
+        ACUL_ASSERT(window_ctx && "auik window context is not initialized");
         if (!window_ctx->get_window_icon_image) return false;
         return window_ctx->get_window_icon_image(window_ctx, image);
     }

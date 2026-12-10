@@ -88,7 +88,7 @@ namespace auik
         set_position(pos);
         set_layout_size(widget_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "Checkbox must have parent");
+        ACUL_ENSURE(parent() && "Checkbox must have parent");
         set_clip_id(parent()->content_clip_id());
 
         const amal::vec2 box_size = resolve_box_size(style);
@@ -109,7 +109,7 @@ namespace auik
 
     void Checkbox::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "Checkbox must have parent");
+        ACUL_ENSURE(parent() && "Checkbox must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_box_bg, &_checkmark_draw};
         invalidate_hit_rect_batch(hit_ids, 2);

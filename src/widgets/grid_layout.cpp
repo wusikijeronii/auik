@@ -1,4 +1,3 @@
-#include <acul/math.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/detail/draw_cull.hpp>
@@ -288,7 +287,7 @@ namespace auik
             const f32 thickness = style.size()[axis];
             if (thickness > 0.0f && thickness < data.rect.size[axis])
             {
-                data.rect.offset[axis] = acul::math::floor(data.rect.offset[axis] + (data.rect.size[axis] - thickness) * 0.5f);
+                data.rect.offset[axis] = amal::floor(data.rect.offset[axis] + (data.rect.size[axis] - thickness) * 0.5f);
                 data.rect.size[axis] = thickness;
             }
             data.z_order = helper.rect.depth;

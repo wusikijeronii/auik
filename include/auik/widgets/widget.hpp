@@ -244,17 +244,6 @@ namespace auik
                 return *this;
             }
 
-            UserBind &prepend_click(acul::unique_function<void(ClickEvent &)> fn)
-            {
-                auto next = acul::move(on_click_fn);
-                on_click_fn = [first = acul::move(fn), next = acul::move(next)](ClickEvent &event) mutable {
-                    if (first) first(event);
-                    if (!event.is_prevented_default() && next) next(event);
-                };
-                if (_owner && on_click_fn) _owner->add_event_flags(EventFlagBits::click);
-                return *this;
-            }
-
             UserBind &on_drag(acul::unique_function<void(DragEvent &)> fn)
             {
                 on_drag_fn = acul::move(fn);
@@ -304,20 +293,10 @@ namespace auik
                 return *this;
             }
 
-            // Called after a DrawBlock has arranged its children. Do not mutate the child tree here.
-            UserBind &on_layout(acul::unique_function<void()> fn)
-            {
-                on_layout_fn = acul::move(fn);
-                return *this;
-            }
-
             // Instance lifecycle hooks are independent of public widget IDs.
             void (*on_attach_fn)(Widget *) = nullptr;
             void (*on_detach_fn)(Widget *) = nullptr;
             void (*on_destroy_fn)(Widget *) = nullptr;
-            bool (*on_visibility_fn)(Widget *) = nullptr;
-            acul::shared_ptr<bool> pending_update_live;
-            acul::unique_function<void()> on_layout_fn = nullptr;
             acul::unique_function<void(HoverEvent &)> on_hover_fn = nullptr;
             acul::unique_function<void(ClickEvent &)> on_click_fn = nullptr;
             acul::unique_function<void(DragEvent &)> on_drag_fn = nullptr;
@@ -353,7 +332,7 @@ namespace auik
                                                        is_size_concrete(bounds.size.y) ? bounds.size.y : 0.0f}}))
         {
             if (widget_flags & WidgetFlagBits::visible) _widget_state_flags |= WidgetStateFlagBits::visible;
-            assert(_viewport && "main viewport must be set before creating widgets");
+            ACUL_ASSERT(_viewport && "main viewport must be set before creating widgets");
         }
 
         AUIK_EXPORT virtual ~Widget();
@@ -760,11 +739,8 @@ namespace auik
         }
         virtual void on_detach()
         {
-            if (_user_bind)
-            {
-                if (_user_bind->pending_update_live) *_user_bind->pending_update_live = false;
-                if (_user_bind->on_detach_fn) _user_bind->on_detach_fn(this);
-            }
+            if (_deferred_update_live) *_deferred_update_live = false;
+            if (_user_bind && _user_bind->on_detach_fn) _user_bind->on_detach_fn(this);
             if (!(widget_flags & WidgetFlagBits::attachable))
             {
                 _widget_state_flags &= ~WidgetStateFlagBits::attached;
@@ -998,6 +974,9 @@ namespace auik
 
     private:
         friend struct detail::WidgetStateAccess;
+        friend void detail::defer_widget_update(Widget *, acul::unique_function<void()>);
+
+        acul::shared_ptr<bool> _deferred_update_live;
 
         void commit_initial_widget_state()
         {

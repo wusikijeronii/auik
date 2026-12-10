@@ -1,6 +1,5 @@
 #include <auik/auik.hpp>
 #include "focus_helpers.hpp"
-#include <cassert>
 
 namespace
 {
@@ -56,42 +55,42 @@ void test_focus_chain()
             ctx.disposal_queue.discard();
         };
         focus_widget(&combo);
-        assert(root.gains == 1 && combo.gains == 1 && combo.losses == 0);
+        ACUL_ASSERT(root.gains == 1 && combo.gains == 1 && combo.losses == 0);
         focus_widget(&item);
-        assert(combo.losses == 0 && combo.gains == 1);
-        assert(popup.gains == 1 && item.gains == 1);
-        assert(is_widget_focused(&combo, true) && is_widget_focused(&popup, true));
-        assert(is_widget_focused(&item) && !is_widget_focused(&combo));
+        ACUL_ASSERT(combo.losses == 0 && combo.gains == 1);
+        ACUL_ASSERT(popup.gains == 1 && item.gains == 1);
+        ACUL_ASSERT(is_widget_focused(&combo, true) && is_widget_focused(&popup, true));
+        ACUL_ASSERT(is_widget_focused(&item) && !is_widget_focused(&combo));
         focus_widget(&thumb);
-        assert(item.losses == 1 && popup.losses == 0 && combo.losses == 0);
-        assert(scroll.gains == 1 && thumb.gains == 1);
+        ACUL_ASSERT(item.losses == 1 && popup.losses == 0 && combo.losses == 0);
+        ACUL_ASSERT(scroll.gains == 1 && thumb.gains == 1);
         press(&thumb);
-        assert(ctx.focus_id == thumb.id() && combo.losses == 0);
+        ACUL_ASSERT(ctx.focus_id == thumb.id() && combo.losses == 0);
         press(&scroll);
-        assert(ctx.focus_id == thumb.id() && popup.losses == 0 && combo.losses == 0);
+        ACUL_ASSERT(ctx.focus_id == thumb.id() && popup.losses == 0 && combo.losses == 0);
         focus_widget(&combo);
-        assert(combo.losses == 0 && combo.gains == 1 && popup.losses == 1);
+        ACUL_ASSERT(combo.losses == 0 && combo.gains == 1 && popup.losses == 1);
         press(&outside);
-        assert(combo.losses == 1 && root.losses == 0 && ctx.focus_id == outside.id());
+        ACUL_ASSERT(combo.losses == 1 && root.losses == 0 && ctx.focus_id == outside.id());
 
         // Technical hits preserve keyboard focus, for popups as well as text editing.
         focus_widget(&combo);
         press(&outside_scroll);
-        assert(combo.losses == 1 && ctx.focus_id == combo.id());
+        ACUL_ASSERT(combo.losses == 1 && ctx.focus_id == combo.id());
         focus_widget(&textbox);
         press(&outside_scroll);
-        assert(ctx.focus_id == textbox.id() && textbox.losses == 0);
+        ACUL_ASSERT(ctx.focus_id == textbox.id() && textbox.losses == 0);
 
         focus_widget(&nested);
         const int combo_losses = combo.losses;
         press(&scroll);
-        assert(nested.losses == 0 && combo.losses == combo_losses && ctx.focus_id == nested.id());
+        ACUL_ASSERT(nested.losses == 0 && combo.losses == combo_losses && ctx.focus_id == nested.id());
         focus_widget(&nested);
         press(&outside_scroll);
-        assert(nested.losses == 0 && combo.losses == combo_losses && ctx.focus_id == nested.id());
+        ACUL_ASSERT(nested.losses == 0 && combo.losses == combo_losses && ctx.focus_id == nested.id());
         focus_widget(&combo);
         press(nullptr);
-        assert(ctx.focus_id == 0 && !auik_test::is_in_focus_chain(&combo));
+        ACUL_ASSERT(ctx.focus_id == 0 && !auik_test::is_in_focus_chain(&combo));
         ctx.id_map.clear();
         ctx.disposal_queue.discard();
     }

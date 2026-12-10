@@ -209,7 +209,7 @@ namespace auik
     static DrawDataID emit_draw_record(const DrawCtx &ctx, DrawStream *stream, DrawDataID &draw_id, const void *data,
                                        const detail::RectData &rect, bool is_hit_allowed)
     {
-        assert(stream);
+        ACUL_ASSERT(stream);
         if (!is_hit_allowed) hide_hit_rect(draw_id, rect);
         const DrawDataID stream_id = record_post_fx_chain(ctx, stream, data, ctx.post_fx_chain);
         draw_id.render_id = stream_id.render_id;
@@ -220,8 +220,8 @@ namespace auik
     static DrawDataID emit_draw_update(const DrawCtx &ctx, DrawStream *stream, DrawDataID &draw_id, const void *data,
                                        const detail::RectData &rect, bool is_hit_allowed)
     {
-        assert(stream);
-        assert(draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID && "Update called before record");
+        ACUL_ASSERT(stream);
+        ACUL_ASSERT(draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID && "Update called before record");
         update_post_fx_chain(ctx, stream, draw_id, data, ctx.post_fx_chain);
 
         if (is_hit_allowed)
@@ -235,7 +235,7 @@ namespace auik
 
     void invalidate_render_draw(DrawStream *stream, DrawDataID &draw_id)
     {
-        assert(stream);
+        ACUL_ASSERT(stream);
         if (draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID && stream->invalidate_data_in_stream)
             stream->invalidate_data_in_stream(stream, draw_id);
         draw_id.render_id = AUIK_INVALID_DRAW_DATA_ID;
@@ -263,8 +263,8 @@ namespace auik
                                  const detail::RectData *rects, bool emit_hit_rects)
     {
         if (count == 0u) return;
-        assert(stream && "stream is null");
-        assert(draw_ids && "draw_ids is null");
+        ACUL_ASSERT(stream && "stream is null");
+        ACUL_ASSERT(draw_ids && "draw_ids is null");
 
         const bool need_hit_rects = emit_hit_rects && ctx.is_hit_allowed;
         if (ctx.reason & DrawReasonBits::invalidate)
@@ -284,7 +284,7 @@ namespace auik
             return;
         }
 
-        assert(data && "batch data is null");
+        ACUL_ASSERT(data && "batch data is null");
         bool has_invalid_draw = false;
         bool has_valid_draw = false;
         for (u32 i = 0u; i < count; ++i)
@@ -306,7 +306,7 @@ namespace auik
         }
 
         const u32 data_stride = infer_stream_item_stride(stream);
-        ACUL_ASSERT(data_stride && "Cannot resolve stream item stride for mixed batch emit");
+        ACUL_ENSURE(data_stride && "Cannot resolve stream item stride for mixed batch emit");
         const auto *bytes = static_cast<const u8 *>(data);
         for (u32 i = 0u; i < count; ++i)
         {

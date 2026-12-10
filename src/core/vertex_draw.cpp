@@ -1,5 +1,4 @@
 #include <acul/algorithm.hpp>
-#include <acul/math.hpp>
 #include <amal/trigonometric.hpp>
 #include <auik/detail/rect.hpp>
 #include <auik/detail/vertex_draw/gradients.hpp>
@@ -22,7 +21,7 @@ namespace auik::detail
             const f32 safe_radius = amal::max(radius, 1e-5f);
             const f32 error = amal::min(max_error, safe_radius);
             const f32 arg = amal::clamp(1.0f - error / safe_radius, -1.0f, 1.0f);
-            const f32 step = acul::math::acos(arg);
+            const f32 step = amal::acos(arg);
             if (step <= 1e-5f) return 24u;
 
             const f32 quarter_segment_count_f = amal::ceil((amal::pi<f32>() * 0.25f) / step);
@@ -46,7 +45,7 @@ namespace auik::detail
             auto corner_top = [](f32 px, f32 cx, f32 cy, f32 radius) {
                 const f32 dx = px - cx;
                 const f32 inside = amal::max(radius * radius - dx * dx, 0.0f);
-                return cy - acul::math::sqrt(inside);
+                return cy - amal::sqrt(inside);
             };
 
             if (rtl > 0.0f && x < left + rtl) return corner_top(x, left + rtl, top + rtl, rtl);
@@ -59,7 +58,7 @@ namespace auik::detail
             auto corner_bottom = [](f32 px, f32 cx, f32 cy, f32 radius) {
                 const f32 dx = px - cx;
                 const f32 inside = amal::max(radius * radius - dx * dx, 0.0f);
-                return cy + acul::math::sqrt(inside);
+                return cy + amal::sqrt(inside);
             };
 
             if (rbl > 0.0f && x < left + rbl) return corner_bottom(x, left + rbl, bottom - rbl, rbl);
@@ -78,7 +77,7 @@ namespace auik::detail
             {
                 const f32 t = static_cast<f32>(i) / static_cast<f32>(segments);
                 const f32 angle = pi - half_pi * t;
-                x_samples.push_back(center_x + acul::math::cos(angle) * radius);
+                x_samples.push_back(center_x + amal::cos(angle) * radius);
             }
         }
 
@@ -93,14 +92,15 @@ namespace auik::detail
             {
                 const f32 t = static_cast<f32>(i) / static_cast<f32>(segments);
                 const f32 angle = pi * 1.5f + half_pi * t;
-                x_samples.push_back(center_x + acul::math::cos(angle) * radius);
+                x_samples.push_back(center_x + amal::cos(angle) * radius);
             }
         }
 
-        inline void append_gradient_strip_vertices(GradientRectVertexData &vertex_data, const acul::vector<f32> &x_samples,
-                                                   const amal::rect &rect, f32 z_order, u16 clip_id,
-                                                   const amal::vec4 *colors, u32 color_count, f32 left, f32 top,
-                                                   f32 right, f32 bottom, f32 rtl, f32 rtr, f32 rbl, f32 rbr)
+        inline void append_gradient_strip_vertices(GradientRectVertexData &vertex_data,
+                                                   const acul::vector<f32> &x_samples, const amal::rect &rect,
+                                                   f32 z_order, u16 clip_id, const amal::vec4 *colors, u32 color_count,
+                                                   f32 left, f32 top, f32 right, f32 bottom, f32 rtl, f32 rtr, f32 rbl,
+                                                   f32 rbr)
         {
             const f32 width = amal::max(rect.size.x, 1e-5f);
             for (f32 x : x_samples)
@@ -131,11 +131,9 @@ namespace auik::detail
         inline amal::vec4 sample_perimeter_color(const amal::rect &sample_rect, const amal::vec4 *colors,
                                                  u32 color_count, f32 x, f32 alpha)
         {
-            const f32 clamped_x =
-                amal::clamp(x, sample_rect.offset.x, sample_rect.offset.x + sample_rect.size.x);
+            const f32 clamped_x = amal::clamp(x, sample_rect.offset.x, sample_rect.offset.x + sample_rect.size.x);
             amal::vec4 color = sample_gradient_color(
-                colors, color_count,
-                (clamped_x - sample_rect.offset.x) / amal::max(sample_rect.size.x, 1e-5f));
+                colors, color_count, (clamped_x - sample_rect.offset.x) / amal::max(sample_rect.size.x, 1e-5f));
             color.w *= alpha;
             return color;
         }
@@ -147,13 +145,14 @@ namespace auik::detail
             if (!points.empty())
             {
                 const amal::vec2 &last = points.back().position;
-                if (acul::math::abs(last.x - position.x) < 1e-4f && acul::math::abs(last.y - position.y) < 1e-4f) return;
+                if (amal::abs(last.x - position.x) < 1e-4f && amal::abs(last.y - position.y) < 1e-4f)
+                    return;
             }
             points.push_back({position, sample_perimeter_color(sample_rect, colors, color_count, position.x, alpha)});
         }
 
         static acul::vector<f32> build_fringe_x_samples(const acul::vector<f32> &x_samples, f32 rtl, f32 rtr, f32 rbr,
-                                                       f32 rbl)
+                                                        f32 rbl)
         {
             acul::vector<f32> out;
             if (x_samples.empty()) return out;
@@ -163,7 +162,8 @@ namespace auik::detail
             out.reserve(x_samples.size() / 2u + 2u);
             out.push_back(x_samples.front());
             for (size_t i = 1; i + 1 < x_samples.size(); i += 2u) out.push_back(x_samples[i]);
-            if (x_samples.size() > 1u && acul::math::abs(out.back() - x_samples.back()) >= 1e-4f) out.push_back(x_samples.back());
+            if (x_samples.size() > 1u && amal::abs(out.back() - x_samples.back()) >= 1e-4f)
+                out.push_back(x_samples.back());
             return out;
         }
 
@@ -216,8 +216,7 @@ namespace auik::detail
 
             acul::vector<PerimeterPoint> inner;
             acul::vector<PerimeterPoint> outer;
-            build_rounded_rect_perimeter(inner, rect, fringe_x_samples, rtl, rtr, rbr, rbl, colors, color_count,
-                                         1.0f);
+            build_rounded_rect_perimeter(inner, rect, fringe_x_samples, rtl, rtr, rbr, rbl, colors, color_count, 1.0f);
 
             const amal::rect outer_rect = {{rect.offset.x - fringe_width, rect.offset.y - fringe_width},
                                            {rect.size.x + fringe_width * 2.0f, rect.size.y + fringe_width * 2.0f}};
@@ -300,15 +299,15 @@ namespace auik::detail
         for (f32 x : x_samples)
         {
             const f32 clamped_x = amal::clamp(x, left, right);
-            if (!unique_x_samples.empty() && acul::math::abs(unique_x_samples.back() - clamped_x) < 1e-4f) continue;
+            if (!unique_x_samples.empty() && amal::abs(unique_x_samples.back() - clamped_x) < 1e-4f) continue;
             unique_x_samples.push_back(clamped_x);
         }
         if (unique_x_samples.size() < 2u) return false;
 
         vertex_data.vertices.reserve(unique_x_samples.size() * 2u + 128u);
         vertex_data.indices.reserve((unique_x_samples.size() - 1u) * 6u + 384u);
-        append_gradient_strip_vertices(vertex_data, unique_x_samples, rect, z_order, clip_id, colors, color_count,
-                                       left, top, right, bottom, rtl, rtr, rbl, rbr);
+        append_gradient_strip_vertices(vertex_data, unique_x_samples, rect, z_order, clip_id, colors, color_count, left,
+                                       top, right, bottom, rtl, rtr, rbl, rbr);
         append_gradient_strip_indices(vertex_data, static_cast<u32>(unique_x_samples.size()));
         append_gradient_fringe(vertex_data, rect, unique_x_samples, z_order, clip_id, colors, color_count, rtl, rtr,
                                rbr, rbl, fringe_width);

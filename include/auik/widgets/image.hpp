@@ -91,19 +91,19 @@ namespace auik
 
     inline void cache_image(u32 id, Image *image)
     {
-        ACUL_ASSERT(image && "image is null");
+        ACUL_ENSURE(image && "image is null");
         detail::get_context().image_cache[id] = image;
     }
 
     inline void cache_image(Image *image)
     {
-        ACUL_ASSERT(image && "image is null");
+        ACUL_ENSURE(image && "image is null");
         cache_image(image->id(), image);
     }
 
     inline Image *get_cached_image(u32 id)
     {
-        ACUL_ASSERT(id > 0 && "invalid id", nullptr);
+        ACUL_ENSURE(id > 0 && "invalid id", nullptr);
         auto &cache = detail::get_context().image_cache;
         auto it = cache.find(id);
         return it == cache.end() ? nullptr : it->second;

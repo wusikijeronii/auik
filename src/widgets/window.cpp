@@ -1,5 +1,4 @@
 #include <acul/memory/shared_ptr.hpp>
-#include <acul/math.hpp>
 #include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/rect.hpp>
@@ -10,8 +9,6 @@
 #include <auik/widgets/rubber_band.hpp>
 #include <auik/widgets/text.hpp>
 #include <auik/widgets/window.hpp>
-#include <algorithm>
-#include <utility>
 #include "../core/session_stream_utils.hpp"
 
 namespace auik
@@ -245,8 +242,8 @@ namespace auik
         const amal::vec2 centered{viewport.x + x_space * 0.5f, viewport.y + y_space * 0.5f};
         const f32 cascade_limit_x = amal::max(x_space * 0.5f, step);
         const f32 cascade_limit_y = amal::max(y_space * 0.5f, step);
-        const f32 cascade_x = acul::math::fmod(step * static_cast<f32>(index), cascade_limit_x);
-        const f32 cascade_y = acul::math::fmod(step * static_cast<f32>(index), cascade_limit_y);
+        const f32 cascade_x = amal::fmod(step * static_cast<f32>(index), cascade_limit_x);
+        const f32 cascade_y = amal::fmod(step * static_cast<f32>(index), cascade_limit_y);
         const amal::vec2 local{amal::clamp(centered.x + cascade_x, viewport.x, viewport.x + x_space),
                                amal::clamp(centered.y + cascade_y, viewport.y, viewport.y + y_space)};
         return local;
@@ -342,8 +339,8 @@ namespace auik
         if (!(window_flags & WindowFlagBits::decorated)) set_header(nullptr);
         else if (!_header)
         {
-            auto *header = acul::alloc<DrawBlock>(AUIK_TAG_WINDOW_HEADER, WidgetFlagBits::visible,
-                                                  AUIK_TAG_WINDOW_HEADER);
+            auto *header =
+                acul::alloc<DrawBlock>(AUIK_TAG_WINDOW_HEADER, WidgetFlagBits::visible, AUIK_TAG_WINDOW_HEADER);
             header->set_style_tag(AUIK_STYLE_TAG_WINDOW_HEADER);
             header->set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
             header->set_draw_block_flags(DrawBlockFlagBits::none);
@@ -450,7 +447,7 @@ namespace auik
 
     void Window::add_child(Widget *child, ChildLayoutFlags layout)
     {
-        assert(child && "child is null");
+        ACUL_ASSERT(child && "child is null");
         _content_block->add_child(child, layout);
     }
 

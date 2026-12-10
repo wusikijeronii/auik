@@ -220,7 +220,7 @@ namespace auik
 
         inline Context &get_context()
         {
-            assert(g_context && "auik context is not initialized");
+            ACUL_ASSERT(g_context && "auik context is not initialized");
             return *g_context;
         }
 
@@ -238,7 +238,7 @@ namespace auik
             auto &ctx = get_context();
             auto &state = get_clip_rects_sync_state();
             const u32 frame_id = ctx.frame_id;
-            assert(state.buffer_versions && frame_id < ctx.frames_in_flight);
+            ACUL_ASSERT(state.buffer_versions && frame_id < ctx.frames_in_flight);
             if (state.buffer_versions[frame_id] == state.master_version)
             {
                 if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::clip_rect;
@@ -253,7 +253,7 @@ namespace auik
 
         inline void mark_shared_buffer_mutation(SharedBufferSyncState &state, u32 frame_id, u32 frames_in_flight)
         {
-            assert(state.buffer_versions && frame_id < frames_in_flight);
+            ACUL_ASSERT(state.buffer_versions && frame_id < frames_in_flight);
             const bool already_mutating_same_frame = (state.master_id == frame_id) &&
                                                      (state.master_version != state.stage_version) &&
                                                      (state.buffer_versions[frame_id] == state.master_version);
@@ -283,7 +283,7 @@ namespace auik
 #ifndef NDEBUG
         inline bool is_shared_buffer_frame_synced(const SharedBufferSyncState &state, u32 frame_id)
         {
-            assert(state.buffer_versions && frame_id < get_context().frames_in_flight);
+            ACUL_ASSERT(state.buffer_versions && frame_id < get_context().frames_in_flight);
             return state.buffer_versions[frame_id] == state.master_version;
         }
 
@@ -321,7 +321,7 @@ namespace auik
         inline WindowContext *get_window_context()
         {
             auto *ctx = get_context().window_ctx;
-            assert(ctx && "auik window context is not initialized");
+            ACUL_ASSERT(ctx && "auik window context is not initialized");
             return ctx;
         }
 
@@ -400,7 +400,7 @@ namespace auik
 
         inline void set_widget_global_cache(u32 widget_id, acul::shared_ptr<WidgetStateData> state)
         {
-            ACUL_ASSERT(state && "Widget state is null");
+            ACUL_ENSURE(state && "Widget state is null");
             state->widget_id = widget_id;
             get_context().global_cache[widget_id] = acul::move(state);
         }
@@ -429,55 +429,55 @@ namespace auik
     inline DrawStream *get_primary_quads_stream()
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         return defaults[AUIK_PRIMARY_QUAD_STREAM];
     }
     inline void set_primary_quad_stream(DrawStream *stream)
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         defaults[AUIK_PRIMARY_QUAD_STREAM] = stream;
     }
 
     inline DrawStream *get_primary_textured_quads_stream()
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         return defaults[AUIK_PRIMARY_TEXTURED_QUADS_STREAM];
     }
 
     inline void set_primary_textured_quads_stream(DrawStream *stream)
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         defaults[AUIK_PRIMARY_TEXTURED_QUADS_STREAM] = stream;
     }
 
     inline DrawStream *get_overlay_quads_stream()
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         return defaults[AUIK_PRIMARY_OVERLAY_QUADS_STREAM];
     }
 
     inline void set_overlay_quads_stream(DrawStream *stream)
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         defaults[AUIK_PRIMARY_OVERLAY_QUADS_STREAM] = stream;
     }
 
     inline DrawStream *get_primary_vertex_stream()
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         return defaults[AUIK_PRIMARY_VERTEX_STREAM];
     }
 
     inline void set_primary_vertex_stream(DrawStream *stream)
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         defaults[AUIK_PRIMARY_VERTEX_STREAM] = stream;
     }
 
@@ -487,21 +487,21 @@ namespace auik
     inline DrawStream *get_primary_textured_vertex_stream()
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         return defaults[AUIK_PRIMARY_TEXTURED_VERTEX_STREAM];
     }
 
     inline void set_primary_textured_vertex_stream(DrawStream *stream)
     {
         auto *defaults = detail::get_context().streams.default_streams;
-        assert(defaults && "Default streams are not initialized");
+        ACUL_ASSERT(defaults && "Default streams are not initialized");
         defaults[AUIK_PRIMARY_TEXTURED_VERTEX_STREAM] = stream;
     }
 
     inline u16 push_clip_rect(const amal::vec4 &rect)
     {
         auto *gpu = detail::get_context().gpu_ctx;
-        assert(gpu && gpu->push_clip_rect && "GPU clip rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->push_clip_rect && "GPU clip rect dispatch is not initialized");
         detail::sync_current_clip_rect_frame();
         const u16 id = gpu->push_clip_rect(gpu, detail::snap_clip_rect_to_pixel_grid(rect));
         detail::mark_clip_rects_mutation();
@@ -511,7 +511,7 @@ namespace auik
     inline void update_clip_rect(u16 clip_id, const amal::vec4 &rect)
     {
         auto *gpu = detail::get_context().gpu_ctx;
-        assert(gpu && gpu->update_clip_rect && "GPU clip rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->update_clip_rect && "GPU clip rect dispatch is not initialized");
         detail::sync_current_clip_rect_frame();
         gpu->update_clip_rect(gpu, clip_id, detail::snap_clip_rect_to_pixel_grid(rect));
         detail::mark_clip_rects_mutation();
@@ -520,7 +520,7 @@ namespace auik
     inline void reset_gpu_clip_rects()
     {
         auto *gpu = detail::get_context().gpu_ctx;
-        assert(gpu && gpu->reset_clip_rects && "GPU clip rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->reset_clip_rects && "GPU clip rect dispatch is not initialized");
         gpu->reset_clip_rects(gpu);
         detail::mark_clip_rects_mutation();
     }
@@ -528,7 +528,7 @@ namespace auik
     inline void clear_hit_rects()
     {
         auto *gpu = detail::get_context().gpu_ctx;
-        assert(gpu && gpu->clear_hit_rects && "GPU hover rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->clear_hit_rects && "GPU hover rect dispatch is not initialized");
         gpu->clear_hit_rects(gpu);
         detail::mark_hit_rects_mutation();
     }
@@ -536,7 +536,7 @@ namespace auik
     inline amal::vec4 &get_clip_rect(u16 clip_id)
     {
         auto *gpu = detail::get_context().gpu_ctx;
-        assert(gpu && gpu->get_clip_rect && "GPU clip rect dispatch is not initialized");
+        ACUL_ASSERT(gpu && gpu->get_clip_rect && "GPU clip rect dispatch is not initialized");
         detail::sync_current_clip_rect_frame();
         auto *rect = gpu->get_clip_rect(gpu, clip_id);
         ACUL_REQUIRE(rect && "Invalid clip rect id");
@@ -553,14 +553,14 @@ namespace auik
     inline amal::vec4 get_main_viewport_rect()
     {
         auto *viewport = get_main_viewport();
-        assert(viewport && "main viewport is not set");
+        ACUL_ASSERT(viewport && "main viewport is not set");
         return {viewport->rect.offset.x, viewport->rect.offset.y, viewport->rect.size.x, viewport->rect.size.y};
     }
 
     inline Viewport *resolve_viewport(Viewport *viewport)
     {
         auto *main_viewport = get_main_viewport();
-        assert((viewport || main_viewport) && "viewport is not set");
+        ACUL_ASSERT((viewport || main_viewport) && "viewport is not set");
         return viewport ? viewport : main_viewport;
     }
 

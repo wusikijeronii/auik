@@ -1,6 +1,5 @@
 #include <acul/utility.hpp>
 #include <auik/theme.hpp>
-#include <assert.h>
 
 namespace auik
 {
@@ -55,7 +54,7 @@ namespace auik
 
         const auto push_chain = [&](const Style *desc, StylePropertyFlags take) {
             if (!desc || static_cast<u32>(take) == 0u) return;
-            assert(chain_count < 8u && "resolved style chain overflow");
+            ACUL_ASSERT(chain_count < 8u && "resolved style chain overflow");
             chain[chain_count++] = {desc, take};
         };
 

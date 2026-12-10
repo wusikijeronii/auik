@@ -119,6 +119,7 @@ namespace auik
     AUIK_EXPORT void sync_model_db(ModelDB *db)
     {
         if (!db) return;
+        db->synced = false;
 
         u32 max_count = 1u;
         for (auto &entry : db->models)
@@ -273,7 +274,7 @@ namespace auik
 
     AUIK_EXPORT void *get_model_field_access_data(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
     {
-        ACUL_ASSERT(db && db->synced, nullptr);
+        ACUL_ENSURE(db && db->synced, nullptr);
         auto *model = is_model_field_access_valid(db, model_id, access) ? find_model(db, model_id) : nullptr;
         return model ? model->field_data(access.record_id, access.field_id) : nullptr;
     }
@@ -281,7 +282,7 @@ namespace auik
     AUIK_EXPORT const void *get_model_field_access_data(const ModelDB *db, ModelID model_id,
                                                         const ModelFieldAccess &access)
     {
-        ACUL_ASSERT(db && db->synced, nullptr);
+        ACUL_ENSURE(db && db->synced, nullptr);
         const auto *model = is_model_field_access_valid(const_cast<ModelDB *>(db), model_id, access)
                                 ? find_const_model(db, model_id)
                                 : nullptr;
@@ -291,14 +292,14 @@ namespace auik
     AUIK_EXPORT bool write_model_field_access(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
                                               const void *src)
     {
-        ACUL_ASSERT(db && db->synced, false);
+        ACUL_ENSURE(db && db->synced, false);
         auto *model = is_model_field_access_valid(db, model_id, access) ? find_model(db, model_id) : nullptr;
         return model && model->write_field(access.record_id, access.field_id, src);
     }
 
     AUIK_EXPORT ModelField *resolve_model_field(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
     {
-        ACUL_ASSERT(db && db->synced, nullptr);
+        ACUL_ENSURE(db && db->synced, nullptr);
         auto *model = is_model_field_access_valid(db, model_id, access) ? find_model(db, model_id) : nullptr;
         auto *record = model ? model->find_record(access.record_id) : nullptr;
         return record ? find_model_field(*record, access.field_id) : nullptr;
@@ -307,7 +308,7 @@ namespace auik
     AUIK_EXPORT const ModelField *resolve_model_field(const ModelDB *db, ModelID model_id,
                                                       const ModelFieldAccess &access)
     {
-        ACUL_ASSERT(db && db->synced, nullptr);
+        ACUL_ENSURE(db && db->synced, nullptr);
         const auto *model = is_model_field_access_valid(const_cast<ModelDB *>(db), model_id, access)
                                 ? find_const_model(db, model_id)
                                 : nullptr;
@@ -338,7 +339,7 @@ namespace auik
     AUIK_EXPORT bool access_model_binding_field(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id,
                                                 ModelFieldAccess &out)
     {
-        ACUL_ASSERT(binding.db && binding.db->synced, false);
+        ACUL_ENSURE(binding.db && binding.db->synced, false);
         if (binding.access_field) return binding.access_field(&binding, record_id, field_id, &out);
         return default_access_model_binding_field(&binding, record_id, field_id, &out);
     }
@@ -362,7 +363,7 @@ namespace auik
 
     AUIK_EXPORT bool process_model_pipeline(ModelDB *db, ModelPipelineNode *pipeline, const void *src, void *dst)
     {
-        assert(db && db->synced);
+        ACUL_ASSERT(db && db->synced);
         if (!db || !db->synced || !pipeline || !src || !dst) return false;
 
         const void *current_src = src;
@@ -388,7 +389,7 @@ namespace auik
     AUIK_EXPORT bool process_model_pipeline_reverse(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
                                                     void *dst)
     {
-        assert(db && db->synced);
+        ACUL_ASSERT(db && db->synced);
         if (!db || !db->synced || !pipeline || !src || !dst) return false;
 
         acul::vector<ModelPipelineNode *> nodes;
@@ -435,7 +436,7 @@ namespace auik
 
     AUIK_EXPORT ModelRecordID *find_model_binding_record(ModelBinding &binding, ModelRecordID record_id)
     {
-        ACUL_ASSERT(binding.db && binding.db->synced, nullptr);
+        ACUL_ENSURE(binding.db && binding.db->synced, nullptr);
         for (auto &record : binding.records)
             if (record == record_id) return &record;
         return nullptr;
@@ -443,7 +444,7 @@ namespace auik
 
     AUIK_EXPORT void attach_model_binding(ModelBinding &binding)
     {
-        ACUL_ASSERT(binding.db && binding.db->synced);
+        ACUL_ENSURE(binding.db && binding.db->synced);
         auto *model = find_model(binding.db, binding.model_id);
         if (!model) return;
         erase_model_binding_ptr(model->bindings, &binding);
@@ -496,7 +497,7 @@ namespace auik
 
     AUIK_EXPORT void rebuild_model_binding_records(ModelBinding &binding)
     {
-        ACUL_ASSERT(binding.db && binding.db->synced);
+        ACUL_ENSURE(binding.db && binding.db->synced);
         detach_model_binding_fields(binding);
         binding.records.clear();
         auto *model = find_model(binding.db, binding.model_id);
@@ -514,7 +515,7 @@ namespace auik
 
     AUIK_EXPORT void default_dispatch_model_binding(ModelBinding *binding, const ModelRecordsEvent &event)
     {
-        ACUL_ASSERT(binding && binding->db && binding->db->synced);
+        ACUL_ENSURE(binding && binding->db && binding->db->synced);
         switch (event.op)
         {
             case ModelRecordsOp::create:
@@ -544,7 +545,7 @@ namespace auik
     AUIK_EXPORT void default_dispatch_model_binding_field(ModelBinding *binding, ModelRecordID record_id,
                                                           ModelFieldID field_id)
     {
-        ACUL_ASSERT(binding && binding->db && binding->db->synced);
+        ACUL_ENSURE(binding && binding->db && binding->db->synced);
         if (binding->on_field_change) binding->on_field_change(record_id, field_id);
         else if (binding->on_field_change_batch)
         {
@@ -556,7 +557,7 @@ namespace auik
     AUIK_EXPORT void default_dispatch_model_binding_field_batch(ModelBinding *binding,
                                                                 const ModelFieldChangeBatch &batch)
     {
-        ACUL_ASSERT(binding && binding->db && binding->db->synced);
+        ACUL_ENSURE(binding && binding->db && binding->db->synced);
         if (!batch) return;
         if (binding->on_field_change_batch)
         {
@@ -573,7 +574,6 @@ namespace auik
         if (!db || !model) return nullptr;
         const u32 index = model->record_count();
         auto &stored = model->add_record(acul::move(record));
-        db->synced = false;
         sync_model_db(db);
         model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::create, stored.id, index, index, 1u});
         return &stored;
@@ -589,8 +589,6 @@ namespace auik
             if (binding) detach_model_binding_record_fields(*binding, record_id);
         if (release_fields) release_model_record_fields(model->records[index]);
         model->records.erase(model->records.begin() + index);
-        rebuild_model_record_indices(*model);
-        db->synced = false;
         sync_model_db(db);
         model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::destroy, record_id, index, index, 1u});
         return true;
@@ -614,7 +612,6 @@ namespace auik
     {
         auto *model = find_model(db, model_id);
         if (!db || !model) return;
-        db->synced = false;
         sync_model_db(db);
         model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::reset});
     }
@@ -622,7 +619,7 @@ namespace auik
     AUIK_EXPORT bool process_model_pipeline_batch(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
                                                   u32 src_stride, void *dst, u32 dst_stride, u32 count)
     {
-        assert(db && db->synced);
+        ACUL_ASSERT(db && db->synced);
         if (!db || !db->synced || !pipeline || !src || src_stride == 0u || !dst || dst_stride == 0u || count == 0u)
             return false;
         if (count > db->_pipeline_allocation_count) return false;
@@ -661,7 +658,7 @@ namespace auik
     AUIK_EXPORT bool process_model_binding_field_batch(ModelBinding &binding, ModelFieldID field_id,
                                                        ModelPipelineNode *pipeline, void *dst, u32 dst_stride)
     {
-        ACUL_ASSERT(binding.db && binding.db->synced, false);
+        ACUL_ENSURE(binding.db && binding.db->synced, false);
         auto *model = find_model(binding.db, binding.model_id);
         if (!model || !pipeline || !dst || dst_stride == 0u ||
             binding.records.empty())

@@ -27,7 +27,7 @@ namespace auik
 
     inline void destroy_titlebar_state(TitlebarState *state)
     {
-        assert(state && state->destroy && "destroy function is null");
+        ACUL_ASSERT(state && state->destroy && "destroy function is null");
         state->destroy(state);
     }
 
@@ -146,7 +146,7 @@ namespace auik
 
     void Titlebar::add_child(Widget *child)
     {
-        assert(child && "titlebar child is null");
+        ACUL_ASSERT(child && "titlebar child is null");
         child->set_parent(this);
         child->set_focus_parent(this);
         if (child->signature() == AUIK_TAG_MENU_BAR)
@@ -908,10 +908,10 @@ namespace auik
     {
 #ifdef _WIN32
         auto *wnd_ctx = detail::get_context().window_ctx;
-        assert(wnd_ctx && "window context is null");
+        ACUL_ASSERT(wnd_ctx && "window context is null");
 
         HWND hwnd = static_cast<HWND>(detail::get_window_handle(wnd_ctx));
-        ACUL_ASSERT(hwnd && "window handle is null", false);
+        ACUL_ENSURE(hwnd && "window handle is null", false);
         const UINT dpi_value = GetDpiForWindow(hwnd);
         const f32 dpi = static_cast<f32>(dpi_value) / 96.0f;
         if (!add_window_caption_button_icons(fonts, dpi)) return false;

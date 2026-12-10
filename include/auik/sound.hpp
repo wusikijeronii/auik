@@ -1,6 +1,6 @@
 #pragma once
 
-#include <assert.h>
+#include <acul/assert.hpp>
 #include <acul/scalars.hpp>
 #include <auik/symbol_export.h>
 
@@ -23,21 +23,21 @@ namespace auik
 
     inline void init_sound_system(SoundContext *ctx)
     {
-        assert(ctx && "invalid sound context");
+        ACUL_ASSERT(ctx && "invalid sound context");
         auto *init = ctx->init;
         if (init) init(ctx);
     }
 
     inline void destroy_sound_system(SoundContext *ctx)
     {
-        assert(ctx && "invalid sound context");
+        ACUL_ASSERT(ctx && "invalid sound context");
         auto *destroy = ctx->destroy;
         if (destroy) destroy(ctx);
     }
 
     inline void play_system_hand_sound(SoundContext *ctx)
     {
-        assert(ctx && "invalid sound context");
+        ACUL_ASSERT(ctx && "invalid sound context");
         auto *play = ctx->play_system_hand_sound;
         if (play) play(ctx);
     }

@@ -5,8 +5,6 @@
 #include <auik/detail/depth.hpp>
 #include <auik/widgets/window.hpp>
 #include <auik/widgets/dockspace.hpp>
-#include <cassert>
-#include <cstdio>
 
 namespace
 {
@@ -42,8 +40,8 @@ namespace
             if (require_allocated_depth_on_layout)
             {
                 const auto index = auik::get_global_depth_index(this);
-                assert(index < auik::global_depth_slot_count);
-                assert(depth_range() == auik::global_depth_range(index));
+                ACUL_ASSERT(index < auik::global_depth_slot_count);
+                ACUL_ASSERT(depth_range() == auik::global_depth_range(index));
             }
             Widget::update_layout(measured);
         }
@@ -107,65 +105,65 @@ void test_depth_order()
         Probe root(8100), background(8101), foreground(8102), menu(8103), a(8104), b(8105), tip(8106);
         auto *custom = root.emplace_user_data<int>(42);
         add_widget_to_root(&root);
-        assert(root.depths == 1);
-        assert(root.get_user_data<int>() == custom && *custom == 42);
+        ACUL_ASSERT(root.depths == 1);
+        ACUL_ASSERT(root.get_user_data<int>() == custom && *custom == 42);
         add_widget_to_root(&foreground, DepthZone::foreground);
         add_widget_to_root(&background, DepthZone::background);
-        assert(ctx.widget_tree.size() == 3);
+        ACUL_ASSERT(ctx.widget_tree.size() == 3);
         // An implementation widget can be connected to its owner by focus ancestry alone.
         menu.set_focus_parent(&root);
         a.open(&menu);
         b.open(&a);
         tip.open(&b);
-        assert(ctx.widget_tree.size() == 3);
+        ACUL_ASSERT(ctx.widget_tree.size() == 3);
         push_widget_to_transient_cache(&tip);
         const int root_depths_before_popup = root.depths;
         Probe extra_popup(8107);
         extra_popup.open(&menu);
         remove_overlay_window(&extra_popup);
-        assert(root.depths == root_depths_before_popup);
-        assert(get_global_depth_index(&a) == 3);
-        assert(get_global_depth_index(&b) == 4);
-        assert(get_global_depth_index(&tip) == 5);
-        assert(a.depth_range() == global_depth_range(3));
-        assert(b.depth_range() == global_depth_range(4));
-        assert(a.get_z_order() < tip.get_z_order());
+        ACUL_ASSERT(root.depths == root_depths_before_popup);
+        ACUL_ASSERT(get_global_depth_index(&a) == 3);
+        ACUL_ASSERT(get_global_depth_index(&b) == 4);
+        ACUL_ASSERT(get_global_depth_index(&tip) == 5);
+        ACUL_ASSERT(a.depth_range() == global_depth_range(3));
+        ACUL_ASSERT(b.depth_range() == global_depth_range(4));
+        ACUL_ASSERT(a.get_z_order() < tip.get_z_order());
         raise_global_depth(&foreground);
-        assert(a.get_z_order() < tip.get_z_order() && tip.get_z_order() < foreground.get_z_order());
+        ACUL_ASSERT(a.get_z_order() < tip.get_z_order() && tip.get_z_order() < foreground.get_z_order());
         a.unset_visible();
         a.sync_widget_flags(); // Closing a parent also dismisses its popup and tooltip descendants.
-        assert(!is_overlay_window(&a) && !is_overlay_window(&b) && !is_overlay_window(&tip));
-        assert(ctx.transient_cache.empty());
-        assert(ctx.widget_tree.size() == 3);
+        ACUL_ASSERT(!is_overlay_window(&a) && !is_overlay_window(&b) && !is_overlay_window(&tip));
+        ACUL_ASSERT(ctx.transient_cache.empty());
+        ACUL_ASSERT(ctx.widget_tree.size() == 3);
         background.unset_visible();
         background.sync_widget_flags();
-        assert(get_global_depth_index(&background) == global_depth_slot_count);
+        ACUL_ASSERT(get_global_depth_index(&background) == global_depth_slot_count);
         a.open(&menu);
         background.set_visible();
         background.sync_widget_flags();
-        assert(background.get_z_order() > a.get_z_order()); // Showing an existing root is a new presentation.
+        ACUL_ASSERT(background.get_z_order() > a.get_z_order()); // Showing an existing root is a new presentation.
         remove_overlay_window(&a);
         {
             const auto root_count = ctx.root_window_count;
             WindowProbe popup(8700);
             add_overlay_window(&popup, &root);
-            assert(ctx.root_window_count == root_count);
+            ACUL_ASSERT(ctx.root_window_count == root_count);
             remove_overlay_window(&popup);
-            assert(ctx.root_window_count == root_count);
+            ACUL_ASSERT(ctx.root_window_count == root_count);
             Probe embedded(root.id());
             embedded.unset_widget_flag(WidgetFlagBits::attachable);
             embedded.open(&root);
-            assert(is_overlay_window(&embedded));
-            assert(ctx.id_map.find(root.id())->second == &root);
+            ACUL_ASSERT(is_overlay_window(&embedded));
+            ACUL_ASSERT(ctx.id_map.find(root.id())->second == &root);
             remove_overlay_window(&embedded);
-            assert(ctx.id_map.find(root.id())->second == &root);
+            ACUL_ASSERT(ctx.id_map.find(root.id())->second == &root);
         }
         // Raising one popup preserves the ranges of other live windows.
         a.open(&menu);
         b.open(&root);
         const auto b_range = b.depth_range();
         raise_global_depth(&a);
-        assert(a.get_z_order() > b.get_z_order() && b.depth_range() == b_range);
+        ACUL_ASSERT(a.get_z_order() > b.get_z_order() && b.depth_range() == b_range);
         remove_overlay_window(&a);
         remove_overlay_window(&b);
         {
@@ -177,7 +175,7 @@ void test_depth_order()
             remove_overlay_window(&middle);
             remove_overlay_window(&last);
             last.open(&root);
-            assert(get_global_depth_index(&last) == middle_index); // Release tail through adjacent holes.
+            ACUL_ASSERT(get_global_depth_index(&last) == middle_index); // Release tail through adjacent holes.
             remove_overlay_window(&last);
             remove_overlay_window(&first);
         }
@@ -188,10 +186,10 @@ void test_depth_order()
         {
             remove_overlay_window(&a);
             a.open(&menu);
-            assert(a.get_z_order() > b.get_z_order());
+            ACUL_ASSERT(a.get_z_order() > b.get_z_order());
             remove_overlay_window(&b);
             b.open(&root);
-            assert(b.get_z_order() > a.get_z_order());
+            ACUL_ASSERT(b.get_z_order() > a.get_z_order());
         }
         remove_overlay_window(&a);
         remove_overlay_window(&b);
@@ -203,12 +201,12 @@ void test_depth_order()
             popup->open(&menu);
             grouped.push_back(popup);
         }
-        assert(ctx.widget_tree.size() == 3);
+        ACUL_ASSERT(ctx.widget_tree.size() == 3);
         for (size_t i = 1; i < grouped.size(); ++i)
-            assert(grouped[i - 1]->get_z_order() < grouped[i]->get_z_order());
+            ACUL_ASSERT(grouped[i - 1]->get_z_order() < grouped[i]->get_z_order());
         menu.on_detach();
-        for (auto *popup : grouped) { assert(!is_overlay_window(popup)); acul::release(popup); }
-        assert(ctx.widget_tree.size() == 3);
+        for (auto *popup : grouped) { ACUL_ASSERT(!is_overlay_window(popup)); acul::release(popup); }
+        ACUL_ASSERT(ctx.widget_tree.size() == 3);
         // Hiding an intermediate container must dismiss a popup even while the layout root stays visible.
         Probe container(8300), trigger(8301), nested(8302);
         container.set_parent(&root);
@@ -217,24 +215,24 @@ void test_depth_order()
         nested.open(&trigger);
         container.unset_visible();
         container.sync_widget_flags();
-        assert(!is_overlay_window(&nested) && root.is_visible());
+        ACUL_ASSERT(!is_overlay_window(&nested) && root.is_visible());
         container.on_detach();
         ctx.disposal_queue.discard();
         // A hidden popup is absent from active traversal but must refresh before its next measurement.
         ++theme_epoch;
         ++locale_epoch;
         prepare_overlay_window(&a);
-        assert(a.theme_stamp == theme_epoch && a.locale_stamp == locale_epoch);
+        ACUL_ASSERT(a.theme_stamp == theme_epoch && a.locale_stamp == locale_epoch);
         {
             ClippedProbe clipped(8400);
             clipped.open(&root);
-            assert(clipped.clip_id() != 0xFFFFu);
+            ACUL_ASSERT(clipped.clip_id() != 0xFFFFu);
             remove_overlay_window(&clipped);
-            assert(clipped.clip_id() == 0xFFFFu);
+            ACUL_ASSERT(clipped.clip_id() == 0xFFFFu);
             clips.clear(); // Replace the common pool while the popup is excluded from all active passes.
             clipped.ensure_own_clip_rect({0, 0, 200, 100}); // Owner measures it before registering it again.
             clipped.open(&root);
-            assert(clipped.clip_id() < clips.size());
+            ACUL_ASSERT(clipped.clip_id() < clips.size());
             remove_overlay_window(&clipped);
         }
         // Fragmented indices compact only at capacity, keeping every live window in opening order.
@@ -245,20 +243,20 @@ void test_depth_order()
             popup->open(&root);
             contexts.push_back(popup);
         }
-        assert(ctx.global_depth_end == global_depth_slot_count);
+        ACUL_ASSERT(ctx.global_depth_end == global_depth_slot_count);
         for (size_t i = 1; i < contexts.size(); ++i)
-            assert(contexts[i - 1]->get_z_order() < contexts[i]->get_z_order());
+            ACUL_ASSERT(contexts[i - 1]->get_z_order() < contexts[i]->get_z_order());
         detail::GlobalDepthAllocation overflow;
         overflow.update_depth = [](void *, const amal::vec2 &) {};
         bool rejected = false;
         try { detail::acquire_global_depth(overflow); }
         catch (const acul::std_exception &) { rejected = true; }
-        assert(rejected && overflow.index == global_depth_slot_count);
+        ACUL_ASSERT(rejected && overflow.index == global_depth_slot_count);
         const auto later = contexts[2]->depth_range();
         ctx.dirty_flags &= ~DirtyFlagBits::layout;
         remove_overlay_window(contexts[1]); // An interior hole cannot move a window displayed later.
-        assert(contexts[2]->depth_range() == later);
-        assert(!(ctx.dirty_flags & DirtyFlagBits::layout));
+        ACUL_ASSERT(contexts[2]->depth_range() == later);
+        ACUL_ASSERT(!(ctx.dirty_flags & DirtyFlagBits::layout));
         contexts[3]->during_depth = [&contexts] {
             remove_overlay_window(contexts[4]);
             acul::release(contexts[4]);
@@ -266,8 +264,8 @@ void test_depth_order()
         };
         Probe after_hole(8599);
         after_hole.open(&root); // Reclaims the hole by compacting at the exhausted tail.
-        assert(ctx.dirty_flags & DirtyFlagBits::layout); // Moved retained GPU records must be refreshed.
-        assert(after_hole.get_z_order() > contexts.back()->get_z_order());
+        ACUL_ASSERT(ctx.dirty_flags & DirtyFlagBits::layout); // Moved retained GPU records must be refreshed.
+        ACUL_ASSERT(after_hole.get_z_order() > contexts.back()->get_z_order());
         for (auto *popup : contexts)
             if (popup) { remove_overlay_window(popup); acul::release(popup); }
         remove_overlay_window(&after_hole);
@@ -276,7 +274,7 @@ void test_depth_order()
         enable_dockspace_drag_zones(&drag);
         const auto dock_range = detail::get_dock_overlay_depth_range();
         after_hole.open(&root);
-        assert(after_hole.depth_range().x >= dock_range.y);
+        ACUL_ASSERT(after_hole.depth_range().x >= dock_range.y);
         remove_overlay_window(&after_hole);
         disable_dockspace_drag_zones(&drag);
         destroy_dockspace_context();
@@ -289,30 +287,30 @@ void test_depth_order()
         child->on_detach();
         acul::release(child);
         ctx.disposal_queue.flush_main_queue();
-        assert(callbacks == 0);
+        ACUL_ASSERT(callbacks == 0);
         a.open(&root);
         add_render_command<detail::FocusEventTraits>(&a, [&] { ++callbacks; });
         remove_overlay_window(&a);
         a.open(&root);
         add_render_command<detail::FocusEventTraits>(&a, [&] { callbacks += 10; });
         ctx.disposal_queue.flush_main_queue();
-        assert(callbacks == 10); // The callback from the previous registration must stay cancelled.
+        ACUL_ASSERT(callbacks == 10); // The callback from the previous registration must stay cancelled.
         remove_overlay_window(&a);
         add_render_command<detail::FocusEventTraits>(&root, [&] { ++callbacks; });
         remove_widget_from_root_unsync(&root);
         add_widget_to_root(&root);
         ctx.disposal_queue.flush_main_queue();
-        assert(callbacks == 10);
+        ACUL_ASSERT(callbacks == 10);
         a.open(&menu);
-        assert(a.is_attached());
+        ACUL_ASSERT(a.is_attached());
         root.on_detach();
-        assert(!is_overlay_window(&a) && !a.is_attached());
+        ACUL_ASSERT(!is_overlay_window(&a) && !a.is_attached());
         remove_widget_from_root_unsync(&background);
 
         remove_widget_from_root_unsync(&root);
 
         remove_widget_from_root_unsync(&foreground);
-        assert(ctx.widget_tree.empty());
+        ACUL_ASSERT(ctx.widget_tree.empty());
         ctx.disposal_queue.discard();
     }
     {
@@ -337,26 +335,26 @@ void test_depth_order()
         window.set_viewport(&viewport);
         Probe *child = nullptr;
         set_widget_attach_callback(window.id(), [&](Widget *widget) {
-            assert(widget->depth_range() == global_depth_range(get_global_depth_index(widget)));
+            ACUL_ASSERT(widget->depth_range() == global_depth_range(get_global_depth_index(widget)));
             child = acul::alloc<Probe>(8901);
             static_cast<WindowProbe *>(widget)->add_child(child);
         });
         add_widget_to_root(&window, DepthZone::foreground);
-        assert(window.depths == 1);
-        assert(window.depth_range() == global_depth_range(get_global_depth_index(&window)));
-        assert(child && child->get_z_order() > window.get_z_order());
+        ACUL_ASSERT(window.depths == 1);
+        ACUL_ASSERT(window.depth_range() == global_depth_range(get_global_depth_index(&window)));
+        ACUL_ASSERT(child && child->get_z_order() > window.get_z_order());
         WindowProbe popup(8902);
         popup.set_viewport(&viewport);
         Probe *popup_child = nullptr;
         set_widget_attach_callback(popup.id(), [&](Widget *widget) {
-            assert(widget->depth_range() == global_depth_range(get_global_depth_index(widget)));
+            ACUL_ASSERT(widget->depth_range() == global_depth_range(get_global_depth_index(widget)));
             popup_child = acul::alloc<Probe>(8903);
             static_cast<WindowProbe *>(widget)->add_child(popup_child);
         });
         add_overlay_window(&popup, &window);
-        assert(popup.depths == 1);
-        assert(popup.depth_range() == global_depth_range(get_global_depth_index(&popup)));
-        assert(popup_child && popup_child->get_z_order() > popup.get_z_order());
+        ACUL_ASSERT(popup.depths == 1);
+        ACUL_ASSERT(popup.depth_range() == global_depth_range(get_global_depth_index(&popup)));
+        ACUL_ASSERT(popup_child && popup_child->get_z_order() > popup.get_z_order());
         remove_overlay_window(&popup);
         set_widget_attach_callback(popup.id(), nullptr);
         remove_widget_from_root_unsync(&window);
@@ -374,10 +372,10 @@ void test_depth_order()
         auto *control = acul::alloc<Probe>(8911);
         panel.add_child(control);
         ctx.disposal_queue.flush_main_queue();
-        assert(control->depths > 0);
-        assert(control->depth_range().x >= panel.depth_range().x);
-        assert(control->depth_range().y <= panel.depth_range().y);
-        assert(panel.layouts == 0);
+        ACUL_ASSERT(control->depths > 0);
+        ACUL_ASSERT(control->depth_range().x >= panel.depth_range().x);
+        ACUL_ASSERT(control->depth_range().y <= panel.depth_range().y);
+        ACUL_ASSERT(panel.layouts == 0);
         remove_widget_from_root_unsync(&panel);
         ctx.disposal_queue.discard();
     }

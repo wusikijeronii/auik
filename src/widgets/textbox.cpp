@@ -1,10 +1,8 @@
-#include <acul/math.hpp>
+#include <acul/assert.hpp>
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
-#include <acul/assert.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/textbox.hpp>
-#include <cctype>
 #include "../core/session_stream_utils.hpp"
 
 #define AUIK_TEXTBOX_CARET_ON_TIME                    0.80
@@ -278,7 +276,10 @@ namespace auik
         amal::vec2 min_size = {is_width_fixed() ? style_size().x : 0.0f, is_height_fixed() ? style_size().y : 0.0f};
         if (fill_height()) min_size.y = 0.0f;
         if (min_size.x <= 0.0f) min_size.x = text_w + padding.x + padding.z;
-        const f32 content_min_height = amal::max(text_h, style.text_size()) + padding.y + padding.w;
+        f32 line_height = _text.layout_result().line_height;
+        if (line_height <= 0.0f && style.font())
+            line_height = detail::TextFontAccess::line_height(*style.font(), round_font_px(style.text_size()));
+        const f32 content_min_height = amal::max({text_h, line_height, style.text_size()}) + padding.y + padding.w;
         min_size.y = amal::max(min_size.y, content_min_height);
         min_size.x = amal::max(min_size.x, style.min_width());
         min_size.y = amal::max(min_size.y, style.min_height());
@@ -308,7 +309,7 @@ namespace auik
         set_position(box_pos);
         set_layout_size(box_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "Textbox must have parent");
+        ACUL_ENSURE(parent() && "Textbox must have parent");
         set_clip_id(parent()->content_clip_id());
 
         _content_pos = {box_pos.x + padding.x, box_pos.y + padding.y};
@@ -445,7 +446,7 @@ namespace auik
 
     void Textbox::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "Textbox must have parent");
+        ACUL_ENSURE(parent() && "Textbox must have parent");
         set_clip_id(parent()->content_clip_id());
         update_text_content_clip_rect();
         invalidate_hit_rect(_bg);
@@ -519,10 +520,18 @@ namespace auik
     {
         const auto &style = get_theme()->get_style(_style.id);
         const auto &layout = _text.layout_result();
-        const f32 ascender = layout.lines.empty()
-                                 ? static_cast<f32>(style.text_size())
-                                 : layout.ascender;
-        const f32 metrics_height = amal::max(ascender - layout.descender, 0.0f);
+        f32 ascender = layout.ascender, descender = layout.descender;
+        if (layout.line_height <= 0.f)
+        {
+            ascender = style.text_size();
+            if (auto *font = style.font())
+            {
+                const auto px = round_font_px(style.text_size());
+                ascender = detail::TextFontAccess::ascender(*font, px);
+                descender = detail::TextFontAccess::descender(*font, px);
+            }
+        }
+        const f32 metrics_height = amal::max(ascender - descender, 0.0f);
         return _text.position().y + ascender + resolve_textbox_align_y_offset(style, _content_size.y, metrics_height);
     }
 
@@ -656,7 +665,7 @@ namespace auik
         {
             detail::update_window_time(detail::get_context().window_ctx);
             const f64 elapsed = detail::get_context().window_ctx->time - _edit->caret_anim_reset_time;
-            blink_on = acul::math::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD) < AUIK_TEXTBOX_CARET_ON_TIME;
+            blink_on = amal::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD) < AUIK_TEXTBOX_CARET_ON_TIME;
         }
 
         const auto &caret_style = get_theme()->get_style(_edit->caret_style.id);
@@ -1218,7 +1227,7 @@ namespace auik
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 now = detail::get_context().window_ctx->time;
         const f64 elapsed = now - _edit->caret_anim_reset_time;
-        const f64 phase = acul::math::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD);
+        const f64 phase = amal::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD);
         const f64 remaining = phase < AUIK_TEXTBOX_CARET_ON_TIME ? (AUIK_TEXTBOX_CARET_ON_TIME - phase)
                                                                  : (AUIK_TEXTBOX_CARET_PERIOD - phase);
         _edit->flags |= AUIK_TEXTBOX_CARET_BLINK_TASK_SCHEDULED_BIT;

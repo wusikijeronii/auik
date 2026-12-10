@@ -214,7 +214,7 @@ namespace auik
     inline void set_main_viewport(const amal::vec4 &viewport)
     {
         auto *main_viewport = detail::get_context().main_viewport;
-        assert(main_viewport && "main viewport is not set");
+        ACUL_ASSERT(main_viewport && "main viewport is not set");
         main_viewport->rect = {amal::vec2{viewport.x, viewport.y}, amal::vec2{viewport.z, viewport.w}};
         sync_viewport(main_viewport);
     }
@@ -374,7 +374,7 @@ namespace auik
             return true;
         }
 
-        assert(widget && "widget is null");
+        ACUL_ASSERT(widget && "widget is null");
         auto &ctx = detail::get_context();
         if (ctx.dirty_flags & DirtyFlagBits::destroying) return false;
         detail::defer_widget_update(widget, acul::unique_function<void()>(acul::forward<F>(fn)));

@@ -6,10 +6,9 @@
 #include <auik/detail/context.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/events.hpp>
+#include <auik/detail/root_registration.hpp>
 #include <auik/model.hpp>
 #include <auik/widgets/window.hpp>
-#include <algorithm>
-#include <cstddef>
 
 #define AUIK_MOUSE_DOUBLE_CLICK_TIME     0.45
 #define AUIK_MOUSE_DOUBLE_CLICK_MAX_DIST 8.0
@@ -281,11 +280,8 @@ namespace auik
 
     Widget::~Widget()
     {
-        if (_user_bind)
-        {
-            if (_user_bind->pending_update_live) *_user_bind->pending_update_live = false;
-            if (detail::g_context && _user_bind->on_destroy_fn) _user_bind->on_destroy_fn(this);
-        }
+        if (_deferred_update_live) *_deferred_update_live = false;
+        if (_user_bind && detail::g_context && _user_bind->on_destroy_fn) _user_bind->on_destroy_fn(this);
         clear_post_effects();
         if (_user_bind)
         {
@@ -332,10 +328,7 @@ namespace auik
 
         event_flags = flags;
         _synced_widget_flags = widget_flags;
-        if (visible_changed)
-        {
-            if (_user_bind && _user_bind->on_visibility_fn && _user_bind->on_visibility_fn(this)) return;
-        }
+        if (visible_changed && detail::sync_registered_visibility(this)) return;
 
         auto &ctx = detail::get_context();
         if (visible_changed || disabled_changed || read_only_changed || hittable_changed)
@@ -546,7 +539,7 @@ namespace auik
 
         static inline StyleState resolve_focus_visual_state(Widget *widget)
         {
-            assert(widget && "widget cannot be null");
+            ACUL_ASSERT(widget && "widget cannot be null");
             return resolve_widget_visual_state(*widget, StyleState::focus);
         }
 
@@ -569,7 +562,7 @@ namespace auik
                 auto it = ctx.id_map.find(id);
                 if (it == ctx.id_map.end()) return;
                 Widget *widget = it->second;
-                ACUL_ASSERT(widget && "widget is null");
+                ACUL_ENSURE(widget && "widget is null");
                 enqueue_hover_dispatch(widget, state);
                 if (apply_hover_style_state(*widget, state)) enqueue_style_refresh<detail::HoverEventTraits>(widget);
             };
@@ -750,7 +743,7 @@ namespace auik
                 if (it != ctx.id_map.end())
                 {
                     Widget *widget = it->second;
-                    assert(widget && "widget is null");
+                    ACUL_ASSERT(widget && "widget is null");
                     if (widget)
                     {
                         if (widget->has_event_handler(EventFlagBits::hover)) widget->dispatch_hover(HoverState::leave);
@@ -876,7 +869,7 @@ namespace auik
             const ModelRecordID record_id = make_shortcut_hash(shortcut, id);
             auto &io = get_context().io;
             auto *model = shortcut_model(io);
-            assert(model && "shortcut model is not set up");
+            ACUL_ASSERT(model && "shortcut model is not set up");
             if (!model) return;
 
             ModelRecord record{};
@@ -895,7 +888,6 @@ namespace auik
                 return;
             }
             model->add_record(acul::move(record));
-            io.shortcut_model_db->synced = false;
             sync_model_db(io.shortcut_model_db);
         }
 
@@ -909,7 +901,6 @@ namespace auik
                 erase_shortcut_record(*model, record_id);
                 if (exists)
                 {
-                    io.shortcut_model_db->synced = false;
                     sync_model_db(io.shortcut_model_db);
                 }
             }
@@ -938,7 +929,6 @@ namespace auik
             for (ModelRecordID record_id : records) erase_shortcut_record(*model, record_id);
             if (!records.empty())
             {
-                io.shortcut_model_db->synced = false;
                 sync_model_db(io.shortcut_model_db);
             }
         }
@@ -968,7 +958,7 @@ namespace auik
 
         static inline void resolve_release_state(Widget *widget, u32 hovered_id)
         {
-            assert(widget && "widget cannot be null");
+            ACUL_ASSERT(widget && "widget cannot be null");
             // Focus visuals are managed in focus transition path (on_focus callbacks).
             // Do not overwrite focused widgets during mouse release.
             auto &ctx = detail::get_context();
@@ -1312,7 +1302,7 @@ namespace auik
     AUIK_EXPORT bool begin_unbound_drag()
     {
         auto &ctx = detail::get_context();
-        assert(ctx.window_ctx && "begin_unbound_drag: no window context");
+        ACUL_ASSERT(ctx.window_ctx && "begin_unbound_drag: no window context");
         if (!ctx.window_ctx || !ctx.window_ctx->set_unbounded_mouse_drag) return false;
         if (ctx.window_ctx->is_unbound_mode) return true;
         const amal::vec2 cursor_position = detail::set_unbounded_mouse_drag(true, ctx.window_ctx);
@@ -1326,7 +1316,7 @@ namespace auik
     AUIK_EXPORT void end_unbound_drag()
     {
         auto &ctx = detail::get_context();
-        assert(ctx.window_ctx && "end_unbound_drag: no window context");
+        ACUL_ASSERT(ctx.window_ctx && "end_unbound_drag: no window context");
         if (!ctx.window_ctx->is_unbound_mode) return;
         ctx.raw_mouse_mode = false;
         ctx.window_ctx->is_unbound_mode = false;

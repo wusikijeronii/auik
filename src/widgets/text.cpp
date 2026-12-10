@@ -1,4 +1,3 @@
-#include <acul/math.hpp>
 #include <acul/utility.hpp>
 #include <acul/hash/utils.hpp>
 #include <acul/assert.hpp>
@@ -355,7 +354,7 @@ namespace auik
 
     void Text::update_layout_min_size_force()
     {
-        assert(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
+        ACUL_ASSERT(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
         _layout_result.clear();
         _content_bounds = {position(), {0.0f, 0.0f}};
         _instances.clear();
@@ -413,7 +412,7 @@ namespace auik
 
     void Text::update_layout(bool min_size_known)
     {
-        assert(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
+        ACUL_ASSERT(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
         const bool measure_required = layout_measure_required(min_size_known);
         if (measure_required) update_layout_min_size_force();
 
@@ -439,7 +438,7 @@ namespace auik
         amal::vec2 outer_size = resolve_text_size(*this, required_inner, margin);
         set_layout_size(outer_size);
         const bool width_changed = layout_width_dirty();
-        ACUL_ASSERT(parent() && "Text must have parent");
+        ACUL_ENSURE(parent() && "Text must have parent");
         set_clip_id(parent()->content_clip_id());
         const amal::vec2 inner_size = {amal::max(outer_size.x - padding.x - padding.z, 0.0f),
                                        amal::max(outer_size.y - padding.y - padding.w, 0.0f)};
@@ -506,7 +505,7 @@ namespace auik
     void Text::rebuild_clip_rects()
     {
         // Text uses parent's clip to avoid stale per-text clip rects on parent translate.
-        ACUL_ASSERT(parent() && "Text must have parent");
+        ACUL_ENSURE(parent() && "Text must have parent");
         set_clip_id(parent()->content_clip_id());
     }
 
@@ -563,7 +562,7 @@ namespace auik
         }
         if (current_clip == 0xFFFFu)
         {
-            assert(_instances.empty() && "Text draw requires a valid clip rect");
+            ACUL_ASSERT(_instances.empty() && "Text draw requires a valid clip rect");
             if (!_instances.empty()) return;
         }
 
@@ -1065,7 +1064,7 @@ namespace auik
         {
             detail::update_window_time(detail::get_context().window_ctx);
             const f64 elapsed = detail::get_context().window_ctx->time - _edit->caret_anim_reset_time;
-            blink_on = acul::math::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD) < AUIK_ETEXT_CARET_ON_TIME;
+            blink_on = amal::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD) < AUIK_ETEXT_CARET_ON_TIME;
         }
 
         const auto &caret_style = get_theme()->get_style(_caret_style.id);
@@ -1104,7 +1103,7 @@ namespace auik
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 now = detail::get_context().window_ctx->time;
         const f64 elapsed = now - _edit->caret_anim_reset_time;
-        const f64 phase = acul::math::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD);
+        const f64 phase = amal::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD);
         const f64 remaining =
             phase < AUIK_ETEXT_CARET_ON_TIME ? (AUIK_ETEXT_CARET_ON_TIME - phase) : (AUIK_ETEXT_CARET_PERIOD - phase);
         _edit->flags |= AUIK_ETEXT_CARET_TASK_BIT;

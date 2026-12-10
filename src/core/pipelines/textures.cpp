@@ -1,5 +1,4 @@
 #include <auik/detail/context.hpp>
-#include <assert.h>
 #include <auik/detail/gpu_context.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/widget.hpp>
@@ -9,7 +8,7 @@ namespace auik::detail
 {
     static void sync_frame_to_master(DrawStream *stream, StreamSyncState *state, Context &ctx, u32 frame_id)
     {
-        assert(stream && state && state->buffer_versions);
+        ACUL_ASSERT(stream && state && state->buffer_versions);
         if (state->buffer_versions[frame_id] == state->master_version) return;
         ctx.gpu_ctx->textures.copy_stream_frame_data(stream, frame_id, state->master_id);
         state->buffer_versions[frame_id] = state->master_version;
@@ -23,7 +22,7 @@ namespace auik::detail
 
     static void mark_master_mutation(StreamSyncState *state, u32 frame_id, u32 frames_in_flight)
     {
-        assert(state && state->buffer_versions);
+        ACUL_ASSERT(state && state->buffer_versions);
         const bool already_mutating_same_frame = (state->master_id == frame_id) &&
                                                  (state->master_version != state->stage_version) &&
                                                  (state->buffer_versions[frame_id] == state->master_version);
@@ -62,7 +61,7 @@ namespace auik::detail
         mark_master_mutation(state, frame_id, ctx.frames_in_flight);
         stream->flags |= StreamFlagBits::invalidate;
         ctx.dirty_flags |= DirtyFlagBits::streams;
-        assert(gpu_ctx && gpu_ctx->textures.push_data_batch_to_stream &&
+        ACUL_ASSERT(gpu_ctx && gpu_ctx->textures.push_data_batch_to_stream &&
                      "GPU textures batch push dispatch is not initialized");
         gpu_ctx->textures.push_data_batch_to_stream(stream, data, count, out_ids, frame_id);
     }
@@ -128,7 +127,7 @@ namespace auik::detail
         mark_master_mutation(state, ctx.frame_id, ctx.frames_in_flight);
         stream->flags |= StreamFlagBits::invalidate;
         ctx.dirty_flags |= DirtyFlagBits::streams;
-        assert(ctx.gpu_ctx && ctx.gpu_ctx->textures.update_stream_data_batch &&
+        ACUL_ASSERT(ctx.gpu_ctx && ctx.gpu_ctx->textures.update_stream_data_batch &&
                "GPU textures batch update dispatch is not initialized");
         ctx.gpu_ctx->textures.update_stream_data_batch(stream, draw_data_ids, data, count, ctx.frame_id);
     }
@@ -146,7 +145,7 @@ namespace auik::detail
         auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
         ctx.gpu_ctx->textures.clear_stream(stream, frame_id);
         stream->draw_sizes[frame_id] = 0;
-        assert(state && state->buffer_versions);
+        ACUL_ASSERT(state && state->buffer_versions);
         mark_master_mutation(state, frame_id, ctx.frames_in_flight);
         stream->flags |= StreamFlagBits::invalidate;
         ctx.dirty_flags |= DirtyFlagBits::streams;
@@ -154,10 +153,10 @@ namespace auik::detail
 
     static void sync_textures_stream(DrawStream *stream, u32 frame_id)
     {
-        assert(stream && "Null stream provided");
+        ACUL_ASSERT(stream && "Null stream provided");
         auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
         auto &ctx = get_context();
-        assert(state && state->buffer_versions);
+        ACUL_ASSERT(state && state->buffer_versions);
         if (state->buffer_versions[frame_id] != state->master_version)
         {
             ctx.gpu_ctx->textures.copy_stream_frame_data(stream, frame_id, state->master_id);

@@ -538,11 +538,11 @@ namespace auik
         void create_extra_storage(size_t storage_size)
         {
             if (storage_size == 0u) return;
-            ACUL_ASSERT(storage_size <= UINT32_MAX && "style extra storage is too large");
+            ACUL_ENSURE(storage_size <= UINT32_MAX && "style extra storage is too large");
             const size_t allocation_size = extra_header_size() + storage_size;
             const size_t node_count = (allocation_size + sizeof(StyleExtra) - 1u) / sizeof(StyleExtra);
             _extra = acul::mem_allocator<StyleExtra>::allocate(node_count);
-            assert(_extra && "failed to allocate style extra storage");
+            ACUL_ASSERT(_extra && "failed to allocate style extra storage");
             if (_extra) *_extra = StyleExtra{_extra, nullptr, 0u, static_cast<u32>(storage_size)};
         }
 
@@ -553,7 +553,7 @@ namespace auik
 
         bool write_extra(u32 id, const void *data, size_t data_size)
         {
-            assert(_extra && "style extra storage was not declared");
+            ACUL_ASSERT(_extra && "style extra storage was not declared");
             if (!_extra) return false;
             const size_t record_size = extra_storage_size(data_size);
             StyleExtra *tail = _extra;
@@ -561,7 +561,7 @@ namespace auik
             auto *storage = reinterpret_cast<u8 *>(_extra) + extra_header_size();
             auto *node_ptr = tail == _extra ? storage : reinterpret_cast<u8 *>(tail) + extra_storage_size(tail->size);
             const size_t used = static_cast<size_t>(node_ptr - storage);
-            assert(used + record_size <= _extra->size && "style extra storage was not declared");
+            ACUL_ASSERT(used + record_size <= _extra->size && "style extra storage was not declared");
             if (used + record_size > _extra->size) return false;
             auto *node = reinterpret_cast<StyleExtra *>(node_ptr);
             *node = StyleExtra{_extra, nullptr, id, static_cast<u32>(data_size)};
@@ -586,7 +586,7 @@ namespace auik
             static_assert(acul::is_trivially_copyable_v<T>);
             if (auto *node = mutable_extra(id))
             {
-                assert(node->size == sizeof(T) && "style extra type size mismatch");
+                ACUL_ASSERT(node->size == sizeof(T) && "style extra type size mismatch");
                 if (node->size != sizeof(T)) return false;
                 acul::memcpy(reinterpret_cast<u8 *>(node) + extra_header_size(), &value, sizeof(T));
                 return true;
@@ -647,14 +647,14 @@ namespace auik
         {
             const StyleID id = get(key, state);
             if (id == STYLE_ID_INVALID) return nullptr;
-            assert(id < _style_options_pool.size());
+            ACUL_ASSERT(id < _style_options_pool.size());
             return _style_options_pool[id];
         }
 
         const Style &get_style(StyleID id) const
         {
             static const Style empty_style;
-            ACUL_ASSERT(id < _resolved_pool.size() && _resolved_pool[id], empty_style);
+            ACUL_ENSURE(id < _resolved_pool.size() && _resolved_pool[id], empty_style);
             return *_resolved_pool[id];
         }
 

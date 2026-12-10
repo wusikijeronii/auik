@@ -1,7 +1,6 @@
+#include <acul/io/stdio.hpp>
 #include <auik/auik.hpp>
 #include <auik/widgets/textbox.hpp>
-#include <cassert>
-#include <cstdio>
 
 namespace
 {
@@ -14,12 +13,15 @@ namespace
     };
     struct Field : auik::Textbox
     {
-        Field() : Textbox(9001, "1.25", {100.f, 30.f}, auik::WidgetFlagBits::visible,
-                          AUIK_TAG_TEXTBOX) { _content_pos = {10.f, 10.f}; _content_size = {100.f, 30.f}; }
+        Field() : Textbox(9001, "1.25", {100.f, 30.f}, auik::WidgetFlagBits::visible, AUIK_TAG_TEXTBOX)
+        {
+            _content_pos = {10.f, 10.f};
+            _content_size = {100.f, 30.f};
+        }
         u16 content_id() const { return _content_clip_id; }
         void move_content(float x) { _content_pos.x = x; }
     };
-}
+} // namespace
 
 void test_textbox_clip()
 {
@@ -35,9 +37,9 @@ void test_textbox_clip()
     ctx.shared_sync_state[1].buffer_versions = &versions[1];
     auik::detail::g_context = &ctx;
     auik::ModelDB shortcuts;
-    assert(auik::setup_shortcut_model(&shortcuts));
+    ACUL_ASSERT(auik::setup_shortcut_model(&shortcuts));
     gpu.push_clip_rect = [](auto *, const amal::vec4 &r) -> u16 {
-        assert(clips.size() < 0xFFFFu);
+        ACUL_ASSERT(clips.size() < 0xFFFFu);
         clips.push_back(r);
         return static_cast<u16>(clips.size() - 1);
     };
@@ -56,9 +58,9 @@ void test_textbox_clip()
         {
             field.move_content(static_cast<float>(i % 100));
             field.rebuild_clip_rects();
-            assert(field.content_id() == id && clips.size() == count);
-            assert(clips[parent.clip_id()] == bounds);
-            assert(clips[id].x == static_cast<float>(i % 100));
+            ACUL_ASSERT(field.content_id() == id && clips.size() == count);
+            ACUL_ASSERT(clips[parent.clip_id()] == bounds);
+            ACUL_ASSERT(clips[id].x == static_cast<float>(i % 100));
         }
         // Rebuilding after a global clip reset must allocate fresh IDs.
         parent.reset_clip_rect_records();
@@ -66,11 +68,11 @@ void test_textbox_clip()
         clips.clear();
         parent.ensure_own_clip_rect(bounds);
         field.rebuild_clip_rects();
-        assert(clips.size() == count);
-        assert(field.content_id() != parent.clip_id());
+        ACUL_ASSERT(clips.size() == count);
+        ACUL_ASSERT(field.content_id() != parent.clip_id());
         field.set_parent(nullptr);
     }
     ctx.io.shortcut_model_db = nullptr;
     auik::detail::g_context = nullptr;
-    puts("PASS: Textbox clip stable through 100000 rebuilds and global reset");
+    acul::puts("PASS: Textbox clip stable through 100000 rebuilds and global reset");
 }

@@ -1,8 +1,7 @@
 #include <acul/limits.hpp>
-#include <acul/type_traits.hpp>
-#include <acul/math.hpp>
-#include <acul/utility.hpp>
 #include <acul/string/utils.hpp>
+#include <acul/type_traits.hpp>
+#include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/widgets/drag.hpp>
 #include "../core/session_stream_utils.hpp"
@@ -15,8 +14,7 @@ namespace auik
         if (value == static_cast<T>(0)) return "0";
 
         char buffer[64]{};
-        const int display_precision =
-            precision == AUIK_DRAG_DISPLAY_PRECISION_AUTO ? 6 : static_cast<int>(precision);
+        const int display_precision = precision == AUIK_DRAG_DISPLAY_PRECISION_AUTO ? 6 : static_cast<int>(precision);
         const int size = acul::to_string(value, buffer, sizeof(buffer), display_precision);
         if (size > 0)
         {
@@ -43,7 +41,7 @@ namespace auik
     template <typename T>
     static T cast_drag_value(f64 value)
     {
-        if constexpr (acul::is_integral_v<T>) return static_cast<T>(acul::math::llround(value));
+        if constexpr (acul::is_integral_v<T>) return static_cast<T>(amal::llround(value));
         else return static_cast<T>(value);
     }
 
@@ -51,7 +49,7 @@ namespace auik
     static f64 normalize_decimal_noise(f64 value)
     {
         if constexpr (acul::is_integral_v<T>) return value;
-        if (!acul::math::isfinite(value)) return value;
+        if (!amal::isfinite(value)) return value;
 
         // Values stored in binary floating point often lie a fraction of an ULP away from the decimal value that
         // produced them (350.65f -> 350.649993...). Recover that decimal before applying drag steps. This is adaptive
@@ -67,8 +65,8 @@ namespace auik
         for (int digits = 0; digits < acul::numeric_limits<T>::max_digits10; ++digits)
         {
             const f64 scaled = value * scale;
-            if (!acul::math::isfinite(scaled)) break;
-            const f64 rounded = acul::math::round(scaled) / scale;
+            if (!amal::isfinite(scaled)) break;
+            const f64 rounded = amal::round(scaled) / scale;
             if (amal::abs(value - rounded) <= tolerance) return rounded == 0.0 ? 0.0 : rounded;
             scale *= 10.0;
         }
@@ -94,13 +92,13 @@ namespace auik
         if (speed != AUIK_DRAG_SPEED_DYNAMIC) return static_cast<f64>(speed);
 
         const f64 magnitude = amal::abs(static_cast<f64>(value));
-        if (!acul::math::isfinite(magnitude) || magnitude == 0.0)
+        if (!amal::isfinite(magnitude) || magnitude == 0.0)
         {
             if constexpr (acul::is_integral_v<T>) return 1.0;
             else return 0.01;
         }
 
-        const f64 dynamic_speed = acul::math::pow(10.0, acul::math::floor(acul::math::log10(magnitude)) - 2.0);
+        const f64 dynamic_speed = amal::pow(10.0, amal::floor(amal::log10(magnitude)) - 2.0);
         if constexpr (acul::is_integral_v<T>) return amal::max(dynamic_speed, 1.0);
         else return dynamic_speed;
     }
@@ -137,7 +135,7 @@ namespace auik
 
             bool parse(f64 &value)
             {
-                if (!expression(value, 0) || !acul::math::isfinite(value)) return false;
+                if (!expression(value, 0) || !amal::isfinite(value)) return false;
                 skip_spaces();
                 return _cursor == _end;
             }
@@ -196,7 +194,7 @@ namespace auik
                 }
                 else
                 {
-                    if (!acul::stod(_cursor, _end, value) || !acul::math::isfinite(value)) return false;
+                    if (!acul::stod(_cursor, _end, value) || !amal::isfinite(value)) return false;
                 }
                 if (negative) value = -value;
                 return true;
@@ -453,13 +451,12 @@ namespace auik
         void Draggable<T>::on_key(Key key, KeyPressState state, KeyMode mods)
         {
             if (state == KeyPressState::release) return;
-            if (key == Key::enter || key == Key::kp_enter)
+            if (key == Key::escape || key == Key::enter || key == Key::kp_enter)
             {
-                const bool committed = commit_text_value();
+                const bool committed = key != Key::escape && commit_text_value();
                 if (!committed) sync_text_from_value();
                 _pending_text_commit = false;
-                if (!committed)
-                    add_render_command<KeyEventTraits>(this, [this]() { apply_render_update(true); });
+                if (!committed) add_render_command<KeyEventTraits>(this, [this]() { apply_render_update(true); });
                 focus_widget(focus_parent() ? focus_parent() : parent());
                 return;
             }
@@ -764,9 +761,15 @@ namespace auik
         }
 
         template <class Drag>
-        void DragWithAffixes<Drag>::set_prefix(StringView text) { set_affix(_prefix, text); }
+        void DragWithAffixes<Drag>::set_prefix(StringView text)
+        {
+            set_affix(_prefix, text);
+        }
         template <class Drag>
-        void DragWithAffixes<Drag>::set_suffix(StringView text) { set_affix(_suffix, text); }
+        void DragWithAffixes<Drag>::set_suffix(StringView text)
+        {
+            set_affix(_suffix, text);
+        }
 
         template <class Drag>
         void DragWithAffixes<Drag>::draw_text_content(DrawCtx &ctx)
@@ -806,7 +809,8 @@ namespace auik
             if (_suffix)
             {
                 const f32 text_width = layout.lines.empty() ? 0.0f : layout.lines.front().width;
-                draw_affix(_suffix, this->_content_pos.x + amal::min(text_width, this->_content_size.x) + style.inline_spacing());
+                draw_affix(_suffix, this->_content_pos.x + amal::min(text_width, this->_content_size.x) +
+                                        style.inline_spacing());
             }
         }
 

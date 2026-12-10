@@ -1,7 +1,6 @@
 #include <acul/cstddef.hpp>
 #include <acul/utility.hpp>
 #include <auik/detail/atlas.hpp>
-#include <assert.h>
 #include <auik/detail/context.hpp>
 
 namespace auik::detail
@@ -196,7 +195,7 @@ namespace auik::detail
     {
         out.clear();
         if (images.empty()) return true;
-        assert(g_context && g_context->gpu_ctx);
+        ACUL_ASSERT(g_context && g_context->gpu_ctx);
 
         auto &state = g_context->atlas_state;
         auto *gpu_ctx = g_context->gpu_ctx;
@@ -206,7 +205,7 @@ namespace auik::detail
         for (size_t i = 0; i < images.size(); ++i)
         {
             const auto &source = images[i];
-            assert(is_atlas_compatible_image(source) && "auik atlas expects atlas-native R8 images");
+            ACUL_ASSERT(is_atlas_compatible_image(source) && "auik atlas expects atlas-native R8 images");
             if (!is_atlas_compatible_image(source))
             {
                 out.clear();

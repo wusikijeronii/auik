@@ -7,8 +7,6 @@
 #include <auik/widgets/detail/scrollbar.hpp>
 #include <auik/widgets/titlebar.hpp>
 #include <auik/widgets/window.hpp>
-#include <cassert>
-#include <cstdio>
 
 namespace
 {
@@ -66,7 +64,7 @@ namespace
     {
         for (int wave = 0; wave < 10 && !ctx.disposal_queue.is_main_queue_empty(); ++wave)
             ctx.disposal_queue.flush_main_queue();
-        assert(ctx.disposal_queue.is_main_queue_empty());
+        ACUL_ASSERT(ctx.disposal_queue.is_main_queue_empty());
     }
 }
 
@@ -160,7 +158,7 @@ static void run_popup_tests(bool comboboxes)
                 };
                 press({combo.id(), AUIK_TAG_COMBO_BOX, 0}, {110, 60});
                 release();
-                assert(combo.is_open() && auik_test::is_in_focus_chain(&combo));
+                ACUL_ASSERT(combo.is_open() && auik_test::is_in_focus_chain(&combo));
                 root.update_draw_commands(DrawReasonBits::record);
                 auto first_row_y = [&] {
                     f32 y = 0;
@@ -168,7 +166,7 @@ static void run_popup_tests(bool comboboxes)
                     for (const auto &hit : hits)
                         if (hit.id == ElementID{combo.id(), AUIK_TAG_COMBO_BOX_ITEM, 0} && hit.bounds.size.y > 0)
                         { y = hit.bounds.offset.y; found = true; }
-                    assert(found);
+                    ACUL_ASSERT(found);
                     return y;
                 };
                 const f32 initial_row_y = first_row_y();
@@ -178,25 +176,25 @@ static void run_popup_tests(bool comboboxes)
                     if (hit.id.widget_id == combo.id() && hit.id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_Y &&
                         hit.bounds.size.x > 0 && hit.bounds.size.y > 0)
                     { thumb = hit.id; center = hit.bounds.offset + hit.bounds.size * 0.5f; }
-                assert(thumb && "The real combo popup must emit a scrollbar thumb");
+                ACUL_ASSERT(thumb && "The real combo popup must emit a scrollbar thumb");
                 press(thumb, center);
                 ctx.io.mouse_pos += amal::vec2{0, 200};
                 detail::on_mouse_move({0, 200});
                 release();
-                assert(combo.is_open() && auik_test::is_in_focus_chain(&combo));
+                ACUL_ASSERT(combo.is_open() && auik_test::is_in_focus_chain(&combo));
                 root.update_draw_commands(DrawReasonBits::record);
-                assert(first_row_y() < initial_row_y && "Thumb dragging must actually scroll the popup content");
+                ACUL_ASSERT(first_row_y() < initial_row_y && "Thumb dragging must actually scroll the popup content");
                 // Preserve the pre-existing policy: an outside scrollbar does not
                 // steal keyboard focus, so the combo remains open.
                 press({outside.id(), AUIK_TAG_SCROLLBAR_THUMB_Y, 0}, {500, 300});
                 release();
-                assert(combo.is_open());
+                ACUL_ASSERT(combo.is_open());
                 combo.open();
                 flush(ctx);
-                assert(combo.is_open() && auik_test::is_in_focus_chain(&combo));
+                ACUL_ASSERT(combo.is_open() && auik_test::is_in_focus_chain(&combo));
                 press({}, {700, 550});
                 release();
-                assert(!combo.is_open());
+                ACUL_ASSERT(!combo.is_open());
                 // Wheel scrolling uses the same routed owner and retains focus.
                 combo.open();
                 flush(ctx);
@@ -205,17 +203,17 @@ static void run_popup_tests(bool comboboxes)
                 combo.on_scroll({0, -1});
                 flush(ctx);
                 root.update_draw_commands(DrawReasonBits::record);
-                assert(combo.is_open() && first_row_y() < before_wheel);
+                ACUL_ASSERT(combo.is_open() && first_row_y() < before_wheel);
                 combo.close();
                 // A queued blur cannot close a popup which has regained focus.
                 combo.open();
                 focus_widget(&outside);
                 focus_widget(&combo);
                 flush(ctx);
-                assert(combo.is_open());
+                ACUL_ASSERT(combo.is_open());
                 focus_widget(&outside);
                 flush(ctx);
-                assert(!combo.is_open());
+                ACUL_ASSERT(!combo.is_open());
                 combo.on_detach();
                 flush(ctx);
                 root.owner = nullptr;
@@ -258,7 +256,7 @@ static void run_popup_tests(bool comboboxes)
                     command_ids[i] = command->element_id();
                 }
                 // The pointer menu reuses panel commands and omits all service commands.
-                assert(owner.open_context_at({310, 170}) == (own_count != 0u));
+                ACUL_ASSERT(owner.open_context_at({310, 170}) == (own_count != 0u));
                 if (own_count)
                 {
                     root.update_draw_commands(DrawReasonBits::record);
@@ -267,14 +265,14 @@ static void run_popup_tests(bool comboboxes)
                     {
                         if (hit.id.widget_id != menu->id() || hit.id.tag_id != AUIK_TAG_COMBO_BOX_ITEM ||
                             hit.bounds.size.x <= 0 || hit.bounds.size.y <= 0) continue;
-                        for (auto command_id : command_ids) assert(hit.id.element_id != command_id);
+                        for (auto command_id : command_ids) ACUL_ASSERT(hit.id.element_id != command_id);
                         if (hit.id.element_id == (*menu)[0]->element_id())
                         {
-                            assert(hit.bounds.offset.x >= 310 && hit.bounds.offset.y >= 170);
+                            ACUL_ASSERT(hit.bounds.offset.x >= 310 && hit.bounds.offset.y >= 170);
                             found = true;
                         }
                     }
-                    assert(found);
+                    ACUL_ASSERT(found);
                     owner.set_open(false);
                     flush(ctx);
                 }
@@ -288,7 +286,7 @@ static void run_popup_tests(bool comboboxes)
                     for (const auto &hit : hits)
                         if (hit.id == target && hit.bounds.size.x > 0 && hit.bounds.size.y > 0)
                         { center = hit.bounds.offset + hit.bounds.size * 0.5f; found = true; }
-                    assert(found);
+                    ACUL_ASSERT(found);
                     const auto previous = ctx.hover_id;
                     ctx.hover_id = target;
                     detail::on_hover_id_updated(previous, target);
@@ -296,13 +294,13 @@ static void run_popup_tests(bool comboboxes)
                     bool hovered = false;
                     for (const auto &record : records)
                         if (record.background_color == hover_color && covers(record, center)) hovered = true;
-                    assert(hovered && "Service item hover must update retained GPU records without a full root redraw");
+                    ACUL_ASSERT(hovered && "Service item hover must update retained GPU records without a full root redraw");
                     const size_t recorded = records.size();
                     menu->update_draw_commands(DrawReasonBits::external);
-                    assert(records.size() == recorded); // Targeted refresh updates IDs, it must not duplicate records.
+                    ACUL_ASSERT(records.size() == recorded); // Targeted refresh updates IDs, it must not duplicate records.
                     menu->on_click(MouseKey::left, KeyPressState::press, 1);
                     flush(ctx);
-                    assert(clicked == index + 1);
+                    ACUL_ASSERT(clicked == index + 1);
                     owner.set_open(false);
                     ctx.hover_id = {};
                     detail::reset_style_selector();
@@ -331,7 +329,7 @@ static void run_popup_tests(bool comboboxes)
                 group->add_items({StringView{""}, StringView{""}, StringView{""}});
                 menu->update_style_invalidated();
                 menu->update_layout(false);
-                assert(menu->open_root_at((*menu)[0]->element_id(), {{10, 10}, {80, 20}}));
+                ACUL_ASSERT(menu->open_root_at((*menu)[0]->element_id(), {{10, 10}, {80, 20}}));
                 root.update_draw_commands(DrawReasonBits::record);
                 panel.update_draw_commands(DrawReasonBits::record);
                 const ElementID target{menu->id(), AUIK_TAG_COMBO_BOX_ITEM, (*group)[1]->element_id()};
@@ -340,7 +338,7 @@ static void run_popup_tests(bool comboboxes)
                 for (const auto &hit : hits)
                     if (hit.id == target && hit.bounds.size.x > 0 && hit.bounds.size.y > 0)
                     { center = hit.bounds.offset + hit.bounds.size * 0.5f; found = true; }
-                assert(found);
+                ACUL_ASSERT(found);
                 ElementID picked{};
                 float top_depth = -1;
                 for (const auto &hit : hits)
@@ -348,27 +346,27 @@ static void run_popup_tests(bool comboboxes)
                         center.x < hit.bounds.offset.x + hit.bounds.size.x &&
                         center.y < hit.bounds.offset.y + hit.bounds.size.y && hit.hit_depth >= top_depth)
                     { picked = hit.id; top_depth = hit.hit_depth; }
-                assert(picked == target && "Emitted menu hit rectangles must be above a later root toolbar");
+                ACUL_ASSERT(picked == target && "Emitted menu hit rectangles must be above a later root toolbar");
                 ctx.hover_id = picked;
                 detail::on_hover_id_updated({}, picked);
                 flush(ctx);
                 const QuadsInstanceData *front = nullptr;
                 for (const auto &record : records)
                     if (covers(record, center) && (!front || record.z_order >= front->z_order)) front = &record;
-                assert(front && front->background_color == hover_color);
+                ACUL_ASSERT(front && front->background_color == hover_color);
                 for (u32 cycle = 0; cycle < 5; ++cycle)
                 {
                     MenuBar::MenuGroupLayer commands(menu->menu_base());
                     auto *context_group = commands.add_group();
                     for (auto *item : group->items()) menu->menu_base()->add_existing_item(context_group, item);
-                    assert(menu->open_root_items_at({{320.f + cycle * 10.f, 220.f}, {0, 0}}, &commands));
+                    ACUL_ASSERT(menu->open_root_items_at({{320.f + cycle * 10.f, 220.f}, {0, 0}}, &commands));
                     flush(ctx);
                     bool reopened = false;
                     for (const auto &hit : hits)
                         if (hit.id == target && hit.bounds.size.x > 0 && hit.bounds.size.y > 0 &&
                             hit.bounds.offset.x >= 320.f)
                             reopened = true;
-                    assert(reopened && "A viewport context menu must remain visible when reopened at another position");
+                    ACUL_ASSERT(reopened && "A viewport context menu must remain visible when reopened at another position");
                 }
                 menu->close_all();
                 menu->on_detach();
@@ -409,11 +407,11 @@ static void run_popup_tests(bool comboboxes)
                     for (const auto &hit : hits)
                         if (hit.id == make_element_id(menu->id(), AUIK_TAG_COMBO_BOX_ITEM, expected->element_id()) &&
                             hit.bounds.size.x > 0 && hit.bounds.size.y > 0) found = true;
-                    assert(found && "Switching a context submenu must retain a valid visible popup");
+                    ACUL_ASSERT(found && "Switching a context submenu must retain a valid visible popup");
                 };
                 for (int cycle = 0; cycle < 20; ++cycle)
                 {
-                    assert(owner.open_context_at({310, 170}));
+                    ACUL_ASSERT(owner.open_context_at({310, 170}));
                     root.update_draw_commands(DrawReasonBits::record);
                     hover(geometry, nested);
                     hover(nested, nested_leaf);
@@ -427,35 +425,35 @@ static void run_popup_tests(bool comboboxes)
                     for (const auto &hit : hits)
                         if (hit.id == make_element_id(menu->id(), AUIK_TAG_COMBO_BOX_ITEM, item->element_id()) &&
                             hit.bounds.size.x > 0 && hit.bounds.size.y > 0) result = hit.bounds;
-                    assert(result.size.x > 0);
+                    ACUL_ASSERT(result.size.x > 0);
                     return result;
                 };
                 for (const f32 x : {10.0f, 350.0f, 780.0f})
                 {
-                    assert(owner.open_context_at({x, 170}));
+                    ACUL_ASSERT(owner.open_context_at({x, 170}));
                     root.update_draw_commands(DrawReasonBits::record);
                     hover(geometry, nested);
                     const auto parent = row_bounds(nested);
                     hover(nested, nested_leaf);
                     const auto child = row_bounds(nested_leaf);
                     if (x > 700.0f)
-                        assert(child.offset.x + child.size.x <= parent.offset.x + 2.0f &&
+                        ACUL_ASSERT(child.offset.x + child.size.x <= parent.offset.x + 2.0f &&
                                "A left-opening cascade must continue left instead of covering its root");
                     else
-                        assert(child.offset.x >= parent.offset.x + parent.size.x - 2.0f &&
+                        ACUL_ASSERT(child.offset.x >= parent.offset.x + parent.size.x - 2.0f &&
                                "A right-opening cascade must continue right while space is available");
-                    assert(child.offset.x >= 0 && child.offset.x + child.size.x <= 800);
+                    ACUL_ASSERT(child.offset.x >= 0 && child.offset.x + child.size.x <= 800);
                     owner.set_open(false);
                     flush(ctx);
                 }
-                assert(owner.open_context_at({310, 590}));
+                ACUL_ASSERT(owner.open_context_at({310, 590}));
                 root.update_draw_commands(DrawReasonBits::record);
                 const auto anchor = row_bounds(geometry);
                 hover(geometry, nested);
                 const auto first = row_bounds((*(*geometry_groups)[0])[0]);
                 const auto last = row_bounds(nested);
-                assert(first.offset.y < anchor.offset.y && "Move a fitting submenu up instead of shortening it");
-                assert(first.offset.y >= 0 && last.offset.y + last.size.y <= 600);
+                ACUL_ASSERT(first.offset.y < anchor.offset.y && "Move a fitting submenu up instead of shortening it");
+                ACUL_ASSERT(first.offset.y >= 0 && last.offset.y + last.size.y <= 600);
                 owner.set_open(false);
                 flush(ctx);
                 owner.on_detach();
@@ -468,21 +466,21 @@ static void run_popup_tests(bool comboboxes)
                 Panel orphan, first, second;
                 Window overlay(9480, "", {{0, 0}, {80, 40}}, WindowFlagBits::none, WidgetFlagBits::visible);
                 add_overlay_window(&overlay, &orphan);
-                assert(!is_overlay_window(&overlay));
+                ACUL_ASSERT(!is_overlay_window(&overlay));
                 first.inject_parent(&second);
                 second.inject_parent(&first);
                 add_overlay_window(&overlay, &first);
-                assert(!is_overlay_window(&overlay));
+                ACUL_ASSERT(!is_overlay_window(&overlay));
                 first.inject_parent(nullptr);
                 second.inject_parent(nullptr);
                 first.set_focus_parent(&second);
                 second.set_focus_parent(&first);
                 add_overlay_window(&overlay, &first);
-                assert(!is_overlay_window(&overlay));
+                ACUL_ASSERT(!is_overlay_window(&overlay));
                 first.set_focus_parent(nullptr);
                 second.set_focus_parent(nullptr);
                 add_overlay_window(&overlay, &root);
-                assert(is_overlay_window(&overlay));
+                ACUL_ASSERT(is_overlay_window(&overlay));
                 remove_overlay_window(&overlay);
             }
             {
@@ -502,16 +500,16 @@ static void run_popup_tests(bool comboboxes)
                     detail::on_mouse_click_event(MouseKey::right, KeyPressState::release);
                 };
                 click({}, 0);
-                assert(target.opens == 1);
+                ACUL_ASSERT(target.opens == 1);
                 click(KeyModeBits::num_lock | KeyModeBits::caps_lock, 0);
-                assert(target.opens == 2 && "Lock keys must not suppress a context menu");
+                ACUL_ASSERT(target.opens == 2 && "Lock keys must not suppress a context menu");
                 click({}, 2);
-                assert(target.opens == 3 && "Pointer jitter must not turn a context click into a drag");
+                ACUL_ASSERT(target.opens == 3 && "Pointer jitter must not turn a context click into a drag");
                 click({}, 20);
-                assert(target.opens == 3 && "A real right-button drag must not open a context menu");
+                ACUL_ASSERT(target.opens == 3 && "A real right-button drag must not open a context menu");
                 for (auto mod : {KeyModeBits::shift, KeyModeBits::control, KeyModeBits::alt, KeyModeBits::super})
                     click(mod, 0);
-                assert(target.opens == 3 && "Modified gestures must not open a context menu");
+                ACUL_ASSERT(target.opens == 3 && "Modified gestures must not open a context menu");
                 ctx.io.active_mods = {};
                 ctx.hover_id = {};
                 remove_widget_from_root_unsync(&target);

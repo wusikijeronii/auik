@@ -394,7 +394,7 @@ namespace auik
         set_position(pos);
         set_layout_size(slider_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "Slider must have parent");
+        ACUL_ENSURE(parent() && "Slider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
@@ -416,7 +416,7 @@ namespace auik
 
     void Slider::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "Slider must have parent");
+        ACUL_ENSURE(parent() && "Slider must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id,
                                  &_track_visual.border_draw_id, &_grab_draw_id};
@@ -804,7 +804,7 @@ namespace auik
         set_position(pos);
         set_layout_size(slider_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "GradientSlider must have parent");
+        ACUL_ENSURE(parent() && "GradientSlider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
@@ -843,7 +843,7 @@ namespace auik
 
     void GradientSlider::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "GradientSlider must have parent");
+        ACUL_ENSURE(parent() && "GradientSlider must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_track_visual.background_draw_id,
                                  &_track_visual.fill_draw_id,
@@ -1275,7 +1275,7 @@ namespace auik
         set_position(pos);
         set_layout_size(slider_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "TransparencySlider must have parent");
+        ACUL_ENSURE(parent() && "TransparencySlider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
@@ -1323,7 +1323,7 @@ namespace auik
 
     void TransparencySlider::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "TransparencySlider must have parent");
+        ACUL_ENSURE(parent() && "TransparencySlider must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_track_visual.background_draw_id,
                                  &_track_visual.fill_draw_id,
@@ -1744,7 +1744,7 @@ namespace auik
         set_position(pos);
         set_layout_size(slider_size);
         Widget::update_layout(true);
-        ACUL_ASSERT(parent() && "RangeSlider must have parent");
+        ACUL_ENSURE(parent() && "RangeSlider must have parent");
         set_clip_id(parent()->content_clip_id());
         _from_hit_rect.clip_id = clip_id();
         _to_hit_rect.clip_id = clip_id();
@@ -1769,7 +1769,7 @@ namespace auik
 
     void RangeSlider::rebuild_clip_rects()
     {
-        ACUL_ASSERT(parent() && "RangeSlider must have parent");
+        ACUL_ENSURE(parent() && "RangeSlider must have parent");
         set_clip_id(parent()->content_clip_id());
         DrawDataID *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id, &_from_draw_id,
                                  &_to_draw_id};
