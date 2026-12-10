@@ -7,7 +7,7 @@ endif()
 project(auik
     VERSION 0.0.1
     LANGUAGES CXX C
-    DESCRIPTION "App3d UI Kit Library")
+    DESCRIPTION "Application UI Kit Library")
 
 if(NOT DEFINED ACBT_LOADED)
     include(cmake/utils.cmake)
