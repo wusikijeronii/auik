@@ -1,8 +1,9 @@
-#include <acul/utility.hpp>
-#include <acul/hash/utils.hpp>
 #include <acul/assert.hpp>
+#include <acul/hash/utils.hpp>
+#include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/detail/context.hpp>
+#include <auik/detail/depth.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/text.hpp>
 #include "../core/session_stream_utils.hpp"
@@ -15,49 +16,49 @@
 
 namespace auik
 {
-    static inline bool text_style_has(const Text &widget, const Style &style,
-                                      detail::StylePropertiesBits::enum_type property)
+    static inline bool text_style_has(const text &widget, const class style &style,
+                                      detail::style_property_flags property)
     {
         return (widget.style_mask() & style.mask() & property) != 0u;
     }
 
-    static inline amal::vec4 text_style_margin(const Text &widget, const Style &style)
+    static inline amal::vec4 text_style_margin(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::margin) ? style.margin() : amal::vec4{};
+        return text_style_has(widget, style, detail::style_property_flags::margin) ? style.margin() : amal::vec4{};
     }
 
-    static inline amal::vec4 text_style_padding(const Text &widget, const Style &style)
+    static inline amal::vec4 text_style_padding(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::padding) ? style.padding() : amal::vec4{};
+        return text_style_has(widget, style, detail::style_property_flags::padding) ? style.padding() : amal::vec4{};
     }
 
-    static inline Font *text_style_font(const Text &widget, const Style &style)
+    static inline font *text_style_font(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::font) ? style.font() : nullptr;
+        return text_style_has(widget, style, detail::style_property_flags::font) ? style.font() : nullptr;
     }
 
-    static inline f32 text_style_size(const Text &widget, const Style &style)
+    static inline f32 text_style_size(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::text_size) ? style.text_size() : 0.0f;
+        return text_style_has(widget, style, detail::style_property_flags::text_size) ? style.text_size() : 0.0f;
     }
 
-    static inline u32 text_style_color(const Text &widget, const Style &style)
+    static inline u32 text_style_color(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::text_color) ? style.text_color() : 0u;
+        return text_style_has(widget, style, detail::style_property_flags::text_color) ? style.text_color() : 0u;
     }
 
-    static inline f32 text_style_min_width(const Text &widget, const Style &style)
+    static inline f32 text_style_min_width(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::min_width) ? style.min_width() : 0.0f;
+        return text_style_has(widget, style, detail::style_property_flags::min_width) ? style.min_width() : 0.0f;
     }
 
-    static inline f32 text_style_min_height(const Text &widget, const Style &style)
+    static inline f32 text_style_min_height(const text &widget, const class style &style)
     {
-        return text_style_has(widget, style, detail::StylePropertiesBits::min_height) ? style.min_height() : 0.0f;
+        return text_style_has(widget, style, detail::style_property_flags::min_height) ? style.min_height() : 0.0f;
     }
 
-    static inline u32 make_presented_model_text_id(const ModelBinding &binding, const ModelRecord &record,
-                                                   ModelFieldID field_id)
+    static inline u32 make_presented_model_text_id(const model_binding &binding, const model_record &record,
+                                                   model_field_id field_id)
     {
         size_t seed = AUIK_TAG_TEXT;
         acul::hash_combine(seed, binding.model_id);
@@ -66,8 +67,8 @@ namespace auik
         return static_cast<u32>(seed != 0u ? seed : AUIK_TAG_TEXT);
     }
 
-    AUIK_EXPORT void present_model_text_record(ModelBinding *binding, ModelRecord &record, u32 record_index,
-                                               Widget **widgets, u32 widget_count, void *data)
+    AUIK_EXPORT void present_model_text_record(model_binding *binding, model_record &record, u32 record_index,
+                                               widget **widgets, u32 widget_count, void *data)
     {
         (void)record_index;
         (void)data;
@@ -75,13 +76,13 @@ namespace auik
         const u32 count = amal::min(widget_count, static_cast<u32>(binding->presenter.field_ids.size()));
         for (u32 index = 0u; index < count; ++index)
         {
-            const ModelFieldID field_id = binding->presenter.field_ids[index];
-            ModelFieldAccess access{};
+            const model_field_id field_id = binding->presenter.field_ids[index];
+            model_field_access access{};
             if (!access_model_binding_field(*binding, record.id, field_id, access)) continue;
             const auto *value =
                 static_cast<const acul::string *>(get_model_field_access_data(binding->db, binding->model_id, access));
             widgets[index] = make_text(make_presented_model_text_id(*binding, record, field_id),
-                                       value ? StringView{*value} : StringView{}, AUIK_SIZE_FIT);
+                                       value ? string_view{*value} : string_view{}, AUIK_SIZE_FIT);
         }
     }
 
@@ -93,25 +94,25 @@ namespace auik
         return old_count >= new_count * AUIK_TEXT_SHRINK_RECORD_RATIO;
     }
 
-    static amal::vec2 resolve_text_size(const Text &widget, const amal::vec2 &measured_size, const amal::vec4 &margin)
+    static amal::vec2 resolve_text_size(const text &widget, const amal::vec2 &measured_size, const amal::vec4 &margin)
     {
         amal::vec2 out = {amal::max(widget.size().x - margin.x - margin.z, 0.0f),
                           amal::max(widget.size().y - margin.y - margin.w, 0.0f)};
-        if (!is_size_concrete(out.x) || out.x <= 0.0f) out.x = measured_size.x;
-        if (!is_size_concrete(out.y) || out.y <= 0.0f) out.y = measured_size.y;
+        if (!size_concrete(out.x) || out.x <= 0.0f) out.x = measured_size.x;
+        if (!size_concrete(out.y) || out.y <= 0.0f) out.y = measured_size.y;
         return out;
     }
 
-    struct TextVisualYBounds
+    struct text_visual_y_bounds
     {
         f32 min = 0.0f;
         f32 max = 0.0f;
         bool valid = false;
     };
 
-    static TextVisualYBounds resolve_visual_y_bounds(const detail::TextLayoutResult &layout)
+    static text_visual_y_bounds resolve_visual_y_bounds(const detail::text_layout_result &layout)
     {
-        TextVisualYBounds out{};
+        text_visual_y_bounds out{};
         for (const auto &glyph : layout.glyphs)
         {
             if (amal::is_rect_empty(glyph.rect)) continue;
@@ -130,7 +131,7 @@ namespace auik
         return out;
     }
 
-    static f32 resolve_layout_height_for_widget(const Text &widget, const detail::TextLayoutResult &layout)
+    static f32 resolve_layout_height_for_widget(const text &widget, const detail::text_layout_result &layout)
     {
         if (!widget.tight_content_height()) return layout.size.y;
 
@@ -142,23 +143,23 @@ namespace auik
         return layout.size.y;
     }
 
-    static f32 resolve_text_align_y_offset(const Text &widget, const Style &style,
-                                           const detail::TextLayoutResult &layout, const amal::vec2 &bounds_size)
+    static f32 resolve_text_align_y_offset(const text &widget, const class style &style,
+                                           const detail::text_layout_result &layout, const amal::vec2 &bounds_size)
     {
         const auto *align =
-            text_style_has(widget, style, detail::StylePropertiesBits::extra) ? style.align_settings() : nullptr;
+            text_style_has(widget, style, detail::style_property_flags::extra) ? style.align_settings() : nullptr;
         if (!align) return 0.0f;
 
         const f32 metrics_height = amal::max(layout.ascender - layout.descender, 0.0f);
         const f32 layout_h = layout.lines.size() <= 1 && metrics_height > 0.0f ? metrics_height : layout.size.y;
-        const ChildLayoutFlags flags{align->flags};
-        if (flags & ChildLayoutFlagBits::vcenter) return amal::max((bounds_size.y - layout_h) * 0.5f, 0.0f);
-        if (flags & ChildLayoutFlagBits::bottom) return amal::max(bounds_size.y - layout_h, 0.0f);
+        const child_layout_flags flags{align->flags};
+        if (flags & child_layout_flags::vcenter) return amal::max((bounds_size.y - layout_h) * 0.5f, 0.0f);
+        if (flags & child_layout_flags::bottom) return amal::max(bounds_size.y - layout_h, 0.0f);
         return 0.0f;
     }
 
-    static amal::vec2 resolve_text_widget_render_origin(const Text &widget, const Style &style,
-                                                        const detail::TextLayoutResult *layout = nullptr,
+    static amal::vec2 resolve_text_widget_render_origin(const text &widget, const class style &style,
+                                                        const detail::text_layout_result *layout = nullptr,
                                                         const amal::vec2 *bounds_size = nullptr)
     {
         amal::vec2 origin = widget.position();
@@ -171,24 +172,24 @@ namespace auik
         return origin;
     }
 
-    static void invalidate_text_draw_ids(DrawStream *stream, acul::vector<DrawDataID> &draw_ids, size_t first)
+    static void invalidate_text_draw_ids(draw_stream *stream, acul::vector<draw_data_id> &draw_ids, size_t first)
     {
         if (!stream || first >= draw_ids.size()) return;
         invalidate_data_batch_in_stream(stream, draw_ids.data() + first, static_cast<u32>(draw_ids.size() - first));
     }
 
-    StyleUpdateFlags Text::update_style()
+    style_update_flags text::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
         auto *theme = get_theme();
-        const bool invalidate_previous = detail::get_context().dirty_flags & DirtyFlagBits::styles;
-        const StyleID prev_style_id = invalidate_previous ? Theme::STYLE_ID_INVALID : _style.id;
-        const StyleID next_style_id = theme->get_resolved_style(_style.tag_id, id(), parent_id, style_state());
+        const bool invalidate_previous = detail::get_context().dirty_flags & dirty_flags::styles;
+        const style_id prev_style_id = invalidate_previous ? theme::STYLE_ID_INVALID : _style.id;
+        const style_id next_style_id = theme->get_resolved_style(_style.tag_id, id(), parent_id, style_state());
         _style.id = next_style_id;
-        StyleUpdateFlags flags{};
-        if (prev_style_id == Theme::STYLE_ID_INVALID)
+        style_update_flags flags{};
+        if (prev_style_id == theme::STYLE_ID_INVALID)
         {
-            const Style empty_style{};
+            const style empty_style{};
             flags = make_style_update_flags(empty_style, theme->get_style(next_style_id), _style_mask);
         }
         else if (prev_style_id != next_style_id)
@@ -196,33 +197,33 @@ namespace auik
                 make_style_update_flags(theme->get_style(prev_style_id), theme->get_style(next_style_id), _style_mask);
         const auto &style = get_theme()->get_style(_style.id);
         apply_style_layout(style, _style_mask);
-        // Glyph instances cache the resolved tint. A style-only redraw does not
+        // glyph instances cache the resolved tint. A style-only redraw does not
         // rebuild text layout, so make sure draw() still uploads the new tint.
-        if (flags & StyleUpdateFlagBits::redraw) _instances_gpu_dirty = true;
+        if (flags & style_update_flags::redraw) _instances_gpu_dirty = true;
         if (const auto *text =
-                text_style_has(*this, style, detail::StylePropertiesBits::extra) ? style.text_settings() : nullptr)
+                text_style_has(*this, style, detail::style_property_flags::extra) ? style.text_settings() : nullptr)
         {
-            set_multiline(text->wrap == TextWrapMode::word);
+            set_multiline(text->wrap == text_wrap_mode::word);
             set_overflow_mode(text->overflow);
         }
-        if (flags & (StyleUpdateFlagBits::layout | StyleUpdateFlagBits::parent_layout)) invalidate_layout_measure();
+        if (flags & (style_update_flags::layout | style_update_flags::parent_layout)) invalidate_layout_measure();
         return flags;
     }
 
-    Text *Text::clone(u32 id) const
+    text *text::clone(u32 id) const
     {
-        auto *out = acul::alloc<Text>(id, source_text(), inline_size(), widget_flags, _layout_config.flags);
+        auto *out = acul::alloc<text>(id, source_text(), inline_size(), widget_flags, _layout_config.flags);
         out->set_style_tag(_style.tag_id);
         out->_style_mask = _style_mask;
         out->text_flags = text_flags;
         out->set_max_lines(_layout_config.max_lines);
         out->set_tight_content_height(_tight_content_height);
-        struct RefUserData
+        struct ref_user_data
         {
             u32 tag = 0u;
             void *handle = nullptr;
         };
-        acul::vector<RefUserData> refs;
+        acul::vector<ref_user_data> refs;
         for (auto *node = user_data_head(); node; node = node->pNext)
         {
             if (node->destroy || !node->handle || node->tag_id == AUIK_UD_LOCALE_LITERAL) continue;
@@ -233,9 +234,9 @@ namespace auik
         return out;
     }
 
-    void Text::set_text(StringView text)
+    void text::set_text(string_view text)
     {
-        if (text.is_translated)
+        if (text.translated)
         {
             set_translated_text_literal(text.str);
             return;
@@ -243,7 +244,7 @@ namespace auik
         set_text(acul::string(text.str ? text.str : ""));
     }
 
-    void Text::set_model_binding(ModelBinding *binding)
+    void text::set_model_binding(struct model_binding *binding)
     {
         if (_model_value_binding == binding)
         {
@@ -259,12 +260,14 @@ namespace auik
         _model_value_binding = binding;
         if (!_model_value_binding) return;
 
-        _model_value_binding->on_field_change = [this](ModelRecordID, ModelFieldID) { apply_model_binding_value(); };
+        _model_value_binding->on_field_change = [this](model_record_id, model_field_id) {
+            apply_model_binding_value();
+        };
         attach_model_binding(*_model_value_binding);
         apply_model_binding_value();
     }
 
-    bool Text::apply_model_binding_value()
+    bool text::apply_model_binding_value()
     {
         acul::string next_text{};
         if (_model_value_binding)
@@ -282,38 +285,38 @@ namespace auik
         const auto it = ctx.id_map.find(widget_id);
         if (it == ctx.id_map.end() || it->second != this) return true;
 
-        Widget *expected_widget = this;
+        widget *expected_widget = this;
         add_render_command([widget_id, expected_widget]() {
             auto &ctx = detail::get_context();
             const auto it = ctx.id_map.find(widget_id);
             if (it == ctx.id_map.end() || it->second != expected_widget) return;
-            auto *self = static_cast<Text *>(it->second);
+            auto *self = static_cast<text *>(it->second);
 
-            if (self->_style.id == Theme::STYLE_ID_INVALID) self->update_style_invalidated();
+            if (self->_style.id == theme::STYLE_ID_INVALID) self->update_style_invalidated();
 
             const amal::vec2 prev_required_size = self->required_size();
             self->update_layout_min_size();
             const bool needs_parent_layout = prev_required_size != self->required_size();
             if (needs_parent_layout)
             {
-                if (Widget *target = resolve_parent_layout_update_target(self))
+                if (widget *target = resolve_parent_layout_update_target(self))
                 {
                     target->update_layout(false);
-                    target->update_draw_commands(DrawReasonBits::layout);
+                    target->update_draw_commands(draw_reason_flags::layout);
                 }
             }
             else
             {
                 self->update_layout(true);
-                self->update_draw_commands(DrawReasonBits::layout);
+                self->update_draw_commands(draw_reason_flags::layout);
             }
 
-            ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         });
         return true;
     }
 
-    void Text::set_translated_text_literal(const char *literal)
+    void text::set_translated_text_literal(const char *literal)
     {
         _translated_text = true;
         _translation_literal = literal;
@@ -322,24 +325,24 @@ namespace auik
         update_translated_text();
     }
 
-    void Text::clear_translated_text_literal()
+    void text::clear_translated_text_literal()
     {
         _translated_text = false;
         _translation_literal.clear();
         emplace_user_data_ref_head(AUIK_UD_LOCALE_LITERAL, nullptr);
     }
 
-    const char *Text::translated_text_literal() const
+    const char *text::translated_text_literal() const
     {
-        return static_cast<const char *>(get_user_data(AUIK_UD_LOCALE_LITERAL));
+        return static_cast<const char *>(user_data(AUIK_UD_LOCALE_LITERAL));
     }
 
-    bool Text::update_translated_text()
+    bool text::update_translated_text()
     {
         if (!_translated_text) return false;
         const char *literal = translated_text_literal();
         if (!literal) return false;
-        StringView value{literal, true};
+        string_view value{literal, true};
         const acul::string next = translate_string(value);
         if (_text == next) return false;
         _text = next;
@@ -350,11 +353,11 @@ namespace auik
         return true;
     }
 
-    bool Text::update_locale() { return update_translated_text(); }
+    bool text::update_locale() { return update_translated_text(); }
 
-    void Text::update_layout_min_size_force()
+    void text::update_layout_min_size_force()
     {
-        ACUL_ASSERT(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
+        ACUL_ASSERT(_style.id != theme::STYLE_ID_INVALID && "text style must be resolved before layout update");
         _layout_result.clear();
         _content_bounds = {position(), {0.0f, 0.0f}};
         _instances.clear();
@@ -370,16 +373,16 @@ namespace auik
         if (!font || (!allow_empty_layout && _text.empty()) || font_size_px == 0)
         {
             const amal::vec2 content_size = {
-                amal::max(is_width_fixed() && !fill_width() ? style_size().x : 0.0f, min_width),
-                amal::max(is_height_fixed() && !fill_height() ? style_size().y : 0.0f, min_height)};
+                amal::max(width_fixed() && !width_fill() ? style_size().x : 0.0f, min_width),
+                amal::max(height_fixed() && !height_fill() ? style_size().y : 0.0f, min_height)};
             set_required_size({content_size.x + padding.x + padding.z + margin.x + margin.z,
                                content_size.y + padding.y + padding.w + margin.y + margin.w});
             return;
         }
 
         auto measure_config = _layout_config;
-        if (width_mode() == TextLayoutWidthMode::bounds && is_size_concrete(size().x) && size().x > 0.0f &&
-            (is_width_fixed() || multiline()))
+        if (width_mode() == text_layout_width_mode::bounds && size_concrete(size().x) && size().x > 0.0f &&
+            (width_fixed() || multiline()))
             measure_config.max_width = amal::max(size().x - margin.x - margin.z - padding.x - padding.z, 0.0f);
 
         const bool is_ok = multiline()
@@ -389,8 +392,8 @@ namespace auik
         {
             _layout_result.clear();
             const amal::vec2 content_size = {
-                amal::max(is_width_fixed() && !fill_width() ? style_size().x : 0.0f, min_width),
-                amal::max(is_height_fixed() && !fill_height() ? style_size().y : 0.0f, min_height)};
+                amal::max(width_fixed() && !width_fill() ? style_size().x : 0.0f, min_width),
+                amal::max(height_fixed() && !height_fill() ? style_size().y : 0.0f, min_height)};
             set_required_size({content_size.x + padding.x + padding.z + margin.x + margin.z,
                                content_size.y + padding.y + padding.w + margin.y + margin.w});
             return;
@@ -398,11 +401,11 @@ namespace auik
 
         amal::vec2 min_size = _layout_result.size;
         min_size.y = resolve_layout_height_for_widget(*this, _layout_result);
-        if (is_width_fixed() && !fill_width()) min_size.x = style_size().x;
-        else if (is_size_concrete(size().x) && size().x > 0.0f && multiline())
+        if (width_fixed() && !width_fill()) min_size.x = style_size().x;
+        else if (size_concrete(size().x) && size().x > 0.0f && multiline())
             min_size.x = amal::max(min_size.x, size().x);
 
-        if (is_height_fixed() && !fill_height()) min_size.y = style_size().y;
+        if (height_fixed() && !height_fill()) min_size.y = style_size().y;
         min_size.x = amal::max(min_size.x, min_width);
         min_size.y = amal::max(min_size.y, min_height);
 
@@ -410,9 +413,9 @@ namespace auik
                            min_size.y + padding.y + padding.w + margin.y + margin.w});
     }
 
-    void Text::update_layout(bool min_size_known)
+    void text::update_layout(bool min_size_known)
     {
-        ACUL_ASSERT(_style.id != Theme::STYLE_ID_INVALID && "Text style must be resolved before layout update");
+        ACUL_ASSERT(_style.id != theme::STYLE_ID_INVALID && "text style must be resolved before layout update");
         const bool measure_required = layout_measure_required(min_size_known);
         if (measure_required) update_layout_min_size_force();
 
@@ -421,16 +424,16 @@ namespace auik
         const amal::vec4 padding = text_style_padding(*this, style);
         const amal::vec2 measured_bounds = size();
         const bool measure_matches_bounds = layout_measure_was_updated() &&
-                                            width_mode() == TextLayoutWidthMode::bounds &&
-                                            _layout_config.max_width <= 0.0f && is_size_concrete(measured_bounds.x) &&
-                                            measured_bounds.x > 0.0f && (is_width_fixed() || multiline());
+                                            width_mode() == text_layout_width_mode::bounds &&
+                                            _layout_config.max_width <= 0.0f && size_concrete(measured_bounds.x) &&
+                                            measured_bounds.x > 0.0f && (width_fixed() || multiline());
         const f32 min_width = text_style_min_width(*this, style);
         const f32 min_height = text_style_min_height(*this, style);
         const amal::vec2 required_outer = required_size();
         const amal::vec2 required_inner = {amal::max(required_outer.x - margin.x - margin.z, 0.0f),
                                            amal::max(required_outer.y - margin.y - margin.w, 0.0f)};
-        const bool auto_width = !is_size_concrete(size().x) || size().x <= 0.0f;
-        const bool auto_height = !is_size_concrete(size().y) || size().y <= 0.0f;
+        const bool auto_width = !size_concrete(size().x) || size().x <= 0.0f;
+        const bool auto_height = !size_concrete(size().y) || size().y <= 0.0f;
         const amal::vec2 layout_origin = position();
         const amal::vec2 outer_pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
         set_position(outer_pos);
@@ -438,27 +441,28 @@ namespace auik
         amal::vec2 outer_size = resolve_text_size(*this, required_inner, margin);
         set_layout_size(outer_size);
         const bool width_changed = layout_width_dirty();
-        ACUL_ENSURE(parent() && "Text must have parent");
+        ACUL_ENSURE(parent() && "text must have parent");
         set_clip_id(parent()->content_clip_id());
         const amal::vec2 inner_size = {amal::max(outer_size.x - padding.x - padding.z, 0.0f),
                                        amal::max(outer_size.y - padding.y - padding.w, 0.0f)};
         set_position(outer_pos + amal::vec2{padding.x, padding.y});
         const auto width_mode = text_width_mode(_layout_config.flags);
         f32 effective_max_width = _layout_config.max_width;
-        if (width_mode == TextLayoutWidthMode::bounds && effective_max_width <= 0.0f)
+        if (width_mode == text_layout_width_mode::bounds && effective_max_width <= 0.0f)
             effective_max_width = inner_size.x;
         const bool single_line_measure_fits = !multiline() && !_layout_result.truncated && effective_max_width > 0.0f &&
                                               _layout_result.size.x <= effective_max_width;
-        const bool layout_fits_bounds = !multiline() || effective_max_width <= 0.0f ||
-                                        _layout_result.size.x <= effective_max_width;
-        const bool reuse_layout = layout_fits_bounds &&
-                                  (!width_changed || width_mode != TextLayoutWidthMode::bounds ||
-                                   _layout_config.max_width > 0.0f || measure_matches_bounds || single_line_measure_fits);
+        const bool layout_fits_bounds =
+            !multiline() || effective_max_width <= 0.0f || _layout_result.size.x <= effective_max_width;
+        const bool reuse_layout =
+            layout_fits_bounds &&
+            (!width_changed || width_mode != text_layout_width_mode::bounds || _layout_config.max_width > 0.0f ||
+             measure_matches_bounds || single_line_measure_fits);
         const bool buffers_built = rebuild_text_buffers(inner_size, reuse_layout);
         update_content_bounds();
         set_position(outer_pos);
 
-        if (!is_width_fixed() || !is_height_fixed())
+        if (!width_fixed() || !height_fixed())
         {
             const f32 resolved_height = amal::max(resolve_layout_height_for_widget(*this, _layout_result), min_height);
             const f32 resolved_width = auto_width ? amal::max(_layout_result.size.x, min_width)
@@ -467,20 +471,20 @@ namespace auik
             if (auto_height) outer_size.y = resolved_height + padding.y + padding.w;
             set_layout_size(outer_size);
         }
-        Widget::update_layout(true);
+        widget::update_layout(true);
         if (!buffers_built) invalidate_layout_arrange();
     }
 
-    void Text::translate(const amal::vec2 &delta)
+    void text::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto &instance : _instances) instance.rect.offset += delta;
         _content_bounds.offset += delta;
         if (!_instances.empty()) _instances_gpu_dirty = true;
     }
 
-    void Text::update_content_bounds()
+    void text::update_content_bounds()
     {
         if (_instances.empty())
         {
@@ -502,21 +506,21 @@ namespace auik
         _content_bounds = {min_pos, {amal::max(max_pos.x - min_pos.x, 0.0f), amal::max(max_pos.y - min_pos.y, 0.0f)}};
     }
 
-    void Text::rebuild_clip_rects()
+    void text::rebuild_clip_rects()
     {
-        // Text uses parent's clip to avoid stale per-text clip rects on parent translate.
-        ACUL_ENSURE(parent() && "Text must have parent");
+        // text uses parent's clip to avoid stale per-text clip rects on parent translate.
+        ACUL_ENSURE(parent() && "text must have parent");
         set_clip_id(parent()->content_clip_id());
     }
 
-    void Text::update_depth(const amal::vec2 &depth_range)
+    void text::update_depth(const amal::vec2 &depth_range)
     {
-        const f32 prev_z = get_z_order();
-        Widget::update_depth(depth_range);
-        if (prev_z != get_z_order()) _instances_gpu_dirty = true;
+        const f32 prev_z = z_order();
+        widget::update_depth(depth_range);
+        if (prev_z != z_order()) _instances_gpu_dirty = true;
     }
 
-    void Text::reset_draw_records()
+    void text::reset_draw_records()
     {
         _draw_ids.clear();
         _hit_id = AUIK_INVALID_DRAW_DATA_ID;
@@ -525,7 +529,7 @@ namespace auik
         _instances_gpu_dirty = true;
     }
 
-    void Text::invalidate_draw_records()
+    void text::invalidate_draw_records()
     {
         if (!detail::g_context || !detail::get_context().streams.default_streams) return;
         auto *stream = get_primary_textured_quads_stream();
@@ -534,13 +538,13 @@ namespace auik
         reset_draw_records();
     }
 
-    void Text::draw(DrawCtx &ctx)
+    void text::draw(draw_ctx &ctx)
     {
-        if (ctx.reason & DrawReasonBits::invalidate)
+        if (ctx.reason & draw_reason_flags::invalidate)
         {
             if (_hit_id != AUIK_INVALID_DRAW_DATA_ID)
             {
-                detail::RectData hit_rect = get_rect();
+                detail::rect_data hit_rect = rect();
                 hit_rect.bounds = _content_bounds;
                 hit_rect.bounds.size = {0.0f, 0.0f};
                 update_hit_rect(_hit_id, hit_rect, true);
@@ -552,9 +556,9 @@ namespace auik
 
         const u16 current_clip = clip_id();
         // A local record request can replace live glyphs without clearing the
-        // stream. Retire their old slots before overwriting the only IDs we own.
-        // Global stream rebuilds reset the widget's records beforehand.
-        if (ctx.reason & DrawReasonBits::record)
+        // stream. retire their old slots before overwriting the only IDs we own.
+        // global stream rebuilds reset the widget's records beforehand.
+        if (ctx.reason & draw_reason_flags::record)
         {
             if (auto *stream = get_primary_textured_quads_stream()) invalidate_text_draw_ids(stream, _draw_ids, 0);
             _draw_ids.clear();
@@ -562,23 +566,23 @@ namespace auik
         }
         if (current_clip == 0xFFFFu)
         {
-            ACUL_ASSERT(_instances.empty() && "Text draw requires a valid clip rect");
+            ACUL_ASSERT(_instances.empty() && "text draw requires a valid clip rect");
             if (!_instances.empty()) return;
         }
 
-        if (ctx.is_hit_allowed && is_hittable())
+        if (ctx.hit_allowed && hittable())
         {
-            detail::RectData hit_rect = get_rect();
+            detail::rect_data hit_rect = rect();
             hit_rect.bounds = _content_bounds;
-            if ((ctx.reason & DrawReasonBits::record)) _hit_id = AUIK_INVALID_DRAW_DATA_ID;
-            const bool force_update = (ctx.reason & DrawReasonBits::record) ||
-                                      (detail::get_context().dirty_flags & DirtyFlagBits::hit_rect_update);
+            if ((ctx.reason & draw_reason_flags::record)) _hit_id = AUIK_INVALID_DRAW_DATA_ID;
+            const bool force_update = (ctx.reason & draw_reason_flags::record) ||
+                                      (detail::get_context().dirty_flags & dirty_flags::hit_rect_update);
             update_hit_rect(_hit_id, hit_rect, force_update);
         }
         else if (_hit_id != AUIK_INVALID_DRAW_DATA_ID &&
-                 (detail::get_context().dirty_flags & DirtyFlagBits::hit_rect_update))
+                 (detail::get_context().dirty_flags & dirty_flags::hit_rect_update))
         {
-            detail::RectData hit_rect = get_rect();
+            detail::rect_data hit_rect = rect();
             hit_rect.bounds = _content_bounds;
             hit_rect.bounds.size = {0.0f, 0.0f};
             update_hit_rect(_hit_id, hit_rect, true);
@@ -594,7 +598,7 @@ namespace auik
 
         if (_instances.empty())
         {
-            if (!(ctx.reason & DrawReasonBits::record))
+            if (!(ctx.reason & draw_reason_flags::record))
             {
                 if (should_record_text_shrink(_draw_ids.size(), 0))
                 {
@@ -610,10 +614,10 @@ namespace auik
             return;
         }
 
-        const f32 current_z = get_z_order();
+        const f32 current_z = z_order();
         const bool draw_state_changed =
             _applied_clip_id != current_clip || _applied_post_fx_chain != ctx.post_fx_chain || ctx.post_fx_chain;
-        const bool force_instance_update = ctx.reason & DrawReasonBits::full_redraw;
+        const bool force_instance_update = ctx.reason & draw_reason_flags::full_redraw;
         const bool instances_changed = _instances_gpu_dirty || force_instance_update;
         if (draw_state_changed || instances_changed)
         {
@@ -629,7 +633,7 @@ namespace auik
             }
         }
 
-        if ((ctx.reason & DrawReasonBits::record))
+        if ((ctx.reason & draw_reason_flags::record))
         {
             _draw_ids.resize(_instances.size());
             emit_context_draw_batch(ctx, textured_quads_stream, _draw_ids.data(), _instances.data(),
@@ -674,7 +678,7 @@ namespace auik
         _instances_gpu_dirty = false;
     }
 
-    bool Text::rebuild_text_buffers(const amal::vec2 &bounds_size, bool reuse_layout)
+    bool text::rebuild_text_buffers(const amal::vec2 &bounds_size, bool reuse_layout)
     {
         _instances.clear();
         _instances_gpu_dirty = true;
@@ -688,7 +692,7 @@ namespace auik
 
         auto render_config = _render_config;
         render_config.size = bounds_size;
-        render_config.z_order = get_z_order();
+        render_config.z_order = z_order();
         render_config.clip_id = clip_id();
 
         if (reuse_layout)
@@ -708,68 +712,67 @@ namespace auik
         return built;
     }
 
-    static EventFlags resolve_etext_event_flags()
+    static event_flags resolve_etext_event_flags()
     {
-        return EventFlagBits::hover | EventFlagBits::click | EventFlagBits::drag | EventFlagBits::focus |
-               EventFlagBits::key_input | EventFlagBits::char_input;
+        return event_flags::hover | event_flags::click | event_flags::drag | event_flags::focus |
+               event_flags::key_input | event_flags::char_input;
     }
 
-    static detail::TextEditKey map_etext_key(Key key, KeyMode mods, bool multiline, bool read_only)
+    static int map_etext_key(key key, key_mode mods, bool multiline, bool read_only)
     {
-        detail::TextEditKey out = 0;
-        if (read_only && (key == Key::backspace || key == Key::del)) return out;
+        int out = 0;
+        if (read_only && (key == key::backspace || key == key::del)) return out;
         switch (key)
         {
-            case Key::left:
-                out = (mods & KeyModeBits::control) ? AUIK_TEXT_EDIT_KEY_WORD_LEFT : AUIK_TEXT_EDIT_KEY_LEFT;
+            case key::left:
+                out = (mods & key_mode::control) ? AUIK_TEXT_EDIT_KEY_WORD_LEFT : AUIK_TEXT_EDIT_KEY_LEFT;
                 break;
-            case Key::right:
-                out = (mods & KeyModeBits::control) ? AUIK_TEXT_EDIT_KEY_WORD_RIGHT : AUIK_TEXT_EDIT_KEY_RIGHT;
+            case key::right:
+                out = (mods & key_mode::control) ? AUIK_TEXT_EDIT_KEY_WORD_RIGHT : AUIK_TEXT_EDIT_KEY_RIGHT;
                 break;
-            case Key::up:
+            case key::up:
                 out = multiline ? AUIK_TEXT_EDIT_KEY_UP : AUIK_TEXT_EDIT_KEY_TEXT_START;
                 break;
-            case Key::down:
+            case key::down:
                 out = multiline ? AUIK_TEXT_EDIT_KEY_DOWN : AUIK_TEXT_EDIT_KEY_TEXT_END;
                 break;
-            case Key::home:
-                out = (mods & KeyModeBits::control) ? AUIK_TEXT_EDIT_KEY_TEXT_START : AUIK_TEXT_EDIT_KEY_LINE_START;
+            case key::home:
+                out = (mods & key_mode::control) ? AUIK_TEXT_EDIT_KEY_TEXT_START : AUIK_TEXT_EDIT_KEY_LINE_START;
                 break;
-            case Key::end:
-                out = (mods & KeyModeBits::control) ? AUIK_TEXT_EDIT_KEY_TEXT_END : AUIK_TEXT_EDIT_KEY_LINE_END;
+            case key::end:
+                out = (mods & key_mode::control) ? AUIK_TEXT_EDIT_KEY_TEXT_END : AUIK_TEXT_EDIT_KEY_LINE_END;
                 break;
-            case Key::backspace:
+            case key::backspace:
                 out = AUIK_TEXT_EDIT_KEY_BACKSPACE;
                 break;
-            case Key::del:
+            case key::del:
                 out = AUIK_TEXT_EDIT_KEY_DELETE;
                 break;
             default:
                 break;
         }
-        if (out && (mods & KeyModeBits::shift)) out |= AUIK_TEXT_EDIT_KEY_SHIFT;
+        if (out && (mods & key_mode::shift)) out |= AUIK_TEXT_EDIT_KEY_SHIFT;
         return out;
     }
 
     static int etext_edit_string_len(void *user_data)
     {
-        auto *self = static_cast<EText *>(user_data);
-        return self ? static_cast<int>(self->text().size()) : 0;
+        auto *self = static_cast<class etext *>(user_data);
+        return self ? static_cast<int>(self->str().size()) : 0;
     }
 
-    static detail::TextEditChar etext_edit_get_char(void *user_data, int char_idx)
+    static int etext_edit_get_char(void *user_data, int char_idx)
     {
-        auto *self = static_cast<EText *>(user_data);
-        if (!self || char_idx < 0 || char_idx >= static_cast<int>(self->text().size())) return 0;
-        return static_cast<unsigned char>(self->text()[char_idx]);
+        auto *self = static_cast<class etext *>(user_data);
+        if (!self || char_idx < 0 || char_idx >= static_cast<int>(self->str().size())) return 0;
+        return static_cast<unsigned char>(self->str()[char_idx]);
     }
 
-    static bool etext_edit_replace_chars(void *user_data, int pos, int delete_count, const detail::TextEditChar *text,
-                                         int text_len)
+    static bool etext_edit_replace_chars(void *user_data, int pos, int delete_count, const int *text, int text_len)
     {
-        auto *self = static_cast<EText *>(user_data);
-        if (!self || self->is_read_only()) return false;
-        const acul::string &value = self->text();
+        auto *self = static_cast<class etext *>(user_data);
+        if (!self || self->read_only()) return false;
+        const acul::string &value = self->str();
         const int len = static_cast<int>(value.size());
         pos = amal::clamp(pos, 0, len);
         delete_count = amal::clamp(delete_count, 0, len - pos);
@@ -787,7 +790,7 @@ namespace auik
         return true;
     }
 
-    static bool etext_edit_insert_chars(void *user_data, int pos, const detail::TextEditChar *text, int text_len)
+    static bool etext_edit_insert_chars(void *user_data, int pos, const int *text, int text_len)
     {
         return etext_edit_replace_chars(user_data, pos, 0, text, text_len);
     }
@@ -799,53 +802,55 @@ namespace auik
 
     static int etext_edit_next_char_index(void *user_data, int idx)
     {
-        auto *self = static_cast<EText *>(user_data);
-        return self ? detail::next_utf8_index(self->text(), idx) : idx + 1;
+        auto *self = static_cast<class etext *>(user_data);
+        return self ? detail::next_utf8_index(self->str(), idx) : idx + 1;
     }
 
     static int etext_edit_prev_char_index(void *user_data, int idx)
     {
-        auto *self = static_cast<EText *>(user_data);
-        return self ? detail::prev_utf8_index(self->text(), idx) : idx - 1;
+        auto *self = static_cast<class etext *>(user_data);
+        return self ? detail::prev_utf8_index(self->str(), idx) : idx - 1;
     }
 
-    struct ETextEditData
+    struct etext_edit_data
     {
         f64 caret_anim_reset_time = 0.0;
         u8 flags = 0;
     };
 
-    EText::EText(u32 id, acul::string text, amal::vec2 inline_size, WidgetFlags flags, TextLayoutFlags layout_flags)
-        : Text(id, acul::move(text), inline_size, flags, layout_flags),
-          _edit((flags & WidgetFlagBits::hittable) ? acul::alloc<ETextEditData>() : nullptr)
+    etext::etext(u32 id, acul::string text_, amal::vec2 inline_size, struct widget_flags flags,
+                 text_layout_flags layout_flags)
+        : text(id, acul::move(text_), inline_size, flags, layout_flags),
+          _edit((flags & widget_flags::hittable) ? acul::alloc<etext_edit_data>() : nullptr)
     {
         set_rect_tag_id(AUIK_TAG_ETEXT);
         if (_edit)
         {
             set_post_data(_edit);
             requested_event_flags = resolve_etext_event_flags();
-            event_flags = is_disabled() ? EventFlagBits::none : requested_event_flags;
-            detail::text_edit_initialize_state(&_edit_state, text_wrap_mode(layout_flags) != TextWrapMode::word);
-            register_shortcut(this, Shortcut{.mods = KeyModeBits::control, .keys = make_shortcut_keys(Key::c)},
+            event_flags = disabled() ? event_flags::none : requested_event_flags;
+            detail::text_edit_initialize_state(&_edit_state, text_wrap_mode(layout_flags) != text_wrap_mode::word);
+            register_shortcut(this, shortcut{.mods = key_mode::control, .keys = make_shortcut_keys(key::c)},
                               [this]() { copy_selection_to_clipboard(); });
-            register_shortcut(this, Shortcut{.mods = KeyModeBits::control, .keys = make_shortcut_keys(Key::a)},
+            register_shortcut(this, shortcut{.mods = key_mode::control, .keys = make_shortcut_keys(key::a)},
                               [this]() { select_all_text(); });
         }
     }
 
-    EText::EText(u32 id, StringView text, amal::vec2 inline_size, WidgetFlags flags, TextLayoutFlags layout_flags)
-        : EText(id, acul::string(text.str ? text.str : ""), inline_size, flags, layout_flags)
+    etext::etext(u32 id, string_view text, amal::vec2 inline_size, struct widget_flags flags,
+                 text_layout_flags layout_flags)
+        : etext(id, acul::string(text.str ? text.str : ""), inline_size, flags, layout_flags)
     {
-        if (text.is_translated) set_translated_text_literal(text.str);
+        if (text.translated) set_translated_text_literal(text.str);
     }
 
-    EText::~EText()
+    etext::~etext()
     {
         cancel_delayed_tasks(id());
         acul::release(_edit);
     }
 
-    void EText::on_disabled_changed(bool disabled)
+    void etext::on_disabled_changed(bool disabled)
     {
         if (!disabled || !_edit) return;
         cancel_delayed_tasks(id());
@@ -853,26 +858,26 @@ namespace auik
         erase_widget_from_transient_cache(this);
     }
 
-    void EText::sync_widget_flags()
+    void etext::sync_widget_flags()
     {
-        Widget::sync_widget_flags(is_disabled() ? EventFlagBits::none : requested_event_flags);
+        widget::sync_widget_flags(disabled() ? event_flags::none : requested_event_flags);
     }
 
-    StyleUpdateFlags EText::update_style()
+    style_update_flags etext::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        auto flags = Text::update_style();
+        auto flags = text::update_style();
         if (_edit)
         {
-            flags |= resolve_style_selector(_caret_style, id(), parent_id, StyleState::normal);
-            flags |= resolve_style_selector(_selection_style, id(), parent_id, StyleState::normal);
+            flags |= resolve_style_selector(_caret_style, id(), parent_id, style_state::normal);
+            flags |= resolve_style_selector(_selection_style, id(), parent_id, style_state::normal);
         }
         return flags;
     }
 
-    void EText::update_layout_min_size_force()
+    void etext::update_layout_min_size_force()
     {
-        Text::update_layout_min_size_force();
+        text::update_layout_min_size_force();
 
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = text_style_margin(*this, style);
@@ -883,39 +888,39 @@ namespace auik
         const f32 natural_h = resolve_layout_height_for_widget(*this, _layout_result);
 
         f32 required_w = 0.0f;
-        if (is_size_fit(style_size().x)) required_w = natural_w;
-        else if (is_size_fill(style_size().x)) required_w = 0.0f;
-        else if (is_size_concrete(style_size().x) && style_size().x > 0.0f) required_w = style_size().x;
+        if (size_fit(style_size().x)) required_w = natural_w;
+        else if (size_fill(style_size().x)) required_w = 0.0f;
+        else if (size_concrete(style_size().x) && style_size().x > 0.0f) required_w = style_size().x;
 
         f32 required_h = natural_h;
-        if (is_size_fill(style_size().y)) required_h = 0.0f;
-        else if (is_size_concrete(style_size().y) && style_size().y > 0.0f) required_h = style_size().y;
+        if (size_fill(style_size().y)) required_h = 0.0f;
+        else if (size_concrete(style_size().y) && style_size().y > 0.0f) required_h = style_size().y;
 
         required_w = amal::max(required_w, text_style_min_width(*this, style));
         required_h = amal::max(required_h, text_style_min_height(*this, style));
         set_required_size({required_w + chrome_w, required_h + chrome_h});
     }
 
-    void EText::translate(const amal::vec2 &delta)
+    void etext::translate(const amal::vec2 &delta)
     {
-        Text::translate(delta);
+        text::translate(delta);
         for (auto &rect : _selection_rects) rect.offset += delta;
     }
 
-    void EText::reset_draw_records()
+    void etext::reset_draw_records()
     {
-        Text::reset_draw_records();
+        text::reset_draw_records();
         _caret = {};
         _selection_draw_ids.clear();
     }
 
-    void EText::on_hover(HoverState state)
+    void etext::on_hover(hover_state state)
     {
-        detail::set_window_cursor(state == HoverState::leave ? detail::CursorID::arrow : detail::CursorID::ibeam,
+        detail::set_window_cursor(state == hover_state::leave ? detail::cursor::arrow : detail::cursor::ibeam,
                                   detail::get_context().window_ctx);
     }
 
-    void EText::on_focus(bool focused)
+    void etext::on_focus(bool focused)
     {
         if (!focused)
         {
@@ -926,74 +931,74 @@ namespace auik
             }
         }
 
-        add_render_command<detail::FocusEventTraits>(this, [this, focused]() {
+        add_render_command<detail::focus_event_traits>(this, [this, focused]() {
             if (focused) push_widget_to_transient_cache(this);
             else erase_widget_from_transient_cache(this);
             reset_caret_blink();
             if (focused) schedule_caret_blink();
             rebuild_selection_rect_cache();
-            update_draw_commands(DrawReasonBits::transient);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+            update_draw_commands(draw_reason_flags::transient);
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
         });
     }
 
-    void EText::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void etext::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
-        if (key != MouseKey::left || state != KeyPressState::press) return;
-        set_style_state(StyleState::focus);
+        if (key != mouse_key::left || state != key_press_state::press) return;
+        set_style_state(style_state::focus);
         if (click_count >= 3) select_all_text();
         else if (click_count == 2) select_word_at_point(get_mouse_pos());
         else collapse_cursor_at_point(get_mouse_pos());
-        add_render_command<detail::ClickEventTraits>(this, [this]() { apply_edit_render_update(false); });
+        add_render_command<detail::click_event_traits>(this, [this]() { apply_edit_render_update(false); });
     }
 
-    void EText::on_drag(const amal::vec2 &, KeyPressState state)
+    void etext::on_drag(const amal::vec2 &, key_press_state state)
     {
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             _drag_anchor = cursor_from_point(get_mouse_pos());
             _dragging_selection = true;
             return;
         }
         if (!_dragging_selection) return;
-        if (state == KeyPressState::release) _dragging_selection = false;
+        if (state == key_press_state::release) _dragging_selection = false;
 
         select_text_range(_drag_anchor, cursor_from_point(get_mouse_pos()));
-        add_render_command<detail::DragEventTraits>(this, [this]() { apply_edit_render_update(false); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { apply_edit_render_update(false); });
     }
 
-    void EText::on_key(Key key, KeyPressState state, KeyMode mods)
+    void etext::on_key(key key, key_press_state state, key_mode mods)
     {
-        if (state == KeyPressState::release) return;
-        if ((key == Key::enter || key == Key::kp_enter) && !is_read_only() && multiline())
+        if (state == key_press_state::release) return;
+        if ((key == key::enter || key == key::kp_enter) && !read_only() && multiline())
         {
-            detail::TextEditChar newline = '\n';
+            int newline = '\n';
             auto edit_string = make_text_edit_string();
             detail::text_edit_text(&edit_string, &_edit_state, &newline, 1);
             reset_caret_blink();
-            add_render_command<detail::KeyEventTraits>(this, [this]() { apply_edit_render_update(true); });
+            add_render_command<detail::key_event_traits>(this, [this]() { apply_edit_render_update(true); });
             return;
         }
 
-        const auto edit_key = map_etext_key(key, mods, multiline(), is_read_only());
+        const auto edit_key = map_etext_key(key, mods, multiline(), read_only());
         if (!edit_key) return;
-        const acul::string before_text = text();
+        const acul::string before_text = str();
         auto edit_string = make_text_edit_string();
         detail::text_edit_key(&edit_string, &_edit_state, edit_key);
         reset_caret_blink();
-        add_render_command<detail::KeyEventTraits>(
-            this, [this, layout_dirty = before_text != text()]() { apply_edit_render_update(layout_dirty); });
+        add_render_command<detail::key_event_traits>(
+            this, [this, layout_dirty = before_text != str()]() { apply_edit_render_update(layout_dirty); });
     }
 
-    void EText::on_char_input(u32 char_code, u32 count)
+    void etext::on_char_input(u32 char_code, u32 count)
     {
-        if (is_read_only() || count == 0) return;
+        if (read_only() || count == 0) return;
         if (char_code < 32 && char_code != '\t') return;
         const acul::string encoded = detail::encode_utf8_codepoint(char_code, text_flags);
         if (encoded.empty()) return;
 
         count = amal::min(count, 1024u);
-        acul::vector<detail::TextEditChar> chars;
+        acul::vector<int> chars;
         chars.reserve(encoded.size() * static_cast<size_t>(count));
         for (u32 repeat = 0; repeat < count; ++repeat)
             for (size_t i = 0; i < encoded.size(); ++i) chars.push_back(static_cast<unsigned char>(encoded[i]));
@@ -1001,21 +1006,21 @@ namespace auik
         auto edit_string = make_text_edit_string();
         detail::text_edit_text(&edit_string, &_edit_state, chars.data(), static_cast<int>(chars.size()));
         reset_caret_blink();
-        add_render_command<detail::CharEventTraits>(this, [this]() { apply_edit_render_update(true); });
+        add_render_command<detail::char_event_traits>(this, [this]() { apply_edit_render_update(true); });
     }
 
-    void EText::draw(DrawCtx &ctx)
+    void etext::draw(draw_ctx &ctx)
     {
-        const bool transient = ctx.reason & DrawReasonBits::transient;
+        const bool transient = ctx.reason & draw_reason_flags::transient;
         if (!_edit)
         {
-            if (!transient) Text::draw(ctx);
+            if (!transient) text::draw(ctx);
             return;
         }
 
-        if ((ctx.reason & DrawReasonBits::invalidate))
+        if ((ctx.reason & draw_reason_flags::invalidate))
         {
-            Text::draw(ctx);
+            text::draw(ctx);
             _selection_draw_ids.clear();
             _caret = {};
             return;
@@ -1024,7 +1029,7 @@ namespace auik
         if (!transient)
         {
             auto *selection_stream = get_primary_quads_stream();
-            const f32 selection_z = (depth_range().x + get_z_order()) * 0.5f;
+            const f32 selection_z = (depth_range().x + z_order()) * 0.5f;
             if (selection_stream)
             {
                 const auto &selection_style = get_theme()->get_style(_selection_style.id);
@@ -1037,7 +1042,7 @@ namespace auik
                 u32 selection_slot = 0;
                 auto emit_selection = [&](const amal::rect &rect, bool visible) {
                     if (selection_slot >= _selection_draw_ids.size()) return;
-                    QuadsInstanceData selection{};
+                    quads_instance_data selection{};
                     selection.rect = visible ? rect : amal::rect{position(), {0.0f, selection_h}};
                     selection.z_order = selection_z;
                     selection.background_color = visible ? selection_style.background_color() : 0;
@@ -1053,7 +1058,7 @@ namespace auik
                     emit_selection({position(), {0.0f, selection_h}}, false);
             }
 
-            Text::draw(ctx);
+            text::draw(ctx);
         }
 
         auto *quads_stream = get_overlay_quads_stream();
@@ -1071,7 +1076,7 @@ namespace auik
         const auto caret_padding = caret_style.padding();
         const bool visible = blink_on && !_edit_state.cursors.empty() && !_edit_state.has_selection();
         const f32 caret_w = amal::max(amal::round(caret_padding.x), 1.0f);
-        QuadsInstanceData caret{};
+        quads_instance_data caret{};
         if (visible)
         {
             const int cursor = _edit_state.primary_cursor().cursor;
@@ -1079,14 +1084,14 @@ namespace auik
             caret.rect = caret_rect(line_index, cursor_x_on_line(line_index, cursor), caret_w);
         }
         else caret.rect = {position(), {caret_w, 0.0f}};
-        caret.z_order = next_depth(depth_range());
+        caret.z_order = detail::next_depth(depth_range());
         caret.background_color = visible ? caret_style.background_color() : 0;
         caret.mask = clip_id();
         emit_context_draw(ctx, quads_stream, _caret, &caret,
                           detail::make_rect_data(id(), _caret_style.tag_id, caret.rect), false);
     }
 
-    void EText::reset_caret_blink()
+    void etext::reset_caret_blink()
     {
         if (!_edit) return;
         detail::update_window_time(detail::get_context().window_ctx);
@@ -1094,7 +1099,7 @@ namespace auik
         _edit->flags &= ~AUIK_ETEXT_CARET_TASK_BIT;
     }
 
-    void EText::schedule_caret_blink()
+    void etext::schedule_caret_blink()
     {
         if (!_edit) return;
         if (detail::get_context().focus_id != id()) return;
@@ -1111,45 +1116,45 @@ namespace auik
                                    [this]() { update_transient_draw_commands(); });
     }
 
-    void EText::update_transient_draw_commands()
+    void etext::update_transient_draw_commands()
     {
         if (!_edit) return;
         _edit->flags &= ~AUIK_ETEXT_CARET_TASK_BIT;
         if (detail::get_context().focus_id != id()) return;
-        update_draw_commands(DrawReasonBits::transient);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        update_draw_commands(draw_reason_flags::transient);
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
         schedule_caret_blink();
     }
 
-    void EText::apply_edit_render_update(bool layout_dirty)
+    void etext::apply_edit_render_update(bool layout_dirty)
     {
         if (layout_dirty)
         {
             update_layout(false);
             rebuild_selection_rect_cache();
-            update_draw_commands(DrawReasonBits::layout);
+            update_draw_commands(draw_reason_flags::layout);
         }
         else
         {
             rebuild_selection_rect_cache();
             if (edit_draw_slots_need_record()) redraw_all_commands();
-            else update_draw_commands(DrawReasonBits::transient);
+            else update_draw_commands(draw_reason_flags::transient);
         }
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         schedule_caret_blink();
     }
 
-    bool EText::edit_draw_slots_need_record() const
+    bool etext::edit_draw_slots_need_record() const
     {
         if (_selection_draw_ids.size() < _selection_rects.size()) return true;
-        if (!is_read_only() && _caret.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
+        if (!read_only() && _caret.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
         return false;
     }
 
-    int EText::cursor_from_point(const amal::vec2 &point) const
+    int etext::cursor_from_point(const amal::vec2 &point) const
     {
         if (_layout_result.lines.empty())
-            return point.x < position().x + size().x * 0.5f ? 0 : static_cast<int>(text().size());
+            return point.x < position().x + size().x * 0.5f ? 0 : static_cast<int>(str().size());
 
         const f32 local_x = point.x - position().x;
         const f32 local_y = point.y - position().y;
@@ -1179,9 +1184,9 @@ namespace auik
         return cursor_from_line_x(line_index, local_x);
     }
 
-    int EText::cursor_from_line_x(u32 line_index, f32 x) const
+    int etext::cursor_from_line_x(u32 line_index, f32 x) const
     {
-        if (_layout_result.lines.empty()) return x < size().x * 0.5f ? 0 : static_cast<int>(text().size());
+        if (_layout_result.lines.empty()) return x < size().x * 0.5f ? 0 : static_cast<int>(str().size());
         if (line_index >= _layout_result.lines.size()) line_index = static_cast<u32>(_layout_result.lines.size() - 1);
 
         const auto &line = _layout_result.lines[line_index];
@@ -1194,7 +1199,7 @@ namespace auik
         {
             const auto &glyph = _layout_result.glyphs[line.glyph_offset + i];
             const int glyph_start = static_cast<int>(glyph.cluster);
-            const int glyph_end = detail::next_utf8_index(text(), glyph_start);
+            const int glyph_end = detail::next_utf8_index(str(), glyph_start);
             const f32 start_dist = amal::abs(x - glyph.pen.x);
             if (start_dist < best_dist)
             {
@@ -1211,7 +1216,7 @@ namespace auik
         return best;
     }
 
-    f32 EText::cursor_x_on_line(u32 line_index, int cursor) const
+    f32 etext::cursor_x_on_line(u32 line_index, int cursor) const
     {
         if (_layout_result.lines.empty()) return 0.0f;
         if (line_index >= _layout_result.lines.size()) line_index = static_cast<u32>(_layout_result.lines.size() - 1);
@@ -1230,7 +1235,7 @@ namespace auik
         return x;
     }
 
-    u32 EText::line_index_from_cursor(int cursor) const
+    u32 etext::line_index_from_cursor(int cursor) const
     {
         if (_layout_result.lines.empty()) return 0;
 
@@ -1245,7 +1250,7 @@ namespace auik
         return best;
     }
 
-    amal::vec2 EText::cursor_screen_pos(int cursor) const
+    amal::vec2 etext::cursor_screen_pos(int cursor) const
     {
         const u32 line_index = line_index_from_cursor(cursor);
         const f32 y =
@@ -1255,7 +1260,7 @@ namespace auik
         return {position().x + cursor_x_on_line(line_index, cursor), position().y + y};
     }
 
-    amal::rect EText::caret_rect(u32 line_index, f32 x, f32 width) const
+    amal::rect etext::caret_rect(u32 line_index, f32 x, f32 width) const
     {
         const auto &style = get_theme()->get_style(_style.id);
         const f32 resolved_text_size = text_style_size(*this, style);
@@ -1266,7 +1271,7 @@ namespace auik
         return {{amal::round(position().x + x), amal::round(position().y + line_y)}, {width, caret_h}};
     }
 
-    amal::rect EText::line_selection_rect(u32 line_index, f32 x0, f32 x1) const
+    amal::rect etext::line_selection_rect(u32 line_index, f32 x0, f32 x1) const
     {
         const auto &style = get_theme()->get_style(_style.id);
         const f32 line_h = amal::max(_layout_result.line_height, text_style_size(*this, style));
@@ -1278,7 +1283,7 @@ namespace auik
         return {{position().x + x0, position().y + line_y}, {amal::max(x1 - x0, 0.0f), line_h}};
     }
 
-    void EText::collapse_cursor_at_point(const amal::vec2 &point)
+    void etext::collapse_cursor_at_point(const amal::vec2 &point)
     {
         auto &cursor = _edit_state.primary_cursor();
         cursor.cursor = cursor_from_point(point);
@@ -1290,9 +1295,9 @@ namespace auik
         reset_caret_blink();
     }
 
-    void EText::select_text_range(int start, int end)
+    void etext::select_text_range(int start, int end)
     {
-        const int len = static_cast<int>(text().size());
+        const int len = static_cast<int>(str().size());
         start = amal::clamp(start, 0, len);
         end = amal::clamp(end, 0, len);
         auto &cursor = _edit_state.primary_cursor();
@@ -1305,10 +1310,10 @@ namespace auik
         reset_caret_blink();
     }
 
-    void EText::select_word_at_point(const amal::vec2 &point)
+    void etext::select_word_at_point(const amal::vec2 &point)
     {
         const int pos = cursor_from_point(point);
-        const auto &value = text();
+        const auto &value = str();
         if (value.empty())
         {
             collapse_cursor_at_point(point);
@@ -1330,35 +1335,35 @@ namespace auik
         select_text_range(start, end);
     }
 
-    void EText::select_all_text()
+    void etext::select_all_text()
     {
-        if (text().empty()) return;
-        select_text_range(0, static_cast<int>(text().size()));
-        add_render_command<detail::KeyEventTraits>(this, [this]() { apply_edit_render_update(false); });
+        if (str().empty()) return;
+        select_text_range(0, static_cast<int>(str().size()));
+        add_render_command<detail::key_event_traits>(this, [this]() { apply_edit_render_update(false); });
     }
 
-    void EText::copy_selection_to_clipboard()
+    void etext::copy_selection_to_clipboard()
     {
         if (_edit_state.cursors.empty()) return;
         const auto &cursor = _edit_state.primary_cursor();
         if (!cursor.has_selection()) return;
         int start = cursor.select_start < cursor.select_end ? cursor.select_start : cursor.select_end;
         int end = cursor.select_start < cursor.select_end ? cursor.select_end : cursor.select_start;
-        start = amal::clamp(start, 0, static_cast<int>(text().size()));
-        end = amal::clamp(end, 0, static_cast<int>(text().size()));
+        start = amal::clamp(start, 0, static_cast<int>(str().size()));
+        end = amal::clamp(end, 0, static_cast<int>(str().size()));
         if (end <= start) return;
         detail::set_clipboard_string(detail::get_context().window_ctx,
-                                     text().substr(static_cast<size_t>(start), static_cast<size_t>(end - start)));
+                                     str().substr(static_cast<size_t>(start), static_cast<size_t>(end - start)));
     }
 
-    void EText::delete_selection()
+    void etext::delete_selection()
     {
-        if (is_read_only() || _edit_state.cursors.empty()) return;
+        if (read_only() || _edit_state.cursors.empty()) return;
         auto &cursor = _edit_state.primary_cursor();
         if (!cursor.has_selection()) return;
         int start = cursor.select_start < cursor.select_end ? cursor.select_start : cursor.select_end;
         int end = cursor.select_start < cursor.select_end ? cursor.select_end : cursor.select_start;
-        acul::string value = text();
+        acul::string value = str();
         start = amal::clamp(start, 0, static_cast<int>(value.size()));
         end = amal::clamp(end, 0, static_cast<int>(value.size()));
         if (end <= start) return;
@@ -1370,7 +1375,7 @@ namespace auik
         mark_changed();
     }
 
-    void EText::rebuild_selection_rect_cache()
+    void etext::rebuild_selection_rect_cache()
     {
         _selection_rects.clear();
         if (_edit_state.cursors.empty()) return;
@@ -1395,9 +1400,9 @@ namespace auik
         }
     }
 
-    detail::TextEditString EText::make_text_edit_string()
+    detail::text_edit_string etext::make_text_edit_string()
     {
-        detail::TextEditString out{};
+        detail::text_edit_string out{};
         out.user_data = this;
         out.string_len = etext_edit_string_len;
         out.get_char = etext_edit_get_char;
@@ -1411,11 +1416,11 @@ namespace auik
 
     namespace
     {
-        void write_text_like(acul::bin_stream &stream, const Text &widget)
+        void write_text_like(acul::bin_stream &stream, const text &widget)
         {
-            const bool translated = widget.is_translated_text();
+            const bool translated = widget.translated_text();
             const char *literal = translated ? widget.translated_text_literal() : nullptr;
-            detail::write_localized_string(stream, translated ? acul::string(literal ? literal : "") : widget.text(),
+            detail::write_localized_string(stream, translated ? acul::string(literal ? literal : "") : widget.str(),
                                            translated);
             stream.write(static_cast<u32>(widget.text_flags))
                 .write(widget.style_tag())
@@ -1424,7 +1429,7 @@ namespace auik
                 .write(widget.tight_content_height());
         }
 
-        struct TextPayload
+        struct text_payload
         {
             acul::string text;
             bool translated = false;
@@ -1435,9 +1440,9 @@ namespace auik
             bool tight_content_height = false;
         };
 
-        TextPayload read_text_payload(acul::bin_stream &stream)
+        text_payload read_text_payload(acul::bin_stream &stream)
         {
-            TextPayload out{};
+            text_payload out{};
             const auto text = detail::read_localized_string(stream);
             out.text = acul::move(text.text);
             out.translated = text.translated;
@@ -1449,26 +1454,27 @@ namespace auik
             return out;
         }
 
-        void apply_text_payload(Text &widget, const TextPayload &payload)
+        void apply_text_payload(text &widget, const text_payload &payload)
         {
-            widget.text_flags = TextFlags(payload.text_flags);
+            widget.text_flags = text_flags(payload.text_flags);
             widget.set_max_lines(payload.max_lines);
             widget.set_tight_content_height(payload.tight_content_height);
         }
 
-        void write_text(acul::bin_stream &stream, umbf::Block *block)
+        void write_text(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<Text *>(block);
+            auto *widget = static_cast<text *>(block);
             detail::write_widget_common_data(stream, *widget);
             write_text_like(stream, *widget);
         }
 
-        umbf::Block *read_text(acul::bin_stream &stream)
+        umbf::block *read_text(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             const auto payload = read_text_payload(stream);
-            auto *widget = acul::alloc<Text>(common.id, payload.text, common.inline_size,
-                                             WidgetFlags(common.widget_flags), TextLayoutFlags(payload.layout_flags));
+            auto *widget =
+                acul::alloc<text>(common.id, payload.text, common.inline_size, widget_flags(common.widget_flags),
+                                  text_layout_flags(payload.layout_flags));
             widget->set_style_tag(payload.style_tag);
             detail::apply_widget_common_data(widget, common);
             if (payload.translated) widget->set_translated_text_literal(payload.text.c_str());
@@ -1476,12 +1482,13 @@ namespace auik
             return widget;
         }
 
-        umbf::Block *read_etext(acul::bin_stream &stream)
+        umbf::block *read_etext(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             const auto payload = read_text_payload(stream);
-            auto *widget = acul::alloc<EText>(common.id, payload.text, common.inline_size,
-                                              WidgetFlags(common.widget_flags), TextLayoutFlags(payload.layout_flags));
+            auto *widget =
+                acul::alloc<etext>(common.id, payload.text, common.inline_size, widget_flags(common.widget_flags),
+                                   text_layout_flags(payload.layout_flags));
             widget->set_style_tag(payload.style_tag);
             detail::apply_widget_common_data(widget, common);
             if (payload.translated) widget->set_translated_text_literal(payload.text.c_str());
@@ -1492,8 +1499,8 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream text{read_text, write_text};
-        extern AUIK_EXPORT const umbf::registry::BlockStream etext{read_etext, write_text};
+        extern AUIK_EXPORT const umbf::registry::block_stream text{read_text, write_text};
+        extern AUIK_EXPORT const umbf::registry::block_stream etext{read_etext, write_text};
     } // namespace streams
 
 } // namespace auik

@@ -5,7 +5,6 @@
 #include <auik/widgets/color_picker.hpp>
 #include "../core/session_stream_utils.hpp"
 
-
 #define AUIK_CIRCLE_WHEEL_FRINGE                  2.0f
 #define AUIK_CIRCLE_TESSELLATION_MAX_ERROR        0.30f
 #define AUIK_CIRCLE_FRINGE_TESSELLATION_MAX_ERROR 0.15f
@@ -27,16 +26,16 @@ namespace auik
             return amal::max(size > 0.0f ? size : 120.0f, 1.0f);
         }
 
-        static inline f32 resolve_color_picker_inline_width(const Widget &widget)
+        static inline f32 resolve_color_picker_inline_width(const widget &widget)
         {
             const f32 width = widget.style_size().x;
-            if (is_size_concrete(width) && width > 0.0f) return width;
+            if (size_concrete(width) && width > 0.0f) return width;
             return resolve_color_picker_size();
         }
 
         static inline f32 resolve_color_picker_inline_axis(f32 value)
         {
-            if (is_size_concrete(value) && value > 0.0f) return value;
+            if (size_concrete(value) && value > 0.0f) return value;
             return resolve_color_picker_size();
         }
 
@@ -55,14 +54,14 @@ namespace auik
 
         static inline u32 calc_stable_color_picker_segment_count(f32 max_error = AUIK_CIRCLE_TESSELLATION_MAX_ERROR)
         {
-            // Keep vertex batch topology stable across layout/scroll updates.
-            // The draw update path can rewrite vertex data in place, but not resize batches.
+            // keep vertex batch topology stable across layout/scroll updates.
+            // the draw update path can rewrite vertex data in place, but not resize batches.
             constexpr f32 reference_radius = 96.0f;
             return calc_circle_auto_segment_count(reference_radius, max_error);
         }
 
-        static inline void fill_circle_grab_instance(const Style &style, const amal::rect &rect, f32 z_order,
-                                                     u16 clip_id, u32 background_color, QuadsInstanceData &data)
+        static inline void fill_circle_grab_instance(const class style &style, const amal::rect &rect, f32 z_order,
+                                                     u16 clip_id, u32 background_color, quads_instance_data &data)
         {
             data.rect = rect;
             data.z_order = z_order;
@@ -74,9 +73,9 @@ namespace auik
             data.mask |= (static_cast<u32>(AUIK_HAS_BORDER_BIT) << 20u);
         }
 
-        static inline StyleState resolve_grab_visual_state(StyleState state)
+        static inline style_state resolve_grab_visual_state(enum style_state state)
         {
-            return (state == StyleState::active || state == StyleState::focus) ? state : StyleState::normal;
+            return (state == style_state::active || state == style_state::focus) ? state : style_state::normal;
         }
 
         static inline amal::vec4 make_circle_color(f32 hue_deg, f32 radius_t)
@@ -159,7 +158,7 @@ namespace auik
             hue_deg = h;
         }
 
-        static inline void append_hue_ring_vertices(acul::vector<VertexStreamVertex> &vertices,
+        static inline void append_hue_ring_vertices(acul::vector<vertex_stream_vertex> &vertices,
                                                     const amal::vec2 &center, f32 radius, u32 segments, f32 alpha,
                                                     f32 z_order, u16 clip_id)
         {
@@ -170,7 +169,7 @@ namespace auik
                 const f32 angle = t * two_pi;
                 const f32 hue_deg = t * 360.0f;
                 const amal::vec4 hue = hsv_to_rgba(hue_deg, 1.0f, 1.0f, alpha);
-                VertexStreamVertex v{};
+                vertex_stream_vertex v{};
                 v.position = {center.x + amal::cos(angle) * radius, center.y + amal::sin(angle) * radius};
                 v.z_order = z_order;
                 v.color = detail::pack_rgba8(hue);
@@ -227,8 +226,9 @@ namespace auik
         }
     } // namespace detail
 
-    CircleColorPicker::CircleColorPicker(u32 id, const amal::vec4 &value, f32 inline_width, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    circle_color_picker::circle_color_picker(u32 id, const amal::vec4 &value, f32 inline_width,
+                                             struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, {inline_width, AUIK_SIZE_Y_INHERIT}}, AUIK_TAG_CIRCLE_COLOR_PICKER),
           _value(value)
     {
@@ -238,7 +238,7 @@ namespace auik
         set_color(_value);
     }
 
-    void CircleColorPicker::sync_batch()
+    void circle_color_picker::sync_batch()
     {
         _wheel_batch.vertices = _wheel_vertices.empty() ? nullptr : _wheel_vertices.data();
         _wheel_batch.indices = _wheel_indices.empty() ? nullptr : _wheel_indices.data();
@@ -246,7 +246,7 @@ namespace auik
         _wheel_batch.index_count = static_cast<u32>(_wheel_indices.size());
     }
 
-    void CircleColorPicker::set_hue_radius(f32 hue_deg, f32 radius_t)
+    void circle_color_picker::set_hue_radius(f32 hue_deg, f32 radius_t)
     {
         f32 hue = amal::fmod(hue_deg, 360.0f);
         if (hue < 0.0f) hue += 360.0f;
@@ -256,12 +256,12 @@ namespace auik
         if (_model_binding) set_model_binding_value<amal::vec4>(*_model_binding, _value);
     }
 
-    void CircleColorPicker::set_model_binding(ModelBinding *binding)
+    void circle_color_picker::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             amal::vec4 value{};
             if (read_model_binding_value(*_model_binding, value)) set_color(value);
         };
@@ -270,7 +270,7 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_color(value);
     }
 
-    void CircleColorPicker::set_color(const amal::vec4 &color)
+    void circle_color_picker::set_color(const amal::vec4 &color)
     {
         const f32 r = amal::clamp(color.x, 0.0f, 1.0f);
         const f32 g = amal::clamp(color.y, 0.0f, 1.0f);
@@ -291,48 +291,48 @@ namespace auik
         set_hue_radius(hue, radius_t);
     }
 
-    StyleUpdateFlags CircleColorPicker::update_style()
+    style_update_flags circle_color_picker::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool grab_changed = false;
-        auto resolve_grab_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_grab_style, _grab_style.tag_id, parent_id,
                                                       detail::resolve_grab_visual_state(state));
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(StyleState::normal);
+        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(style_state::normal);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.prev_id.tag_id == _grab_hit_rect.id.tag_id &&
             (transition.current_id.tag_id != _grab_hit_rect.id.tag_id ||
              transition.prev_state != transition.current_state))
-            out |= resolve_grab_state(StyleState::normal);
+            out |= resolve_grab_state(style_state::normal);
         if (transition.current_id.tag_id == _grab_hit_rect.id.tag_id)
             out |= resolve_grab_state(transition.current_state);
 
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= resolve_grab_state(widget_grab_state);
 
         if (grab_changed) rebuild_grab_visual();
         return out;
     }
 
-    void CircleColorPicker::update_layout_min_size_force()
+    void circle_color_picker::update_layout_min_size_force()
     {
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_CIRCLE_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_CIRCLE_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const f32 side = detail::resolve_color_picker_inline_width(*this);
         set_required_size({side + margin.x + margin.z, side + margin.y + margin.w});
     }
 
-    void CircleColorPicker::update_layout(bool min_size_known)
+    void circle_color_picker::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_CIRCLE_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_CIRCLE_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const amal::vec2 layout_origin = position();
         const f32 side = detail::resolve_color_picker_inline_width(*this);
@@ -345,83 +345,83 @@ namespace auik
         set_position(next_pos);
         set_layout_size({side, side});
         set_required_size({side + margin.x + margin.z, side + margin.y + margin.w});
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "CircleColorPicker must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "circle_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
         if (can_translate_cache) translate_cached_visuals(next_pos - old_pos);
         else rebuild_cached_visuals();
     }
 
-    void CircleColorPicker::translate(const amal::vec2 &delta)
+    void circle_color_picker::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         if (!_cache_valid) rebuild_cached_visuals();
         else translate_cached_visuals(delta);
     }
 
-    void CircleColorPicker::rebuild_clip_rects()
+    void circle_color_picker::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "CircleColorPicker must have parent");
+        ACUL_ENSURE(parent() && "circle_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_wheel_draw_id, &_grab_draw_id, &_grab_back_draw_id};
+        draw_data_id *hit_ids[] = {&_wheel_draw_id, &_grab_draw_id, &_grab_back_draw_id};
         invalidate_hit_rect_batch(hit_ids, 3);
         _grab_hit_rect.clip_id = clip_id();
         rebuild_cached_visuals();
     }
 
-    void CircleColorPicker::reset_draw_records()
+    void circle_color_picker::reset_draw_records()
     {
         _wheel_draw_id = {};
         _grab_draw_id = {};
         _grab_back_draw_id = {};
     }
 
-    void CircleColorPicker::update_depth(const amal::vec2 &depth_range)
+    void circle_color_picker::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _track_depth_range);
-        assign_next_depth(_track_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _track_depth_range);
+        detail::assign_next_depth(_track_depth_range, _grab_depth_range);
         rebuild_cached_visuals();
     }
 
-    void CircleColorPicker::back_hit_depth()
+    void circle_color_picker::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _grab_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void CircleColorPicker::restore_hit_depth()
+    void circle_color_picker::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
     }
 
-    void CircleColorPicker::draw(DrawCtx &ctx)
+    void circle_color_picker::draw(draw_ctx &ctx)
     {
         auto *vertex_stream = get_primary_vertex_stream();
         auto *overlay_stream = get_overlay_quads_stream();
         bool hit_pending = can_emit_hit(ctx);
 
         const bool wheel_visible = _wheel_batch.vertex_count > 0 && _wheel_batch.index_count > 0;
-        if ((ctx.reason & DrawReasonBits::record) || wheel_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || wheel_visible ||
             _wheel_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
         {
-            emit_vertex_stream_batch(ctx, vertex_stream, _wheel_draw_id, _wheel_batch, get_rect(), hit_pending,
+            emit_vertex_stream_batch(ctx, vertex_stream, _wheel_draw_id, _wheel_batch, rect(), hit_pending,
                                      _wheel_offset_dirty);
             _wheel_offset_dirty = false;
             hit_pending = false;
         }
         const bool grab_back_visible = _grab_back_visual.rect.size.x > 0.0f && _grab_back_visual.rect.size.y > 0.0f;
-        if ((ctx.reason & DrawReasonBits::record) || grab_back_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || grab_back_visible ||
             _grab_back_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
             emit_context_draw(ctx, overlay_stream, _grab_back_draw_id, &_grab_back_visual, _grab_hit_rect, false);
         emit_context_draw(ctx, overlay_stream, _grab_draw_id, &_grab_visual, _grab_hit_rect, can_emit_hit(ctx));
     }
 
-    bool CircleColorPicker::has_draw_record() const
+    bool circle_color_picker::has_draw_record() const
     {
         if (_wheel_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
         if (_grab_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
@@ -429,13 +429,13 @@ namespace auik
         return true;
     }
 
-    amal::vec2 CircleColorPicker::resolve_grab_size(const Style &grab_style)
+    amal::vec2 circle_color_picker::resolve_grab_size(const style &grab_style)
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    void CircleColorPicker::rebuild_wheel_visual()
+    void circle_color_picker::rebuild_wheel_visual()
     {
         _wheel_batch.offset = {0.0f, 0.0f};
         _wheel_offset_dirty = false;
@@ -457,9 +457,9 @@ namespace auik
         _wheel_indices.reserve(segments * 3u + (use_fringe_aa ? (segments + fringe_segments) * 6u : 0u) +
                                (use_fringe_aa ? fringe_segments * 6u : 0u));
 
-        VertexStreamVertex center_v{};
+        vertex_stream_vertex center_v{};
         center_v.position = center;
-        center_v.z_order = next_depth(_track_depth_range);
+        center_v.z_order = detail::next_depth(_track_depth_range);
         center_v.color = detail::pack_rgba8(255, 255, 255, 255);
         center_v.clip_id = clip_id();
         _wheel_vertices.push_back(center_v);
@@ -476,9 +476,9 @@ namespace auik
             const f32 hue_deg = t * 360.0f;
             const amal::vec4 hue_color = amal::hsl_to_rgba(hue_deg, 1.0f, 0.5f);
 
-            VertexStreamVertex inner{};
+            vertex_stream_vertex inner{};
             inner.position = {center.x + amal::cos(angle) * wheel_radius, center.y + amal::sin(angle) * wheel_radius};
-            inner.z_order = next_depth(_track_depth_range);
+            inner.z_order = detail::next_depth(_track_depth_range);
             inner.color = detail::pack_rgba8(hue_color);
             inner.clip_id = clip_id();
             _wheel_vertices.push_back(inner);
@@ -493,10 +493,10 @@ namespace auik
                 const f32 hue_deg = t * 360.0f;
                 const amal::vec4 hue_color = amal::hsl_to_rgba(hue_deg, 1.0f, 0.5f);
 
-                VertexStreamVertex mid{};
+                vertex_stream_vertex mid{};
                 mid.position = {center.x + amal::cos(angle) * fringe_mid_radius,
                                 center.y + amal::sin(angle) * fringe_mid_radius};
-                mid.z_order = next_depth(_track_depth_range);
+                mid.z_order = detail::next_depth(_track_depth_range);
                 mid.color = detail::pack_rgba8(amal::vec4{hue_color.x, hue_color.y, hue_color.z, 0.35f});
                 mid.clip_id = clip_id();
                 _wheel_vertices.push_back(mid);
@@ -509,10 +509,10 @@ namespace auik
                 const f32 hue_deg = t * 360.0f;
                 const amal::vec4 hue_color = amal::hsl_to_rgba(hue_deg, 1.0f, 0.5f);
 
-                VertexStreamVertex outer{};
+                vertex_stream_vertex outer{};
                 outer.position = {center.x + amal::cos(angle) * wheel_radius_outer,
                                   center.y + amal::sin(angle) * wheel_radius_outer};
-                outer.z_order = next_depth(_track_depth_range);
+                outer.z_order = detail::next_depth(_track_depth_range);
                 outer.color = detail::pack_rgba8(amal::vec4{hue_color.x, hue_color.y, hue_color.z, 0.0f});
                 outer.clip_id = clip_id();
                 _wheel_vertices.push_back(outer);
@@ -547,9 +547,9 @@ namespace auik
         sync_batch();
     }
 
-    void CircleColorPicker::rebuild_grab_visual()
+    void circle_color_picker::rebuild_grab_visual()
     {
-        if (_grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
         const f32 grab_w = amal::max(amal::round(grab_size.x), 3.0f);
@@ -563,17 +563,17 @@ namespace auik
 
         _grab_hit_rect.bounds.offset = {pick_pos.x - grab_w * 0.5f, pick_pos.y - grab_h * 0.5f};
         _grab_hit_rect.bounds.size = {grab_w, grab_h};
-        _grab_hit_rect.depth = next_depth(_grab_depth_range);
+        _grab_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
 
         const u16 grab_clip = clip_id();
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         _grab_visual = {};
         _grab_back_visual = {};
         detail::fill_circle_grab_instance(grab_style, _grab_hit_rect.bounds, grab_z, grab_clip,
                                           detail::pack_rgba8(_value), _grab_visual);
 
-        if (const Style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
+        if (const style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
         {
             const amal::vec2 border_size = resolve_grab_size(*border_style);
             const f32 border_w = amal::max(amal::round(border_size.x), _grab_hit_rect.bounds.size.x);
@@ -586,7 +586,7 @@ namespace auik
         }
     }
 
-    void CircleColorPicker::rebuild_layout_cache()
+    void circle_color_picker::rebuild_layout_cache()
     {
         const amal::vec2 wheel_size = size();
         _layout.center = position() + wheel_size * 0.5f;
@@ -594,7 +594,7 @@ namespace auik
         _layout.wheel_radius = amal::max(_layout.wheel_radius_outer - AUIK_CIRCLE_WHEEL_FRINGE, 0.0f);
     }
 
-    void CircleColorPicker::rebuild_cached_visuals()
+    void circle_color_picker::rebuild_cached_visuals()
     {
         rebuild_layout_cache();
         rebuild_wheel_visual();
@@ -602,7 +602,7 @@ namespace auik
         _cache_valid = true;
     }
 
-    void CircleColorPicker::translate_cached_visuals(const amal::vec2 &delta)
+    void circle_color_picker::translate_cached_visuals(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         _layout.center += delta;
@@ -613,7 +613,7 @@ namespace auik
         _wheel_offset_dirty = true;
     }
 
-    void CircleColorPicker::update_value_from_mouse()
+    void circle_color_picker::update_value_from_mouse()
     {
         if (_layout.wheel_radius <= 1e-5f) rebuild_layout_cache();
         const amal::vec2 center = _layout.center;
@@ -630,39 +630,39 @@ namespace auik
         }
         const f32 radius_t = amal::clamp(dist / wheel_radius, 0.0f, 1.0f);
         set_hue_radius(hue, radius_t);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_grab_visual();
     }
 
-    void CircleColorPicker::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void circle_color_picker::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
-        if (state == KeyPressState::press)
+        if (key != mouse_key::left) return;
+        if (state == key_press_state::press)
         {
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
-        if (state == KeyPressState::release)
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        if (state == key_press_state::release)
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void CircleColorPicker::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void circle_color_picker::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press || state == KeyPressState::repeat) update_value_from_mouse();
-        else if (state == KeyPressState::release)
+        if (state == key_press_state::press || state == key_press_state::repeat) update_value_from_mouse();
+        else if (state == key_press_state::release)
         {
         }
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    GradientColorPicker::GradientColorPicker(u32 id, const amal::vec4 &value, const amal::vec2 &inline_size,
-                                             WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag, {{0.0f, 0.0f}, inline_size},
+    gradient_color_picker::gradient_color_picker(u32 id, const amal::vec4 &value, const amal::vec2 &inline_size,
+                                                 struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag, {{0.0f, 0.0f}, inline_size},
                  AUIK_TAG_GRADIENT_COLOR_PICKER)
     {
         _grab_hit_rect = detail::make_rect_data(id, AUIK_TAG_GRADIENT_COLOR_PICKER_GRAB);
@@ -671,55 +671,55 @@ namespace auik
         set_color(value);
     }
 
-    StyleUpdateFlags GradientColorPicker::update_style()
+    style_update_flags gradient_color_picker::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool grab_changed = false;
-        auto resolve_grab_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_grab_style, _grab_style.tag_id, parent_id,
                                                       detail::resolve_grab_visual_state(state));
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(StyleState::normal);
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(style_state::normal);
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= resolve_grab_state(widget_grab_state);
 
         if (grab_changed) rebuild_grab_visual();
         return out;
     }
 
-    void GradientColorPicker::update_layout_min_size_force()
+    void gradient_color_picker::update_layout_min_size_force()
     {
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_GRADIENT_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_GRADIENT_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const f32 w = detail::resolve_color_picker_inline_axis(style_size().x);
         const f32 h = detail::resolve_color_picker_inline_axis(style_size().y);
         set_required_size({w + margin.x + margin.z, h + margin.y + margin.w});
     }
 
-    void GradientColorPicker::update_layout(bool min_size_known)
+    void gradient_color_picker::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_GRADIENT_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_GRADIENT_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const amal::vec2 layout_origin = position();
-        const amal::vec2 widget_size = {amal::max(required_size().x - margin.x - margin.z, 1.0f),
-                                        amal::max(required_size().y - margin.y - margin.w, 1.0f)};
+        const amal::vec2 widsize = {amal::max(required_size().x - margin.x - margin.z, 1.0f),
+                                    amal::max(required_size().y - margin.y - margin.w, 1.0f)};
         const amal::vec2 next_pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
         const amal::vec2 old_pos = position();
         const amal::vec2 old_size = size();
-        const bool can_translate_cache = min_size_known && _cache_valid && old_size.x == widget_size.x &&
-                                         old_size.y == widget_size.y &&
+        const bool can_translate_cache = min_size_known && _cache_valid && old_size.x == widsize.x &&
+                                         old_size.y == widsize.y &&
                                          (old_pos.x != next_pos.x || old_pos.y != next_pos.y);
 
         set_position(next_pos);
-        set_layout_size(widget_size);
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "GradientColorPicker must have parent");
+        set_layout_size(widsize);
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "gradient_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
         if (can_translate_cache) translate_cached_visuals(next_pos - old_pos);
@@ -730,78 +730,78 @@ namespace auik
         }
     }
 
-    void GradientColorPicker::translate(const amal::vec2 &delta)
+    void gradient_color_picker::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         if (!_cache_valid) rebuild_cached_visuals();
         else translate_cached_visuals(delta);
     }
 
-    void GradientColorPicker::rebuild_clip_rects()
+    void gradient_color_picker::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "GradientColorPicker must have parent");
+        ACUL_ENSURE(parent() && "gradient_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_gradient_draw_id, &_grab_draw_id, &_grab_back_draw_id};
+        draw_data_id *hit_ids[] = {&_gradient_draw_id, &_grab_draw_id, &_grab_back_draw_id};
         invalidate_hit_rect_batch(hit_ids, 3);
         _grab_hit_rect.clip_id = clip_id();
         rebuild_cached_visuals();
     }
 
-    void GradientColorPicker::reset_draw_records()
+    void gradient_color_picker::reset_draw_records()
     {
         _gradient_draw_id = {};
         _grab_draw_id = {};
         _grab_back_draw_id = {};
     }
 
-    void GradientColorPicker::update_depth(const amal::vec2 &depth_range)
+    void gradient_color_picker::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _gradient_depth_range);
-        assign_next_depth(_gradient_depth_range, _overlay_depth_range);
-        assign_next_depth(_overlay_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _gradient_depth_range);
+        detail::assign_next_depth(_gradient_depth_range, _overlay_depth_range);
+        detail::assign_next_depth(_overlay_depth_range, _grab_depth_range);
         rebuild_cached_visuals();
     }
 
-    void GradientColorPicker::back_hit_depth()
+    void gradient_color_picker::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _grab_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void GradientColorPicker::restore_hit_depth()
+    void gradient_color_picker::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
     }
 
-    void GradientColorPicker::draw(DrawCtx &ctx)
+    void gradient_color_picker::draw(draw_ctx &ctx)
     {
         auto *vertex_stream = get_primary_vertex_stream();
         auto *overlay_stream = get_overlay_quads_stream();
         bool hit_pending = can_emit_hit(ctx);
 
         const bool gradient_visible = _gradient_batch.vertex_count > 0 && _gradient_batch.index_count > 0;
-        if ((ctx.reason & DrawReasonBits::record) || gradient_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || gradient_visible ||
             _gradient_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
         {
-            emit_vertex_stream_batch(ctx, vertex_stream, _gradient_draw_id, _gradient_batch, get_rect(), hit_pending,
+            emit_vertex_stream_batch(ctx, vertex_stream, _gradient_draw_id, _gradient_batch, rect(), hit_pending,
                                      _gradient_offset_dirty);
             _gradient_offset_dirty = false;
             hit_pending = false;
         }
 
         const bool back_visible = _grab_back_visual.rect.size.x > 0.0f && _grab_back_visual.rect.size.y > 0.0f;
-        if ((ctx.reason & DrawReasonBits::record) || back_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || back_visible ||
             _grab_back_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
             emit_context_draw(ctx, overlay_stream, _grab_back_draw_id, &_grab_back_visual, _grab_hit_rect, false);
 
         emit_context_draw(ctx, overlay_stream, _grab_draw_id, &_grab_visual, _grab_hit_rect, can_emit_hit(ctx));
     }
 
-    bool GradientColorPicker::has_draw_record() const
+    bool gradient_color_picker::has_draw_record() const
     {
         if (_gradient_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
         if (_grab_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
@@ -809,7 +809,7 @@ namespace auik
         return true;
     }
 
-    void GradientColorPicker::set_hsv(f32 hue_deg, f32 saturation, f32 value_t)
+    void gradient_color_picker::set_hsv(f32 hue_deg, f32 saturation, f32 value_t)
     {
         f32 hue = amal::fmod(hue_deg, 360.0f);
         if (hue < 0.0f) hue += 360.0f;
@@ -821,12 +821,12 @@ namespace auik
         if (_model_binding) set_model_binding_value<amal::vec4>(*_model_binding, _value);
     }
 
-    void GradientColorPicker::set_model_binding(ModelBinding *binding)
+    void gradient_color_picker::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             amal::vec4 value{};
             if (read_model_binding_value(*_model_binding, value)) set_color(value);
         };
@@ -835,7 +835,7 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_color(value);
     }
 
-    void GradientColorPicker::set_color(const amal::vec4 &color)
+    void gradient_color_picker::set_color(const amal::vec4 &color)
     {
         const f32 alpha = amal::clamp(color.w, 0.0f, 1.0f);
         f32 hue = _hue_deg;
@@ -846,7 +846,7 @@ namespace auik
         _value.w = alpha;
     }
 
-    void GradientColorPicker::sync_batch()
+    void gradient_color_picker::sync_batch()
     {
         _gradient_batch.vertices = _gradient_vertices.empty() ? nullptr : _gradient_vertices.data();
         _gradient_batch.indices = _gradient_indices.empty() ? nullptr : _gradient_indices.data();
@@ -854,7 +854,7 @@ namespace auik
         _gradient_batch.index_count = static_cast<u32>(_gradient_indices.size());
     }
 
-    void GradientColorPicker::rebuild_gradient_visual()
+    void gradient_color_picker::rebuild_gradient_visual()
     {
         _gradient_batch.offset = {0.0f, 0.0f};
         _gradient_offset_dirty = false;
@@ -867,29 +867,29 @@ namespace auik
         const amal::vec4 white = {1.0f};
         const amal::vec4 black_a0 = {0.0f, 0.0f, 0.0f, 0.0f};
         const amal::vec4 black_a1 = {0.0f, 0.0f, 0.0f, 1.0f};
-        const f32 z_base = next_depth(_gradient_depth_range);
-        const f32 z_overlay = next_depth(_overlay_depth_range);
+        const f32 z_base = detail::next_depth(_gradient_depth_range);
+        const f32 z_overlay = detail::next_depth(_overlay_depth_range);
         const u16 cid = clip_id();
         _gradient_vertices.reserve(8);
         _gradient_indices.reserve(12);
 
-        VertexStreamVertex v0{};
+        vertex_stream_vertex v0{};
         v0.position = {_gradient_rect.offset.x, _gradient_rect.offset.y};
         v0.z_order = z_base;
         v0.color = detail::pack_rgba8(white);
         v0.clip_id = cid;
-        VertexStreamVertex v1{};
+        vertex_stream_vertex v1{};
         v1.position = {_gradient_rect.offset.x + _gradient_rect.size.x, _gradient_rect.offset.y};
         v1.z_order = z_base;
         v1.color = detail::pack_rgba8(hue_color);
         v1.clip_id = cid;
-        VertexStreamVertex v2{};
+        vertex_stream_vertex v2{};
         v2.position = {_gradient_rect.offset.x + _gradient_rect.size.x,
                        _gradient_rect.offset.y + _gradient_rect.size.y};
         v2.z_order = z_base;
         v2.color = detail::pack_rgba8(hue_color);
         v2.clip_id = cid;
-        VertexStreamVertex v3{};
+        vertex_stream_vertex v3{};
         v3.position = {_gradient_rect.offset.x, _gradient_rect.offset.y + _gradient_rect.size.y};
         v3.z_order = z_base;
         v3.color = detail::pack_rgba8(white);
@@ -905,23 +905,23 @@ namespace auik
         _gradient_indices.push_back(2u);
         _gradient_indices.push_back(3u);
 
-        VertexStreamVertex o0{};
+        vertex_stream_vertex o0{};
         o0.position = {_gradient_rect.offset.x, _gradient_rect.offset.y};
         o0.z_order = z_overlay;
         o0.color = detail::pack_rgba8(black_a0);
         o0.clip_id = cid;
-        VertexStreamVertex o1{};
+        vertex_stream_vertex o1{};
         o1.position = {_gradient_rect.offset.x + _gradient_rect.size.x, _gradient_rect.offset.y};
         o1.z_order = z_overlay;
         o1.color = detail::pack_rgba8(black_a0);
         o1.clip_id = cid;
-        VertexStreamVertex o2{};
+        vertex_stream_vertex o2{};
         o2.position = {_gradient_rect.offset.x + _gradient_rect.size.x,
                        _gradient_rect.offset.y + _gradient_rect.size.y};
         o2.z_order = z_overlay;
         o2.color = detail::pack_rgba8(black_a1);
         o2.clip_id = cid;
-        VertexStreamVertex o3{};
+        vertex_stream_vertex o3{};
         o3.position = {_gradient_rect.offset.x, _gradient_rect.offset.y + _gradient_rect.size.y};
         o3.z_order = z_overlay;
         o3.color = detail::pack_rgba8(black_a1);
@@ -939,20 +939,20 @@ namespace auik
         sync_batch();
     }
 
-    amal::vec2 GradientColorPicker::resolve_grab_size(const Style &grab_style)
+    amal::vec2 gradient_color_picker::resolve_grab_size(const style &grab_style)
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    void GradientColorPicker::rebuild_grab_visual()
+    void gradient_color_picker::rebuild_grab_visual()
     {
-        if (_grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
         const f32 grab_w = amal::max(amal::round(grab_size.x), 3.0f);
         const f32 grab_h = amal::max(amal::round(grab_size.y), 3.0f);
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         const u16 grab_clip = clip_id();
 
         const amal::vec2 grab_pos = {_gradient_rect.offset.x + _gradient_rect.size.x * _saturation,
@@ -968,7 +968,7 @@ namespace auik
         detail::fill_circle_grab_instance(grab_style, _grab_hit_rect.bounds, grab_z, grab_clip,
                                           detail::pack_rgba8(_value), _grab_visual);
 
-        if (const Style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
+        if (const style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
         {
             const amal::vec2 border_size = resolve_grab_size(*border_style);
             const f32 border_w = amal::max(amal::round(border_size.x), grab_w);
@@ -981,7 +981,7 @@ namespace auik
         }
     }
 
-    void GradientColorPicker::rebuild_cached_visuals()
+    void gradient_color_picker::rebuild_cached_visuals()
     {
         _gradient_rect = bounds();
         rebuild_gradient_visual();
@@ -989,7 +989,7 @@ namespace auik
         _cache_valid = true;
     }
 
-    void GradientColorPicker::translate_cached_visuals(const amal::vec2 &delta)
+    void gradient_color_picker::translate_cached_visuals(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         _gradient_rect.offset += delta;
@@ -1000,7 +1000,7 @@ namespace auik
         _gradient_offset_dirty = true;
     }
 
-    void GradientColorPicker::update_value_from_mouse()
+    void gradient_color_picker::update_value_from_mouse()
     {
         const amal::vec2 mouse = get_mouse_pos();
         const f32 s =
@@ -1009,66 +1009,67 @@ namespace auik
                                   0.0f, 1.0f);
         set_hsv(_hue_deg, s, v);
 
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_grab_visual();
         if (!mark_changed()) redraw_external(has_draw_record());
     }
 
-    void GradientColorPicker::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void gradient_color_picker::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
-        if (state == KeyPressState::press)
+        if (key != mouse_key::left) return;
+        if (state == key_press_state::press)
         {
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
-        if (state == KeyPressState::release)
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        if (state == key_press_state::release)
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void GradientColorPicker::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void gradient_color_picker::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press || state == KeyPressState::repeat) update_value_from_mouse();
-        else if (state == KeyPressState::release)
+        if (state == key_press_state::press || state == key_press_state::repeat) update_value_from_mouse();
+        else if (state == key_press_state::release)
         {
         }
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    SquareColorPicker::SquareColorPicker(u32 id, const amal::vec4 &value, f32 inline_width, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    square_color_picker::square_color_picker(u32 id, const amal::vec4 &value, f32 inline_width,
+                                             struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, {inline_width, AUIK_SIZE_Y_INHERIT}}, AUIK_TAG_SQUARE_COLOR_PICKER)
     {
         _ring_grab_hit_rect = detail::make_rect_data(id, AUIK_TAG_SQUARE_COLOR_PICKER_GRAB);
-        _gradient = acul::alloc<GradientColorPicker>(id, value, amal::vec2{0.0f, 0.0f}, WidgetFlagBits::visible);
+        _gradient = acul::alloc<gradient_color_picker>(id, value, amal::vec2{0.0f, 0.0f}, widget_flags::visible);
         _gradient->set_parent(this);
         _ring_vertices.reserve(384);
         _ring_indices.reserve(1152);
         _hue_deg = _gradient->hue_deg();
     }
 
-    SquareColorPicker::~SquareColorPicker() { acul::release(_gradient); }
+    square_color_picker::~square_color_picker() { acul::release(_gradient); }
 
-    StyleUpdateFlags SquareColorPicker::update_style()
+    style_update_flags square_color_picker::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool grab_changed = false;
-        auto resolve_grab_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_grab_style, _grab_style.tag_id, parent_id,
                                                       detail::resolve_grab_visual_state(state));
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(StyleState::normal);
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(style_state::normal);
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= resolve_grab_state(widget_grab_state);
 
         if (_gradient) out |= _gradient->update_style_invalidated();
@@ -1076,18 +1077,18 @@ namespace auik
         return out;
     }
 
-    void SquareColorPicker::update_layout_min_size_force()
+    void square_color_picker::update_layout_min_size_force()
     {
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_SQUARE_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_SQUARE_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const f32 side = detail::resolve_color_picker_inline_width(*this);
         set_required_size({side + margin.x + margin.z, side + margin.y + margin.w});
     }
 
-    void SquareColorPicker::update_layout(bool min_size_known)
+    void square_color_picker::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        const Style *picker_style = get_theme()->get_desc_style(AUIK_TAG_SQUARE_COLOR_PICKER);
+        const style *picker_style = get_theme()->get_desc_style(AUIK_TAG_SQUARE_COLOR_PICKER);
         const amal::vec4 margin = picker_style ? picker_style->margin() : amal::vec4{0.0f};
         const amal::vec2 layout_origin = position();
         const f32 side = detail::resolve_color_picker_inline_width(*this);
@@ -1100,35 +1101,35 @@ namespace auik
         set_position(next_pos);
         set_layout_size({side, side});
         set_required_size({side + margin.x + margin.z, side + margin.y + margin.w});
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "SquareColorPicker must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "square_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
         _ring_grab_hit_rect.clip_id = clip_id();
         if (can_translate_cache) translate_cached_visuals(next_pos - old_pos);
         else rebuild_cached_visuals();
     }
 
-    void SquareColorPicker::translate(const amal::vec2 &delta)
+    void square_color_picker::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         if (!_cache_valid) rebuild_cached_visuals();
         else translate_cached_visuals(delta);
     }
 
-    void SquareColorPicker::rebuild_clip_rects()
+    void square_color_picker::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "SquareColorPicker must have parent");
+        ACUL_ENSURE(parent() && "square_color_picker must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_ring_draw_id, &_ring_grab_draw_id, &_ring_grab_back_draw_id};
+        draw_data_id *hit_ids[] = {&_ring_draw_id, &_ring_grab_draw_id, &_ring_grab_back_draw_id};
         invalidate_hit_rect_batch(hit_ids, 3);
         _ring_grab_hit_rect.clip_id = clip_id();
         if (_gradient) _gradient->rebuild_clip_rects();
         rebuild_cached_visuals();
     }
 
-    void SquareColorPicker::reset_draw_records()
+    void square_color_picker::reset_draw_records()
     {
         _ring_draw_id = {};
         _ring_grab_draw_id = {};
@@ -1136,42 +1137,42 @@ namespace auik
         if (_gradient) _gradient->reset_draw_records();
     }
 
-    void SquareColorPicker::update_depth(const amal::vec2 &depth_range)
+    void square_color_picker::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _ring_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _ring_depth_range);
         amal::vec2 gradient_depth_range{};
-        assign_next_depth(_ring_depth_range, gradient_depth_range);
+        detail::assign_next_depth(_ring_depth_range, gradient_depth_range);
         if (_gradient) _gradient->update_depth(gradient_depth_range);
-        assign_next_depth(gradient_depth_range, _grab_depth_range);
+        detail::assign_next_depth(gradient_depth_range, _grab_depth_range);
         rebuild_cached_visuals();
     }
 
-    void SquareColorPicker::back_hit_depth()
+    void square_color_picker::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _ring_grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _ring_grab_hit_rect.hit_depth = rect().hit_depth;
         if (_gradient) _gradient->back_hit_depth();
     }
 
-    void SquareColorPicker::restore_hit_depth()
+    void square_color_picker::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _ring_grab_hit_rect.hit_depth = _ring_grab_hit_rect.depth;
         if (_gradient) _gradient->restore_hit_depth();
     }
 
-    void SquareColorPicker::draw(DrawCtx &ctx)
+    void square_color_picker::draw(draw_ctx &ctx)
     {
         auto *vertex_stream = get_primary_vertex_stream();
         auto *overlay_stream = get_overlay_quads_stream();
         bool hit_pending = can_emit_hit(ctx);
 
         const bool ring_visible = _ring_batch.vertex_count > 0 && _ring_batch.index_count > 0;
-        if ((ctx.reason & DrawReasonBits::record) || ring_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || ring_visible ||
             _ring_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
         {
-            emit_vertex_stream_batch(ctx, vertex_stream, _ring_draw_id, _ring_batch, get_rect(), hit_pending,
+            emit_vertex_stream_batch(ctx, vertex_stream, _ring_draw_id, _ring_batch, rect(), hit_pending,
                                      _ring_offset_dirty);
             _ring_offset_dirty = false;
             hit_pending = false;
@@ -1180,7 +1181,7 @@ namespace auik
 
         const bool ring_back_visible =
             _ring_grab_back_visual.rect.size.x > 0.0f && _ring_grab_back_visual.rect.size.y > 0.0f;
-        if ((ctx.reason & DrawReasonBits::record) || ring_back_visible ||
+        if ((ctx.reason & draw_reason_flags::record) || ring_back_visible ||
             _ring_grab_back_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
             emit_context_draw(ctx, overlay_stream, _ring_grab_back_draw_id, &_ring_grab_back_visual,
                               _ring_grab_hit_rect, false);
@@ -1189,7 +1190,7 @@ namespace auik
                           can_emit_hit(ctx));
     }
 
-    bool SquareColorPicker::has_draw_record() const
+    bool square_color_picker::has_draw_record() const
     {
         if (_ring_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
         if (_ring_grab_draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return false;
@@ -1197,7 +1198,7 @@ namespace auik
         return _gradient ? _gradient->has_draw_record() : true;
     }
 
-    void SquareColorPicker::set_hsv(f32 hue_deg, f32 saturation, f32 value_t)
+    void square_color_picker::set_hsv(f32 hue_deg, f32 saturation, f32 value_t)
     {
         f32 hue = amal::fmod(hue_deg, 360.0f);
         if (hue < 0.0f) hue += 360.0f;
@@ -1206,12 +1207,12 @@ namespace auik
         if (_model_binding) set_model_binding_value<amal::vec4>(*_model_binding, color());
     }
 
-    void SquareColorPicker::set_model_binding(ModelBinding *binding)
+    void square_color_picker::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             amal::vec4 value{};
             if (read_model_binding_value(*_model_binding, value)) set_color(value);
         };
@@ -1220,7 +1221,7 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_color(value);
     }
 
-    void SquareColorPicker::set_color(const amal::vec4 &color)
+    void square_color_picker::set_color(const amal::vec4 &color)
     {
         if (!_gradient) return;
         _gradient->set_color(color);
@@ -1230,17 +1231,17 @@ namespace auik
         if (!prevented) redraw_external(has_draw_record());
     }
 
-    const amal::vec4 &SquareColorPicker::color() const
+    const amal::vec4 &square_color_picker::color() const
     {
         static const amal::vec4 fallback{1.0f, 0.0f, 0.0f, 1.0f};
         return _gradient ? _gradient->color() : fallback;
     }
 
-    f32 SquareColorPicker::saturation() const { return _gradient ? _gradient->saturation() : 1.0f; }
+    f32 square_color_picker::saturation() const { return _gradient ? _gradient->saturation() : 1.0f; }
 
-    f32 SquareColorPicker::value_norm() const { return _gradient ? _gradient->value_norm() : 1.0f; }
+    f32 square_color_picker::value_norm() const { return _gradient ? _gradient->value_norm() : 1.0f; }
 
-    void SquareColorPicker::sync_batches()
+    void square_color_picker::sync_batches()
     {
         _ring_batch.vertices = _ring_vertices.empty() ? nullptr : _ring_vertices.data();
         _ring_batch.indices = _ring_indices.empty() ? nullptr : _ring_indices.data();
@@ -1248,7 +1249,7 @@ namespace auik
         _ring_batch.index_count = static_cast<u32>(_ring_indices.size());
     }
 
-    void SquareColorPicker::rebuild_layout_geometry()
+    void square_color_picker::rebuild_layout_geometry()
     {
         const amal::vec2 picker_size = size();
         const f32 side = amal::max(amal::min(picker_size.x, picker_size.y), 0.0f);
@@ -1265,7 +1266,7 @@ namespace auik
         _layout.sv_rect.size = {half_square * 2.0f, half_square * 2.0f};
     }
 
-    void SquareColorPicker::rebuild_ring_visual()
+    void square_color_picker::rebuild_ring_visual()
     {
         _ring_batch.offset = {0.0f, 0.0f};
         _ring_offset_dirty = false;
@@ -1296,7 +1297,7 @@ namespace auik
                                (fringe_segments + 1u));
         _ring_indices.reserve((main_segments + fringe_segments + fringe_segments) * 6u);
 
-        const f32 z = next_depth(_ring_depth_range);
+        const f32 z = detail::next_depth(_ring_depth_range);
         const u16 cid = clip_id();
         detail::append_hue_ring_vertices(_ring_vertices, _layout.center, _layout.ring_inner_radius, fringe_segments,
                                          0.0f, z, cid);
@@ -1314,20 +1315,20 @@ namespace auik
         sync_batches();
     }
 
-    amal::vec2 SquareColorPicker::resolve_grab_size(const Style &grab_style)
+    amal::vec2 square_color_picker::resolve_grab_size(const style &grab_style)
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    void SquareColorPicker::rebuild_grab_visual()
+    void square_color_picker::rebuild_grab_visual()
     {
-        if (_grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
         const f32 grab_w = amal::max(amal::round(grab_size.x), 3.0f);
         const f32 grab_h = amal::max(amal::round(grab_size.y), 3.0f);
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         const u16 grab_clip = clip_id();
 
         const f32 ring_mid = (_layout.ring_inner_radius + _layout.ring_outer_radius) * 0.5f;
@@ -1346,7 +1347,7 @@ namespace auik
                                           detail::pack_rgba8(detail::hsv_to_rgba(_hue_deg, 1.0f, 1.0f, 1.0f)),
                                           _ring_grab_visual);
 
-        if (const Style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
+        if (const style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
         {
             const amal::vec2 border_size = resolve_grab_size(*border_style);
             const f32 border_w = amal::max(amal::round(border_size.x), grab_w);
@@ -1359,7 +1360,7 @@ namespace auik
         }
     }
 
-    void SquareColorPicker::rebuild_cached_visuals()
+    void square_color_picker::rebuild_cached_visuals()
     {
         rebuild_layout_geometry();
         rebuild_ring_visual();
@@ -1375,7 +1376,7 @@ namespace auik
         _cache_valid = true;
     }
 
-    void SquareColorPicker::translate_cached_visuals(const amal::vec2 &delta)
+    void square_color_picker::translate_cached_visuals(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         _layout.center += delta;
@@ -1388,27 +1389,27 @@ namespace auik
         if (_gradient) _gradient->translate(delta);
     }
 
-    SquareColorPicker::ActiveZone SquareColorPicker::pick_active_zone_from_mouse() const
+    square_color_picker::active_zone square_color_picker::pick_active_zone_from_mouse() const
     {
         const amal::vec2 mouse = get_mouse_pos();
         if (mouse.x >= _layout.sv_rect.offset.x && mouse.y >= _layout.sv_rect.offset.y &&
             mouse.x <= _layout.sv_rect.offset.x + _layout.sv_rect.size.x &&
             mouse.y <= _layout.sv_rect.offset.y + _layout.sv_rect.size.y)
-            return ActiveZone::square;
+            return active_zone::square;
 
         const f32 dx = mouse.x - _layout.center.x;
         const f32 dy = mouse.y - _layout.center.y;
         const f32 d2 = dx * dx + dy * dy;
         const f32 inner2 = _layout.ring_inner_radius * _layout.ring_inner_radius;
         const f32 outer2 = _layout.ring_outer_radius * _layout.ring_outer_radius;
-        if (d2 >= inner2 && d2 <= outer2) return ActiveZone::ring;
-        return ActiveZone::none;
+        if (d2 >= inner2 && d2 <= outer2) return active_zone::ring;
+        return active_zone::none;
     }
 
-    void SquareColorPicker::update_value_from_mouse()
+    void square_color_picker::update_value_from_mouse()
     {
         const amal::vec2 mouse = get_mouse_pos();
-        if (_active_zone == ActiveZone::ring)
+        if (_active_zone == active_zone::ring)
         {
             const f32 dx = mouse.x - _layout.center.x;
             const f32 dy = mouse.y - _layout.center.y;
@@ -1416,7 +1417,7 @@ namespace auik
             if (hue < 0.0f) hue += 360.0f;
             set_hsv(hue, saturation(), value_norm());
         }
-        else if (_active_zone == ActiveZone::square)
+        else if (_active_zone == active_zone::square)
         {
             const f32 s = amal::clamp((mouse.x - _layout.sv_rect.offset.x) / amal::max(_layout.sv_rect.size.x, 1e-5f),
                                       0.0f, 1.0f);
@@ -1426,60 +1427,60 @@ namespace auik
         }
         else return;
 
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         if (_gradient) _gradient->update_layout(true);
         rebuild_grab_visual();
     }
 
-    void SquareColorPicker::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void square_color_picker::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
+        if (key != mouse_key::left) return;
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             _active_zone = pick_active_zone_from_mouse();
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
 
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
-            _active_zone = ActiveZone::none;
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            _active_zone = active_zone::none;
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
         }
     }
 
-    void SquareColorPicker::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void square_color_picker::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             _active_zone = pick_active_zone_from_mouse();
             update_value_from_mouse();
         }
-        else if (state == KeyPressState::repeat)
+        else if (state == key_press_state::repeat)
         {
-            if (_active_zone == ActiveZone::none) _active_zone = pick_active_zone_from_mouse();
+            if (_active_zone == active_zone::none) _active_zone = pick_active_zone_from_mouse();
             update_value_from_mouse();
         }
-        else if (state == KeyPressState::release) _active_zone = ActiveZone::none;
+        else if (state == key_press_state::release) _active_zone = active_zone::none;
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
     namespace
     {
-        void write_circle_color_picker(acul::bin_stream &stream, umbf::Block *block)
+        void write_circle_color_picker(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<CircleColorPicker *>(block);
+            auto *widget = static_cast<circle_color_picker *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->color()).write(widget->hue_deg()).write(widget->radius_norm());
         }
 
-        umbf::Block *read_circle_color_picker(acul::bin_stream &stream)
+        umbf::block *read_circle_color_picker(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             amal::vec4 color{1.0f};
@@ -1487,16 +1488,16 @@ namespace auik
             f32 radius = 0.0f;
             stream.read(color).read(hue).read(radius);
 
-            auto *widget = acul::alloc<CircleColorPicker>(common.id, color, common.inline_size.x,
-                                                          WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<circle_color_picker>(common.id, color, common.inline_size.x,
+                                                            widget_flags(common.widget_flags));
             widget->set_hue_radius(hue, radius);
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        void write_gradient_color_picker(acul::bin_stream &stream, umbf::Block *block)
+        void write_gradient_color_picker(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<GradientColorPicker *>(block);
+            auto *widget = static_cast<gradient_color_picker *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->color())
                 .write(widget->hue_deg())
@@ -1504,7 +1505,7 @@ namespace auik
                 .write(widget->value_norm());
         }
 
-        umbf::Block *read_gradient_color_picker(acul::bin_stream &stream)
+        umbf::block *read_gradient_color_picker(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             amal::vec4 color{1.0f, 0.0f, 0.0f, 1.0f};
@@ -1513,16 +1514,16 @@ namespace auik
             f32 value = 1.0f;
             stream.read(color).read(hue).read(saturation).read(value);
 
-            auto *widget = acul::alloc<GradientColorPicker>(common.id, color, common.inline_size,
-                                                            WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<gradient_color_picker>(common.id, color, common.inline_size,
+                                                              widget_flags(common.widget_flags));
             widget->set_hsv(hue, saturation, value);
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        void write_square_color_picker(acul::bin_stream &stream, umbf::Block *block)
+        void write_square_color_picker(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<SquareColorPicker *>(block);
+            auto *widget = static_cast<square_color_picker *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->color())
                 .write(widget->hue_deg())
@@ -1530,7 +1531,7 @@ namespace auik
                 .write(widget->value_norm());
         }
 
-        umbf::Block *read_square_color_picker(acul::bin_stream &stream)
+        umbf::block *read_square_color_picker(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             amal::vec4 color{1.0f, 0.0f, 0.0f, 1.0f};
@@ -1539,8 +1540,8 @@ namespace auik
             f32 value = 1.0f;
             stream.read(color).read(hue).read(saturation).read(value);
 
-            auto *widget = acul::alloc<SquareColorPicker>(common.id, color, common.inline_size.x,
-                                                          WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<square_color_picker>(common.id, color, common.inline_size.x,
+                                                            widget_flags(common.widget_flags));
             widget->set_hsv(hue, saturation, value);
             detail::apply_widget_common_data(widget, common);
             return widget;
@@ -1549,11 +1550,11 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream circle_color_picker{read_circle_color_picker,
-                                                                                 write_circle_color_picker};
-        extern AUIK_EXPORT const umbf::registry::BlockStream gradient_color_picker{read_gradient_color_picker,
-                                                                                   write_gradient_color_picker};
-        extern AUIK_EXPORT const umbf::registry::BlockStream square_color_picker{read_square_color_picker,
-                                                                                 write_square_color_picker};
+        extern AUIK_EXPORT const umbf::registry::block_stream circle_color_picker{read_circle_color_picker,
+                                                                                  write_circle_color_picker};
+        extern AUIK_EXPORT const umbf::registry::block_stream gradient_color_picker{read_gradient_color_picker,
+                                                                                    write_gradient_color_picker};
+        extern AUIK_EXPORT const umbf::registry::block_stream square_color_picker{read_square_color_picker,
+                                                                                  write_square_color_picker};
     } // namespace streams
 } // namespace auik

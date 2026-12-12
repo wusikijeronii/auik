@@ -27,19 +27,19 @@ namespace auik
         return {{origin.x + r.offset.x, origin.y + r.offset.y}, r.size};
     }
 
-    Separator::Separator(amal::axis axis, WidgetFlags widget_flags, u32 style_tag)
-        : Widget(AUIK_TAG_SEPARATOR, widget_flags, EventFlagBits::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, style_tag),
+    separator::separator(amal::axis axis, struct widget_flags widget_flags, u32 style_tag)
+        : widget(AUIK_TAG_SEPARATOR, widget_flags, event_flags::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, style_tag),
           _axis(axis),
-          _style({Theme::STYLE_ID_INVALID, style_tag})
+          _style({theme::STYLE_ID_INVALID, style_tag})
     {
     }
 
-    StyleUpdateFlags Separator::update_style()
+    style_update_flags separator::update_style()
     {
         return resolve_style_selector(_style, id(), parent() ? parent()->id() : 0u, style_state());
     }
 
-    void Separator::update_layout_min_size_force()
+    void separator::update_layout_min_size_force()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = orient_offsets(style.margin(), _axis);
@@ -49,7 +49,7 @@ namespace auik
         set_required_size(unorient_size({main_size + margin.x + margin.z, cross_size + margin.y + margin.w}, _axis));
     }
 
-    void Separator::update_layout(bool min_size_known)
+    void separator::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
         const auto &style = get_theme()->get_style(_style.id);
@@ -65,7 +65,7 @@ namespace auik
                                        amal::max(cell_size.y - margin.y - margin.w, 0.0f)};
         set_position(layout_origin + unorient_size({margin.x, margin.y}, _axis));
         set_layout_size(unorient_size(inner_size, _axis));
-        Widget::update_layout(true);
+        widget::update_layout(true);
         set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
 
         const f32 cross_thickness = amal::max(inner_size.y, padding.y + padding.w);
@@ -75,28 +75,28 @@ namespace auik
         _line_rect = unorient_rect(position(), {line_pos, line_size}, _axis);
     }
 
-    void Separator::rebuild_clip_rects()
+    void separator::rebuild_clip_rects()
     {
         set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
         invalidate_hit_rect(_line);
     }
 
-    void Separator::translate(const amal::vec2 &delta)
+    void separator::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         _line_rect.offset += delta;
     }
 
-    void Separator::update_depth(const amal::vec2 &depth_range) { Widget::update_depth(depth_range); }
+    void separator::update_depth(const amal::vec2 &depth_range) { widget::update_depth(depth_range); }
 
-    void Separator::draw(DrawCtx &ctx)
+    void separator::draw(draw_ctx &ctx)
     {
         auto *quads_stream = get_primary_quads_stream();
-        QuadsInstanceData line{};
+        quads_instance_data line{};
         line.rect = _line_rect;
-        line.z_order = get_z_order();
+        line.z_order = z_order();
         const bool visible = fill_quads_instance_by_style(get_theme()->get_style(_style.id), clip_id(), line);
-        emit_quads_instance(ctx, quads_stream, _line, line, get_rect(), visible, false);
+        emit_quads_instance(ctx, quads_stream, _line, line, rect(), visible, false);
     }
 } // namespace auik

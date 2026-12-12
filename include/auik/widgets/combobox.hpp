@@ -2,6 +2,7 @@
 
 #include <acul/utility.hpp>
 #include "../model.hpp"
+#include "../string_view.hpp"
 #include "../theme.hpp"
 #include "widget.hpp"
 
@@ -15,27 +16,25 @@
 
 namespace auik
 {
-    class Text;
-    class Window;
     namespace detail
     {
-        class PopupTrigger;
+        class popup_trigger;
 
-        constexpr inline WidgetFlags get_combobox_widget_flags()
+        constexpr inline widget_flags get_combobox_widget_flags()
         {
-            return WidgetFlagBits::visible | WidgetFlagBits::attachable | WidgetFlagBits::cache_snapshot |
-                   WidgetFlagBits::hittable;
+            return widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot |
+                   widget_flags::hittable;
         }
     } // namespace detail
 
-    class Combobox final : public Widget, public umbf::Block
+    class combobox final : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT Combobox(u32 id, const acul::vector<StringView> &items, u32 selected_index, amal::vec2 inline_size,
-                             WidgetFlags widget_flags);
-        AUIK_EXPORT ~Combobox() override;
+        AUIK_EXPORT combobox(u32 id, const acul::vector<string_view> &items, u32 selected_index, amal::vec2 inline_size,
+                             struct widget_flags widget_flags);
+        AUIK_EXPORT ~combobox() override;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -47,18 +46,18 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT void on_focus(bool focused) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         AUIK_EXPORT void on_scroll(const amal::vec2 &delta) override;
 
         acul::vector<acul::string> items() const;
-        AUIK_EXPORT acul::vector<StringView> item_text_views() const;
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
-        AUIK_EXPORT void set_items(const acul::vector<StringView> &items);
-        AUIK_EXPORT void add_item(StringView item);
-        AUIK_EXPORT void add_items(const acul::vector<StringView> &items);
+        AUIK_EXPORT acul::vector<string_view> item_text_views() const;
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
+        AUIK_EXPORT void set_items(const acul::vector<string_view> &items);
+        AUIK_EXPORT void add_item(string_view item);
+        AUIK_EXPORT void add_items(const acul::vector<string_view> &items);
 
         u32 selected_index() const { return _selected_index; }
         AUIK_EXPORT const acul::string &selected_text() const;
@@ -66,7 +65,7 @@ namespace auik
         u32 style_tag() const { return _style.tag_id; }
         void set_style_tag(u32 tag_id)
         {
-            _style = {Theme::STYLE_ID_INVALID, tag_id};
+            _style = {theme::STYLE_ID_INVALID, tag_id};
             set_rect_tag_id(tag_id);
         }
 
@@ -75,7 +74,7 @@ namespace auik
         AUIK_EXPORT void close();
         AUIK_EXPORT void toggle();
         virtual u32 signature() const noexcept override { return AUIK_TAG_COMBO_BOX; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     private:
         void rebuild_control_layout();
@@ -91,25 +90,25 @@ namespace auik
         bool _open = false;
         bool _center_selection_on_open = false;
 
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX};
-        detail::PopupTrigger *_trigger = nullptr;
-        Text *_label = nullptr;
-        Window *_popup = nullptr;
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX};
+        detail::popup_trigger *_trigger = nullptr;
+        text *_label = nullptr;
+        window *_popup = nullptr;
 
         amal::rect _label_rect{};
         u16 _label_clip_id = 0xFFFFu;
         amal::vec2 _content_depth_range{0.0f, 1.0f};
-        ModelBinding *_model_binding = nullptr;
+        model_binding *_model_binding = nullptr;
     };
 
-    class MultipleCombobox final : public Widget, public umbf::Block
+    class multiple_combobox final : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT MultipleCombobox(u32 id, const acul::vector<StringView> &items, StringView placeholder,
-                                     amal::vec2 inline_size, WidgetFlags widget_flags);
-        AUIK_EXPORT ~MultipleCombobox() override;
+        AUIK_EXPORT multiple_combobox(u32 id, const acul::vector<string_view> &items, string_view placeholder,
+                                      amal::vec2 inline_size, struct widget_flags widget_flags);
+        AUIK_EXPORT ~multiple_combobox() override;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -121,19 +120,19 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT void on_focus(bool focused) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         AUIK_EXPORT void on_scroll(const amal::vec2 &delta) override;
 
         acul::vector<acul::string> items() const;
-        AUIK_EXPORT acul::vector<StringView> item_text_views() const;
-        AUIK_EXPORT void set_items(const acul::vector<StringView> &items);
+        AUIK_EXPORT acul::vector<string_view> item_text_views() const;
+        AUIK_EXPORT void set_items(const acul::vector<string_view> &items);
         const acul::string &placeholder() const { return _placeholder; }
-        bool is_translated_placeholder() const { return _translated_placeholder; }
+        bool translated_placeholder() const { return _translated_placeholder; }
         const acul::string &placeholder_literal() const { return _placeholder_literal; }
-        AUIK_EXPORT void set_placeholder(StringView value);
+        AUIK_EXPORT void set_placeholder(string_view value);
         AUIK_EXPORT void set_placeholder(acul::string value);
 
         const acul::vector<u32> &selected_indices() const { return _selected_indices; }
@@ -142,7 +141,7 @@ namespace auik
         u32 style_tag() const { return _style.tag_id; }
         void set_style_tag(u32 tag_id)
         {
-            _style = {Theme::STYLE_ID_INVALID, tag_id};
+            _style = {theme::STYLE_ID_INVALID, tag_id};
             set_rect_tag_id(tag_id);
         }
 
@@ -151,7 +150,7 @@ namespace auik
         AUIK_EXPORT void close();
         AUIK_EXPORT void toggle();
         virtual u32 signature() const noexcept override { return AUIK_TAG_MULTIPLE_COMBO_BOX; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     private:
         void rebuild_control_layout();
@@ -167,33 +166,33 @@ namespace auik
         bool _translated_placeholder = false;
         bool _open = false;
         bool _center_selection_on_open = false;
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX};
-        detail::PopupTrigger *_trigger = nullptr;
-        Text *_label = nullptr;
-        Window *_popup = nullptr;
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX};
+        detail::popup_trigger *_trigger = nullptr;
+        text *_label = nullptr;
+        window *_popup = nullptr;
         amal::rect _label_rect{};
         u16 _label_clip_id = 0xFFFFu;
         amal::vec2 _content_depth_range{0.0f, 1.0f};
     };
 
-    inline Combobox *make_combobox(u32 id, const acul::vector<StringView> &items = {}, u32 selected_index = 0u,
+    inline combobox *make_combobox(u32 id, const acul::vector<string_view> &items = {}, u32 selected_index = 0u,
                                    amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        return acul::alloc<Combobox>(id, items, selected_index, inline_size, detail::get_combobox_widget_flags());
+        return acul::alloc<combobox>(id, items, selected_index, inline_size, detail::get_combobox_widget_flags());
     }
 
-    inline Model *make_combobox_value_model(ModelDB *db, ModelID model_id, const acul::vector<StringView> &items,
+    inline model *make_combobox_value_model(model_db *db, model_id model_id, const acul::vector<string_view> &items,
                                             u32 selected_index = 0u)
     {
         if (!db) return nullptr;
         if (model_id == 0u) model_id = make_generated_model_id();
         if (find_model(db, model_id)) return nullptr;
 
-        Model model{};
+        model model{};
         model.make_record_id_cb = make_generated_model_record_id;
         for (u32 i = 0; i < items.size(); ++i)
         {
-            ModelRecord record{};
+            model_record record{};
             add_model_field(
                 record, make_model_field<acul::string>(AUIK_COMBO_BOX_TEXT_FIELD, items[i].str ? items[i].str : ""));
             add_model_field(record, make_model_field<bool>(AUIK_COMBO_BOX_SELECTED_FIELD, i == selected_index));
@@ -204,18 +203,18 @@ namespace auik
         return find_model(db, model_id);
     }
 
-    inline ModelBinding *make_combobox_value_model_binding(ModelID model_id) { return make_model_binding(model_id); }
+    inline model_binding *make_combobox_value_model_binding(model_id model_id) { return make_model_binding(model_id); }
 
-    inline MultipleCombobox *make_multiple_combobox(u32 id, const acul::vector<StringView> &items = {},
-                                                    StringView placeholder = {},
-                                                    amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    inline multiple_combobox *make_multiple_combobox(u32 id, const acul::vector<string_view> &items = {},
+                                                     string_view placeholder = {},
+                                                     amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        return acul::alloc<MultipleCombobox>(id, items, placeholder, inline_size, detail::get_combobox_widget_flags());
+        return acul::alloc<multiple_combobox>(id, items, placeholder, inline_size, detail::get_combobox_widget_flags());
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream combobox;
-        extern AUIK_EXPORT const umbf::registry::BlockStream multiple_combobox;
+        extern AUIK_EXPORT const umbf::registry::block_stream combobox;
+        extern AUIK_EXPORT const umbf::registry::block_stream multiple_combobox;
     } // namespace streams
 } // namespace auik

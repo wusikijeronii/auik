@@ -19,29 +19,29 @@
 
 namespace auik
 {
-    class AUIK_CLASS_EXPORT Tree : public Widget, public umbf::Block
+    class AUIK_CLASS_EXPORT tree : public widget, public umbf::block
     {
     public:
         static AUIK_EXPORT constexpr size_t invalid_node = static_cast<size_t>(-1);
 
-        struct Node
+        struct node
         {
-            DrawBlock *label = nullptr;
+            draw_block *label = nullptr;
             size_t parent = invalid_node;
             bool expanded = true;
         };
 
-        using BackgroundClickCallback = acul::unique_function<void(ClickEvent &)>;
+        using background_click_callback = acul::unique_function<void(click_event &)>;
 
-        AUIK_EXPORT explicit Tree(u32 id, amal::vec2 inline_size, WidgetFlags flags, u32 style_tag_id);
-        AUIK_EXPORT ~Tree() override;
+        AUIK_EXPORT explicit tree(u32 id, amal::vec2 inline_size, struct widget_flags flags, u32 style_tag_id);
+        AUIK_EXPORT ~tree() override;
 
         AUIK_EXPORT void clear();
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
-        void on_background_click(BackgroundClickCallback callback) { _on_background_click = acul::move(callback); }
-        AUIK_EXPORT size_t node_from_widget(const Widget *widget) const;
-        AUIK_EXPORT size_t node_from_element(ElementID element) const;
-        size_t add_node(DrawBlock *label, size_t parent = invalid_node) { return add_node(label, Row{}, parent); }
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
+        void on_background_click(background_click_callback callback) { _on_background_click = acul::move(callback); }
+        AUIK_EXPORT size_t node_from_widget(const widget *widget) const;
+        AUIK_EXPORT size_t node_from_element(element_id element) const;
+        size_t add_node(draw_block *label, size_t parent = invalid_node) { return add_node(label, row_type{}, parent); }
         AUIK_EXPORT void set_node_expanded(size_t node, bool expanded, bool animate = true);
         AUIK_EXPORT bool node_expanded(size_t node) const;
         AUIK_EXPORT bool node_has_children(size_t node) const;
@@ -65,7 +65,7 @@ namespace auik
         AUIK_EXPORT void set_collapse_icon_style_tag(u32 tag_id);
         u32 collapse_icon_style_tag() const { return _collapse_icon_style.tag_id; }
 
-        const acul::vector<Node> &nodes() const { return _nodes; }
+        const acul::vector<node> &nodes() const { return _nodes; }
         const acul::vector<size_t> &visible_nodes() const { return _visible_nodes; }
         size_t visible_row_count() const { return _visible_nodes.size(); }
         f32 indent_width() const { return _indent_width; }
@@ -73,7 +73,7 @@ namespace auik
         AUIK_EXPORT bool is_row_hovered(size_t visible_row) const;
         AUIK_EXPORT bool is_arrow_hovered(size_t node) const;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -82,32 +82,33 @@ namespace auik
         AUIK_EXPORT void reset_draw_records() override;
         AUIK_EXPORT void invalidate_style() override;
         AUIK_EXPORT bool update_locale() override;
-        AUIK_EXPORT void add_state_flags_inherit(WidgetStateFlags flags) override;
-        AUIK_EXPORT void remove_state_flags_inherit(WidgetStateFlags flags) override;
+        AUIK_EXPORT void add_state_flags_inherit(widget_state_flags flags) override;
+        AUIK_EXPORT void remove_state_flags_inherit(widget_state_flags flags) override;
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_hover(HoverState state) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_hover(hover_state state) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         u16 content_clip_id() const override { return clip_id(); }
-        AUIK_EXPORT amal::vec4 get_content_clip_rect() const override;
+        AUIK_EXPORT amal::vec4 content_clip_rect() const override;
         AUIK_EXPORT void on_attach() override;
         AUIK_EXPORT void on_detach() override;
         virtual u32 signature() const noexcept override { return AUIK_TAG_TREE; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     protected:
-        using Row = acul::vector<DrawBlock *>;
+        using row_type = acul::vector<draw_block *>;
+
         virtual bool supports_columns() const { return false; }
-        AUIK_EXPORT size_t add_node(DrawBlock *label, Row cells, size_t parent);
-        AUIK_EXPORT void set_default_column_settings(TableColumnSettings settings);
-        const TableColumnSettings &default_column_settings() const { return _default_column_settings; }
-        AUIK_EXPORT void set_column_settings(acul::vector<TableColumnSettings> settings);
-        AUIK_EXPORT void set_column_settings(size_t column, TableColumnSettings settings);
+        AUIK_EXPORT size_t add_node(draw_block *label, row_type cells, size_t parent);
+        AUIK_EXPORT void set_default_column_settings(table_column_settings settings);
+        const table_column_settings &default_column_settings() const { return _default_column_settings; }
+        AUIK_EXPORT void set_column_settings(acul::vector<table_column_settings> settings);
+        AUIK_EXPORT void set_column_settings(size_t column, table_column_settings settings);
         AUIK_EXPORT void clear_column_settings();
-        const acul::vector<TableColumnSettings> &column_settings() const { return _column_settings; }
+        const acul::vector<table_column_settings> &column_settings() const { return _column_settings; }
         AUIK_EXPORT void set_column_resizable(bool value);
         bool column_resizable() const
         {
@@ -116,31 +117,31 @@ namespace auik
         AUIK_EXPORT bool is_resize_border_hovered(size_t element_id) const;
         const acul::vector<amal::vec2> &size_overrides() const { return _size_overrides; }
         AUIK_EXPORT void set_size_overrides(acul::vector<amal::vec2> values, bool column_overrides);
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding, acul::vector<ModelFieldID> field_ids,
-                                           ModelFieldID parent_field_id = AUIK_TREE_PARENT_FIELD);
-        const Row &node_cells_impl(size_t node) const
+        AUIK_EXPORT void set_model_binding(model_binding *binding, acul::vector<model_field_id> field_ids,
+                                           model_field_id parent_field_id = AUIK_TREE_PARENT_FIELD);
+        const row_type &node_cells_impl(size_t node) const
         {
-            static const Row empty;
+            static const row_type empty;
             return node < _node_cells.size() ? _node_cells[node] : empty;
         }
         size_t column_count_impl() const { return _column_count; }
 
     private:
-        struct ArrowVisual
+        struct arrow_visual
         {
-            detail::RectData rect{};
-            DrawDataID hit_draw{};
-            DrawDataID icon_draw{};
+            detail::rect_data rect{};
+            draw_data_id hit_draw{};
+            draw_data_id icon_draw{};
             size_t node = invalid_node;
             f32 icon_center_x = 0.0f;
             f32 icon_center_y = 0.0f;
         };
 
-        struct ArrowAnimation
+        struct arrow_animation
         {
             size_t node = invalid_node;
-            DrawDataID draw{};
-            AnimationState state;
+            draw_data_id draw{};
+            animation_state state;
         };
 
         AUIK_NO_EXPORT void rebuild_visible_nodes();
@@ -149,68 +150,68 @@ namespace auik
         AUIK_NO_EXPORT void clear_nodes();
         AUIK_NO_EXPORT void invalidate_visual_draw_records();
         AUIK_NO_EXPORT void clear_tree_line_draw_records();
-        AUIK_NO_EXPORT void draw_tree_lines(DrawCtx &ctx, DrawStream *stream);
+        AUIK_NO_EXPORT void draw_tree_lines(draw_ctx &ctx, draw_stream *stream);
         AUIK_NO_EXPORT size_t node_depth(size_t node) const;
         AUIK_NO_EXPORT bool node_is_last_sibling(size_t node) const;
         AUIK_NO_EXPORT size_t node_ancestor_at_depth(size_t node, size_t depth) const;
         AUIK_NO_EXPORT size_t resolve_column_count() const;
         AUIK_NO_EXPORT u32 cell_element_id(size_t visible_row, size_t column) const;
-        AUIK_NO_EXPORT DrawBlock *cell_widget(size_t visible_row, size_t column) const;
-        AUIK_NO_EXPORT Widget *element_widget(ElementID element) const;
-        AUIK_NO_EXPORT const TableColumnSettings &settings_for_column(size_t column) const;
+        AUIK_NO_EXPORT draw_block *cell_widget(size_t visible_row, size_t column) const;
+        AUIK_NO_EXPORT widget *element_widget(element_id element) const;
+        AUIK_NO_EXPORT const table_column_settings &settings_for_column(size_t column) const;
         AUIK_NO_EXPORT void update_column_widths(f32 inner_width);
         AUIK_NO_EXPORT void resize_visuals();
         AUIK_NO_EXPORT void update_cell_clip_rects();
         AUIK_NO_EXPORT void sync_cell_parents();
         AUIK_NO_EXPORT void invalidate_layout();
         AUIK_NO_EXPORT void update_own_layout();
-        AUIK_NO_EXPORT StyleUpdateFlags update_resize_indicator();
-        AUIK_NO_EXPORT void defer_model_records(ModelRecordsEvent event);
+        AUIK_NO_EXPORT style_update_flags update_resize_indicator();
+        AUIK_NO_EXPORT void defer_model_records(model_records_event event);
         AUIK_NO_EXPORT void defer_model_hierarchy_refresh();
-        AUIK_NO_EXPORT void defer_model_record_refresh(ModelRecordID record_id);
-        AUIK_NO_EXPORT void apply_model_records(const ModelRecordsEvent &event);
+        AUIK_NO_EXPORT void defer_model_record_refresh(model_record_id record_id);
+        AUIK_NO_EXPORT void apply_model_records(const model_records_event &event);
         AUIK_NO_EXPORT void refresh_model_hierarchy();
         AUIK_NO_EXPORT void apply_model_hierarchy();
-        AUIK_NO_EXPORT void refresh_model_record(ModelRecordID record_id);
-        AUIK_NO_EXPORT bool present_model_record(size_t record_index, DrawBlock *&label, Row &cells,
-                                  ModelRecordID *parent_record_id = nullptr);
+        AUIK_NO_EXPORT void refresh_model_record(model_record_id record_id);
+        AUIK_NO_EXPORT bool present_model_record(size_t record_index, draw_block *&label, row_type &cells,
+                                                 model_record_id *parent_record_id = nullptr);
         AUIK_NO_EXPORT void rebuild_from_model_binding();
 
-        struct ModelData;
+        struct model_data;
 
         AUIK_NO_EXPORT void ensure_arrow_resources();
-        AUIK_NO_EXPORT ArrowAnimation *find_arrow_animation(size_t node);
-        AUIK_NO_EXPORT const ArrowAnimation *find_arrow_animation(size_t node) const;
+        AUIK_NO_EXPORT arrow_animation *find_arrow_animation(size_t node);
+        AUIK_NO_EXPORT const arrow_animation *find_arrow_animation(size_t node) const;
         AUIK_NO_EXPORT void start_arrow_animation(size_t node, bool opening);
-        AUIK_NO_EXPORT void clear_arrow_animation_draw(ArrowAnimation &animation);
+        AUIK_NO_EXPORT void clear_arrow_animation_draw(arrow_animation &animation);
         AUIK_NO_EXPORT void release_arrow_animations();
-        AUIK_NO_EXPORT void draw_arrow(DrawCtx &ctx, ArrowVisual &visual);
+        AUIK_NO_EXPORT void draw_arrow(draw_ctx &ctx, arrow_visual &visual);
 
-        acul::vector<Node> _nodes;
-        acul::vector<Row> _node_cells;
-        acul::hashmap<const Widget *, size_t> _widget_nodes;
+        acul::vector<node> _nodes;
+        acul::vector<row_type> _node_cells;
+        acul::hashmap<const widget *, size_t> _widget_nodes;
         acul::vector<size_t> _visible_nodes;
-        acul::vector<acul::vector<DrawBlock *>> _cells;
-        acul::vector<acul::point<detail::TableTrackMetrics>> _layout_metrics;
-        acul::vector<detail::TableCellVisual> _alt_row_visuals;
-        acul::vector<detail::TableCellVisual> _resize_border_hit_visuals;
-        detail::TableCellVisual _resize_indicator_visual;
-        acul::vector<QuadsInstanceData> _tree_line_data;
-        acul::vector<DrawDataID> _tree_line_draws;
-        acul::vector<ArrowVisual> _arrow_visuals;
-        acul::vector<ArrowAnimation> _arrow_animations;
-        DrawDataID _bg{};
-        StyleSelector _style;
-        StyleSelector _cell_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_CELL};
-        StyleSelector _alternating_row_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_ROW_ALT};
-        StyleSelector _line_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_LINE};
-        StyleSelector _collapse_icon_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_COLLAPSE_ICON};
-        StyleSelector _resize_border_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TABLE_TREE_RESIZE_BORDER};
-        acul::vector<TableColumnSettings> _column_settings;
+        acul::vector<acul::vector<draw_block *>> _cells;
+        acul::vector<acul::point<detail::table_track_metrics>> _layout_metrics;
+        acul::vector<detail::table_cell_visual> _alt_row_visuals;
+        acul::vector<detail::table_cell_visual> _resize_border_hit_visuals;
+        detail::table_cell_visual _resize_indicator_visual;
+        acul::vector<quads_instance_data> _tree_line_data;
+        acul::vector<draw_data_id> _tree_line_draws;
+        acul::vector<arrow_visual> _arrow_visuals;
+        acul::vector<arrow_animation> _arrow_animations;
+        draw_data_id _bg{};
+        style_selector _style;
+        style_selector _cell_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_CELL};
+        style_selector _alternating_row_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_ROW_ALT};
+        style_selector _line_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_LINE};
+        style_selector _collapse_icon_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TREE_COLLAPSE_ICON};
+        style_selector _resize_border_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TABLE_TREE_RESIZE_BORDER};
+        acul::vector<table_column_settings> _column_settings;
         acul::vector<amal::vec2> _size_overrides;
         acul::vector<amal::vec2> _resize_size_basis;
-        TableColumnSettings _default_column_settings{};
-        TextureID _arrow_texture{};
+        table_column_settings _default_column_settings{};
+        texture_id _arrow_texture{};
         amal::rect _arrow_uv_rect{{0.0f, 0.0f}, {1.0f, 1.0f}};
         amal::vec2 _arrow_size{0.0f, 0.0f};
         u32 _tree_flags = 0u;
@@ -218,51 +219,54 @@ namespace auik
         amal::vec2 _resize_drag_accum{0.0f, 0.0f};
         size_t _column_count = 0u;
         f32 _indent_width = 16.0f;
-        ModelData *_model_data = nullptr;
-        BackgroundClickCallback _on_background_click = nullptr;
+        model_data *_model_data = nullptr;
+        background_click_callback _on_background_click = nullptr;
     };
 
-    class TableTree : public Tree
+    class table_tree : public tree
     {
     public:
-        using Row = acul::vector<DrawBlock *>;
+        using row = acul::vector<draw_block *>;
 
-        explicit TableTree(u32 id, amal::vec2 inline_size, WidgetFlags flags, u32 style_tag_id)
-            : Tree(id, inline_size, flags, style_tag_id)
+        explicit table_tree(u32 id, amal::vec2 inline_size, struct widget_flags flags, u32 style_tag_id)
+            : tree(id, inline_size, flags, style_tag_id)
         {
-        }
-
-        size_t add_node(DrawBlock *label, Row cells = {}, size_t parent = invalid_node)
-        {
-            return Tree::add_node(label, acul::move(cells), parent);
-        }
-        const Row &node_cells(size_t node) const { return Tree::node_cells_impl(node); }
-        void set_model_binding(ModelBinding *binding, acul::vector<ModelFieldID> field_ids,
-                               ModelFieldID parent_field_id = AUIK_TREE_PARENT_FIELD)
-        {
-            Tree::set_model_binding(binding, acul::move(field_ids), parent_field_id);
         }
 
-        void set_default_column_settings(TableColumnSettings settings) { Tree::set_default_column_settings(settings); }
-        const TableColumnSettings &default_column_settings() const { return Tree::default_column_settings(); }
-        void set_column_settings(acul::vector<TableColumnSettings> settings)
+        size_t add_node(draw_block *label, row_type cells = {}, size_t parent = invalid_node)
         {
-            Tree::set_column_settings(acul::move(settings));
+            return tree::add_node(label, acul::move(cells), parent);
         }
-        void set_column_settings(size_t column, TableColumnSettings settings)
+        const row &node_cells(size_t node) const { return tree::node_cells_impl(node); }
+        void set_model_binding(model_binding *binding, acul::vector<model_field_id> field_ids,
+                               model_field_id parent_field_id = AUIK_TREE_PARENT_FIELD)
         {
-            Tree::set_column_settings(column, settings);
+            tree::set_model_binding(binding, acul::move(field_ids), parent_field_id);
         }
-        void clear_column_settings() { Tree::clear_column_settings(); }
-        const acul::vector<TableColumnSettings> &column_settings() const { return Tree::column_settings(); }
-        void set_column_resizable(bool value) { Tree::set_column_resizable(value); }
-        bool column_resizable() const { return Tree::column_resizable(); }
-        size_t column_count() const { return Tree::column_count_impl(); }
-        bool is_resize_border_hovered(size_t element_id) const { return Tree::is_resize_border_hovered(element_id); }
-        const acul::vector<amal::vec2> &size_overrides() const { return Tree::size_overrides(); }
+
+        void set_default_column_settings(table_column_settings settings)
+        {
+            tree::set_default_column_settings(settings);
+        }
+        const table_column_settings &default_column_settings() const { return tree::default_column_settings(); }
+        void set_column_settings(acul::vector<table_column_settings> settings)
+        {
+            tree::set_column_settings(acul::move(settings));
+        }
+        void set_column_settings(size_t column, table_column_settings settings)
+        {
+            tree::set_column_settings(column, settings);
+        }
+        void clear_column_settings() { tree::clear_column_settings(); }
+        const acul::vector<table_column_settings> &column_settings() const { return tree::column_settings(); }
+        void set_column_resizable(bool value) { tree::set_column_resizable(value); }
+        bool column_resizable() const { return tree::column_resizable(); }
+        size_t column_count() const { return tree::column_count_impl(); }
+        bool is_resize_border_hovered(size_t element_id) const { return tree::is_resize_border_hovered(element_id); }
+        const acul::vector<amal::vec2> &size_overrides() const { return tree::size_overrides(); }
         void set_size_overrides(acul::vector<amal::vec2> values, bool column_overrides)
         {
-            Tree::set_size_overrides(acul::move(values), column_overrides);
+            tree::set_size_overrides(acul::move(values), column_overrides);
         }
 
         virtual u32 signature() const noexcept override { return AUIK_TAG_TABLE_TREE; }
@@ -271,53 +275,52 @@ namespace auik
         virtual bool supports_columns() const override { return true; }
     };
 
-    inline Tree *make_tree(u32 id, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    inline tree *make_tree(u32 id, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<Tree>(id, inline_size, widget_flags, AUIK_STYLE_TAG_TREE);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<tree>(id, inline_size, widget_flags, AUIK_STYLE_TAG_TREE);
     }
 
-    inline TableTree *make_table_tree(u32 id, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    inline table_tree *make_table_tree(u32 id, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<TableTree>(id, inline_size, widget_flags, AUIK_STYLE_TAG_TREE);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<table_tree>(id, inline_size, widget_flags, AUIK_STYLE_TAG_TREE);
     }
 
     template <class T>
-    struct ModelTreeNode
+    struct model_tree_node
     {
         T label{};
-        acul::vector<ModelTreeNode<T>> children;
+        acul::vector<model_tree_node<T>> children;
 
-        ModelTreeNode() = default;
-        explicit ModelTreeNode(T node_label) : label(acul::move(node_label)) {}
-        ModelTreeNode(T node_label, acul::vector<ModelTreeNode<T>> node_children)
+        model_tree_node() = default;
+        explicit model_tree_node(T node_label) : label(acul::move(node_label)) {}
+        model_tree_node(T node_label, acul::vector<model_tree_node<T>> node_children)
             : label(acul::move(node_label)), children(acul::move(node_children))
         {
         }
     };
 
-    template <class Node, class MakeLabelField>
-    inline Model *make_tree_model(ModelDB *db, ModelID model_id, const acul::vector<Node> &nodes,
-                                  ModelFieldID label_field_id, ModelFieldID parent_field_id,
-                                  MakeLabelField &&make_label_field)
+    template <class N, class LF>
+    inline model *make_tree_model(model_db *db, model_id model_id, const acul::vector<N> &nodes,
+                                  model_field_id label_field_id, model_field_id parent_field_id, LF &&make_label_field)
     {
         if (!db) return nullptr;
         if (model_id == 0u) model_id = make_generated_model_id();
         if (find_model(db, model_id)) return nullptr;
-        Model model{};
+        model model{};
         model.make_record_id_cb = make_generated_model_record_id;
 
-        auto append_node = [&](auto &&self, const Node &node, ModelRecordID parent_id) -> void {
-            ModelRecord record{};
+        auto append_node = [&](auto &&self, const N &node, model_record_id parent_id) -> void {
+            model_record record{};
             auto *label_field = make_label_field(label_field_id, node.label);
-            auto *parent_field = make_model_field<ModelRecordID>(parent_field_id, parent_id);
+            auto *parent_field = make_model_field<model_record_id>(parent_field_id, parent_id);
             add_model_field(record, label_field);
             add_model_field(record, parent_field);
             auto &stored = model.add_record(acul::move(record));
-            const ModelRecordID record_id = stored.id;
+            const model_record_id record_id = stored.id;
             for (const auto &child : node.children) self(self, child, record_id);
         };
 
@@ -332,18 +335,19 @@ namespace auik
     }
 
     template <class T = acul::string>
-    inline Model *make_tree_value_model(ModelDB *db, ModelID model_id, const acul::vector<ModelTreeNode<T>> &nodes,
-                                        ModelFieldID label_field_id = 1u,
-                                        ModelFieldID parent_field_id = AUIK_TREE_PARENT_FIELD)
+    inline model *make_tree_value_model(model_db *db, model_id model_id, const acul::vector<model_tree_node<T>> &nodes,
+                                        model_field_id label_field_id = 1u,
+                                        model_field_id parent_field_id = AUIK_TREE_PARENT_FIELD)
     {
-        return make_tree_model(
-            db, model_id, nodes, label_field_id, parent_field_id,
-            [](ModelFieldID field_id, const T &label) -> ModelField * { return make_model_field<T>(field_id, label); });
+        return make_tree_model(db, model_id, nodes, label_field_id, parent_field_id,
+                               [](model_field_id field_id, const T &label) -> model_field * {
+                                   return make_model_field<T>(field_id, label);
+                               });
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream tree;
-        extern AUIK_EXPORT const umbf::registry::BlockStream table_tree;
+        extern AUIK_EXPORT const umbf::registry::block_stream tree;
+        extern AUIK_EXPORT const umbf::registry::block_stream table_tree;
     } // namespace streams
 } // namespace auik

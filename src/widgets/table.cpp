@@ -1,5 +1,5 @@
-#include <acul/limits.hpp>
 #include <acul/algorithm.hpp>
+#include <acul/limits.hpp>
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
@@ -12,11 +12,11 @@
 
 namespace auik
 {
-    struct Table::ModelData
+    struct table::model_data
     {
-        ModelBinding *binding = nullptr;
-        acul::vector<ModelRecordID> record_ids;
-        acul::hashmap<ModelRecordID, size_t> record_rows;
+        model_binding *binding = nullptr;
+        acul::vector<model_record_id> record_ids;
+        acul::hashmap<model_record_id, size_t> record_rows;
     };
 
     static inline bool has_table_flag(u32 flags, u32 flag) { return (flags & flag) != 0u; }
@@ -34,47 +34,46 @@ namespace auik
         for (size_t index = old_size; index < size; ++index) values[index] = {0.0f, 0.0f};
     }
 
-    static inline detail::TableColumnLayoutSettings to_layout_settings(const TableColumnSettings &settings)
+    static inline detail::table_column_layout_settings to_layout_settings(const table_column_settings &settings)
     {
         u8 sizing = 2u;
         switch (settings.sizing)
         {
-            case TableColumnSizing::shrink:
+            case table_column_sizing::shrink:
                 sizing = 0u;
                 break;
-            case TableColumnSizing::fixed:
+            case table_column_sizing::fixed:
                 sizing = 1u;
                 break;
-            case TableColumnSizing::stretch:
+            case table_column_sizing::stretch:
                 sizing = 2u;
                 break;
         }
         return {sizing, settings.value, settings.min_width};
     }
 
-    template <class Visual>
-    static void draw_cell_visual(DrawCtx &ctx, DrawStream *stream, Visual &visual, const Style &style, u16 clip_id,
-                                 bool is_hit_allowed)
+    template <class V> static void draw_cell_visual(draw_ctx &ctx, draw_stream *stream, V &visual,
+                                                    const class style &style, u16 clip_id, bool hit_allowed)
     {
-        QuadsInstanceData data{};
+        quads_instance_data data{};
         data.rect = visual.rect.bounds;
         data.z_order = visual.rect.depth;
-        if (!(ctx.reason & DrawReasonBits::invalidate) && clip_id != 0xFFFFu)
+        if (!(ctx.reason & draw_reason_flags::invalidate) && clip_id != 0xFFFFu)
         {
-            const auto clip = get_clip_rect(clip_id);
+            const auto clip = clip_rect(clip_id);
             const auto &rect = visual.rect.bounds;
             const bool culled = rect.offset.x + rect.size.x <= clip.x || rect.offset.y + rect.size.y <= clip.y ||
                                 rect.offset.x >= clip.x + clip.z || rect.offset.y >= clip.y + clip.w;
             if (culled)
             {
-                DrawCtx invalidate_ctx = ctx;
-                invalidate_ctx.reason |= DrawReasonBits::invalidate;
-                emit_quads_instance(invalidate_ctx, stream, visual.draw, data, visual.rect, false, is_hit_allowed);
+                draw_ctx invalidate_ctx = ctx;
+                invalidate_ctx.reason |= draw_reason_flags::invalidate;
+                emit_quads_instance(invalidate_ctx, stream, visual.draw, data, visual.rect, false, hit_allowed);
                 return;
             }
         }
         const bool visible = fill_quads_instance_by_style(style, clip_id, data);
-        emit_quads_instance(ctx, stream, visual.draw, data, visual.rect, visible, is_hit_allowed);
+        emit_quads_instance(ctx, stream, visual.draw, data, visual.rect, visible, hit_allowed);
     }
 
     static inline bool contains_index(const acul::vector<size_t> &values, size_t value)
@@ -109,7 +108,7 @@ namespace auik
         return order;
     }
 
-    static void release_table_row(Table::Row &row, bool invalidate_draw = true)
+    static void release_table_row(table::row_type &row, bool invalidate_draw = true)
     {
         for (auto *cell : row)
         {
@@ -120,11 +119,11 @@ namespace auik
         row.clear();
     }
 
-    static void attach_table_cell(Table::Cell cell, Widget *focus_parent)
+    static void attach_table_cell(table::cell_type cell, widget *focus_parent)
     {
         if (!cell) return;
         auto &id_map = detail::get_context().id_map;
-        if (cell->widget_flags & WidgetFlagBits::attachable)
+        if (cell->widget_flags & widget_flags::attachable)
         {
             const auto current = id_map.find(cell->id());
             if (current == id_map.end() || current->second != cell) cell->on_attach();
@@ -132,35 +131,35 @@ namespace auik
         }
         for (auto *child : cell->children)
         {
-            if (!child || !(child->widget_flags & WidgetFlagBits::attachable)) continue;
+            if (!child || !(child->widget_flags & widget_flags::attachable)) continue;
             child->set_focus_parent(focus_parent);
             const auto current = id_map.find(child->id());
             if (current == id_map.end() || current->second != child) child->on_attach();
         }
     }
 
-    static void detach_table_cell(Table::Cell cell)
+    static void detach_table_cell(table::cell_type cell)
     {
         if (!cell) return;
-        if (cell->widget_flags & WidgetFlagBits::attachable)
+        if (cell->widget_flags & widget_flags::attachable)
         {
             cell->on_detach();
             return;
         }
         for (auto *child : cell->children)
-            if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_detach();
+            if (child && (child->widget_flags & widget_flags::attachable)) child->on_detach();
     }
 
-    Table::Table(u32 id, Rows rows, amal::vec2 inline_size, WidgetFlags flags, u32 style_tag_id)
-        : Widget(id, flags, EventFlagBits::click | EventFlagBits::hover | EventFlagBits::drag,
-                 {{0.0f, 0.0f}, inline_size}, style_tag_id),
+    table::table(u32 id, row_list_type rows, amal::vec2 inline_size, struct widget_flags flags, u32 style_tag_id)
+        : widget(id, flags, event_flags::click | event_flags::hover | event_flags::drag, {{0.0f, 0.0f}, inline_size},
+                 style_tag_id),
           _rows(acul::move(rows)),
-          _style({Theme::STYLE_ID_INVALID, style_tag_id})
+          _style({theme::STYLE_ID_INVALID, style_tag_id})
     {
         rebuild_cells();
     }
 
-    Table::~Table()
+    table::~table()
     {
         if (_model_data)
         {
@@ -172,7 +171,7 @@ namespace auik
         clear_cells(false);
     }
 
-    void Table::clear()
+    void table::clear()
     {
         if (_model_data)
         {
@@ -187,7 +186,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::set_model_binding(ModelBinding *binding, acul::vector<ModelFieldID> field_ids)
+    void table::set_model_binding(model_binding *binding, acul::vector<model_field_id> field_ids)
     {
         if (_model_data)
         {
@@ -198,7 +197,7 @@ namespace auik
             _model_data = nullptr;
         }
         if (!binding) return;
-        _model_data = acul::alloc<ModelData>();
+        _model_data = acul::alloc<model_data>();
         _model_data->binding = binding;
 
         binding->presenter.field_ids = acul::move(field_ids);
@@ -208,8 +207,8 @@ namespace auik
             binding->presenter.data = nullptr;
             binding->presenter.present_record = present_model_text_record;
         }
-        binding->on_records = [this](const ModelRecordsEvent &event) { defer_model_records(event); };
-        binding->on_field_change = [this](ModelRecordID record_id, ModelFieldID) {
+        binding->on_records = [this](const model_records_event &event) { defer_model_records(event); };
+        binding->on_field_change = [this](model_record_id record_id, model_field_id) {
             defer_model_record_refresh(record_id);
         };
         attach_model_binding(*binding);
@@ -217,7 +216,7 @@ namespace auik
         rebuild_from_model_binding();
     }
 
-    void Table::defer_model_records(ModelRecordsEvent event)
+    void table::defer_model_records(model_records_event event)
     {
         if (!_model_data) return;
         auto *expected = _model_data;
@@ -228,7 +227,7 @@ namespace auik
         });
     }
 
-    void Table::defer_model_record_refresh(ModelRecordID record_id)
+    void table::defer_model_record_refresh(model_record_id record_id)
     {
         if (!_model_data || record_id == AUIK_MODEL_RECORD_ID_INVALID) return;
         auto *expected = _model_data;
@@ -239,7 +238,7 @@ namespace auik
         });
     }
 
-    void Table::apply_model_records(const ModelRecordsEvent &event)
+    void table::apply_model_records(const model_records_event &event)
     {
         if (!_model_data || !is_model_binding_valid(*_model_data->binding))
         {
@@ -247,28 +246,28 @@ namespace auik
             return;
         }
 
-        if (event.op == ModelRecordsOp::create &&
+        if (event.op == model_records_op::create &&
             _model_data->record_rows.find(event.record_id) != _model_data->record_rows.end())
             return;
-        if ((event.op == ModelRecordsOp::destroy || event.op == ModelRecordsOp::move) &&
+        if ((event.op == model_records_op::destroy || event.op == model_records_op::move) &&
             _model_data->record_rows.find(event.record_id) == _model_data->record_rows.end())
             return;
 
-        // The binding has already consumed the event and contains the final record order. Reconcile against it so
+        // the binding has already consumed the event and contains the final record order. reconcile against it so
         // create/destroy only allocate or release affected rows, while move/order preserve their existing widgets.
         auto *binding = _model_data->binding;
         auto old_rows = acul::move(_rows);
         auto old_ids = acul::move(_model_data->record_ids);
-        acul::hashmap<ModelRecordID, size_t> old_indices;
+        acul::hashmap<model_record_id, size_t> old_indices;
         old_indices.reserve(old_ids.size());
         for (size_t index = 0u; index < old_ids.size(); ++index) old_indices[old_ids[index]] = index;
         acul::vector<bool> reused(old_rows.size(), false);
 
-        Rows rows;
+        row_list_type rows;
         rows.reserve(binding->records.size());
         for (size_t index = 0u; index < binding->records.size(); ++index)
         {
-            const ModelRecordID record_id = binding->records[index];
+            const model_record_id record_id = binding->records[index];
             const auto old = old_indices.find(record_id);
             if (old != old_indices.end() && old->second < old_rows.size())
             {
@@ -277,7 +276,7 @@ namespace auik
             }
             else
             {
-                Row row;
+                row_type row;
                 present_model_record(index, row);
                 rows.push_back(acul::move(row));
             }
@@ -300,7 +299,7 @@ namespace auik
         invalidate_layout();
     }
 
-    bool Table::present_model_record(size_t record_index, Row &row)
+    bool table::present_model_record(size_t record_index, row_type &row)
     {
         row.clear();
         if (!_model_data) return false;
@@ -312,7 +311,7 @@ namespace auik
         if (!record) return false;
 
         const auto &field_ids = binding->presenter.field_ids;
-        acul::vector<Widget *> widgets(field_ids.size(), nullptr);
+        acul::vector<class widget *> widgets(field_ids.size(), nullptr);
         binding->presenter.present_record(binding, *record, static_cast<u32>(record_index), widgets.data(),
                                           static_cast<u32>(widgets.size()), binding->presenter.data);
         row.reserve(widgets.size());
@@ -320,7 +319,7 @@ namespace auik
         return true;
     }
 
-    void Table::refresh_model_record(ModelRecordID record_id)
+    void table::refresh_model_record(model_record_id record_id)
     {
         if (!_model_data) return;
         auto *binding = _model_data->binding;
@@ -338,23 +337,23 @@ namespace auik
         for (auto *cell : old_row)
         {
             if (!cell) continue;
-            cell->invalidate_draw_commands(DrawReasonBits::layout);
+            cell->invalidate_draw_commands(draw_reason_flags::layout);
             detach_table_cell(cell);
             cell->set_parent(nullptr);
             cell->set_focus_parent(nullptr);
         }
         release_table_row(old_row, false);
 
-        // Rows presented from the same model record normally reuse stable widget IDs. Do not construct the new row
+        // rows presented from the same model record normally reuse stable widget IDs. do not construct the new row
         // until the previous widgets have been detached and destroyed.
-        Row row;
+        row_type row;
         present_model_record(found->second, row);
         old_row = acul::move(row);
         rebuild_cells();
         invalidate_layout();
     }
 
-    void Table::set_rows(Rows rows)
+    void table::set_rows(row_list_type rows)
     {
         for (auto &row : _rows) release_table_row(row);
         _rows.clear();
@@ -366,7 +365,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::rebuild_from_model_binding()
+    void table::rebuild_from_model_binding()
     {
         if (!_model_data || !is_model_binding_valid(*_model_data->binding))
         {
@@ -376,7 +375,7 @@ namespace auik
         }
 
         auto *binding = _model_data->binding;
-        Rows rows;
+        row_list_type rows;
         rows.reserve(binding->records.size());
         _model_data->record_ids = binding->records;
         _model_data->record_rows.clear();
@@ -384,21 +383,21 @@ namespace auik
         for (size_t record_index = 0u; record_index < binding->records.size(); ++record_index)
         {
             _model_data->record_rows[binding->records[record_index]] = record_index;
-            Row row;
+            row_type row;
             present_model_record(record_index, row);
             rows.push_back(acul::move(row));
         }
         set_rows(acul::move(rows));
     }
 
-    void Table::add_row(Row row)
+    void table::add_row(row_type row)
     {
         _rows.push_back(acul::move(row));
         rebuild_cells();
         invalidate_layout();
     }
 
-    void Table::set_cell(size_t row, size_t column, Cell value)
+    void table::set_cell(size_t row, size_t column, cell_type value)
     {
         if (row >= _rows.size()) _rows.resize(row + 1);
         if (column >= _rows[row].size())
@@ -413,7 +412,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::set_header(Row header)
+    void table::set_header(row_type header)
     {
         release_table_row(_header);
         _header = acul::move(header);
@@ -421,47 +420,47 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::clear_header()
+    void table::clear_header()
     {
         release_table_row(_header);
         rebuild_cells();
         invalidate_layout();
     }
 
-    void Table::set_alternating_rows(bool value)
+    void table::set_alternating_rows(bool value)
     {
         if (alternating_rows() == value) return;
         set_table_flag(_table_flags, AUIK_TABLE_FLAG_ALTERNATING_ROWS, value);
         invalidate_layout();
     }
 
-    void Table::set_alternating_row_style_tag(u32 tag_id)
+    void table::set_alternating_row_style_tag(u32 tag_id)
     {
         if (_alternating_row_style.tag_id == tag_id) return;
-        _alternating_row_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _alternating_row_style = {theme::STYLE_ID_INVALID, tag_id};
         invalidate_layout();
     }
 
-    void Table::set_default_column_settings(TableColumnSettings settings)
+    void table::set_default_column_settings(table_column_settings settings)
     {
         _default_column_settings = settings;
         invalidate_layout();
     }
 
-    void Table::set_column_settings(acul::vector<TableColumnSettings> settings)
+    void table::set_column_settings(acul::vector<table_column_settings> settings)
     {
         _column_settings = acul::move(settings);
         invalidate_layout();
     }
 
-    void Table::set_column_settings(size_t column, TableColumnSettings settings)
+    void table::set_column_settings(size_t column, table_column_settings settings)
     {
         if (column >= _column_settings.size()) _column_settings.resize(column + 1);
         _column_settings[column] = settings;
         invalidate_layout();
     }
 
-    void Table::clear_column_settings()
+    void table::clear_column_settings()
     {
         _column_settings.clear();
         set_table_flag(_table_flags, AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES, false);
@@ -469,21 +468,21 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::set_column_resizable(bool value)
+    void table::set_column_resizable(bool value)
     {
         if (column_resizable() == value) return;
         set_table_flag(_table_flags, AUIK_TABLE_FLAG_COLUMN_RESIZABLE, value);
         invalidate_layout();
     }
 
-    void Table::set_row_resizable(bool value)
+    void table::set_row_resizable(bool value)
     {
         if (row_resizable() == value) return;
         set_table_flag(_table_flags, AUIK_TABLE_FLAG_ROW_RESIZABLE, value);
         invalidate_layout();
     }
 
-    void Table::set_size_overrides(acul::vector<amal::vec2> values, bool column_overrides, bool row_overrides)
+    void table::set_size_overrides(acul::vector<amal::vec2> values, bool column_overrides, bool row_overrides)
     {
         _size_overrides = acul::move(values);
         set_table_flag(_table_flags, AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES, column_overrides);
@@ -491,31 +490,31 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::set_style_tag(u32 tag_id)
+    void table::set_style_tag(u32 tag_id)
     {
         if (_style.tag_id == tag_id) return;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
         set_rect_tag_id(tag_id);
         invalidate_layout();
     }
 
-    void Table::set_header_cell_style_tag(u32 tag_id)
+    void table::set_header_cell_style_tag(u32 tag_id)
     {
         if (_header_cell_style.tag_id == tag_id) return;
-        _header_cell_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _header_cell_style = {theme::STYLE_ID_INVALID, tag_id};
         sync_cell_parents();
         invalidate_layout();
     }
 
-    void Table::set_cell_style_tag(u32 tag_id)
+    void table::set_cell_style_tag(u32 tag_id)
     {
         if (_cell_style.tag_id == tag_id) return;
-        _cell_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _cell_style = {theme::STYLE_ID_INVALID, tag_id};
         sync_cell_parents();
         invalidate_layout();
     }
 
-    void Table::set_cell_style_tag(size_t row, size_t column, u32 tag_id)
+    void table::set_cell_style_tag(size_t row, size_t column, u32 tag_id)
     {
         if (row >= _rows.size() || column >= _column_count) return;
         const size_t index = cell_element_id(row, column);
@@ -531,7 +530,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::clear_cell_style_tag(size_t row, size_t column)
+    void table::clear_cell_style_tag(size_t row, size_t column)
     {
         if (row >= _rows.size() || column >= _column_count) return;
         const size_t index = cell_element_id(row, column);
@@ -541,104 +540,110 @@ namespace auik
         invalidate_layout();
     }
 
-    u32 Table::cell_style_tag(size_t row, size_t column) const
+    u32 table::cell_style_tag(size_t row, size_t column) const
     {
         if (row >= _rows.size() || column >= _column_count) return 0u;
         const size_t index = cell_element_id(row, column);
         return index < _cell_style_tags.size() ? _cell_style_tags[index] : 0u;
     }
 
-    bool Table::is_header_cell_hovered(size_t column) const
+    bool table::is_header_cell_hovered(size_t column) const
     {
         const auto hover = detail::get_context().hover_id;
         return hover.widget_id == id() && hover.tag_id == AUIK_TAG_TABLE_HEADER_CELL && hover.element_id == column;
     }
 
-    bool Table::is_cell_hovered(size_t row, size_t column) const
+    bool table::is_cell_hovered(size_t row, size_t column) const
     {
         const auto hover = detail::get_context().hover_id;
         return hover.widget_id == id() && hover.tag_id == AUIK_TAG_TABLE_CELL &&
                hover.element_id == cell_element_id(row, column);
     }
 
-    bool Table::is_resize_border_hovered(size_t element_id) const
+    bool table::is_resize_border_hovered(size_t element_id) const
     {
         const auto hover = detail::get_context().hover_id;
         return hover.widget_id == id() && is_resize_border_tag(hover.tag_id) && hover.element_id == element_id;
     }
 
-    bool Table::CellRef::valid() const
+    bool table::cell_reference::valid() const
     {
         return table && row_index < table->_rows.size() && column_index < table->_rows[row_index].size();
     }
 
-    Table::Cell Table::CellRef::value() const { return valid() ? table->_rows[row_index][column_index] : nullptr; }
-
-    bool Table::ConstCellRef::valid() const
-    {
-        return table && row_index < table->_rows.size() && column_index < table->_rows[row_index].size();
-    }
-
-    Table::ConstCell Table::ConstCellRef::value() const
+    table::cell_type table::cell_reference::value() const
     {
         return valid() ? table->_rows[row_index][column_index] : nullptr;
     }
 
-    Table::Cell Table::Column::header() const
+    bool table::const_cell_reference::valid() const
     {
-        return table && column_index < table->_header.size() ? table->_header[column_index] : nullptr;
+        return table && row_index < table->_rows.size() && column_index < table->_rows[row_index].size();
     }
 
-    Table::Cell Table::Column::cell(size_t row) const
+    table::const_cell_type table::const_cell_reference::value() const
     {
-        if (!table || row >= table->_rows.size() || column_index >= table->_rows[row].size()) return nullptr;
-        return table->_rows[row][column_index];
+        return valid() ? table->_rows[row_index][column_index] : nullptr;
     }
 
-    TableColumnSettings *Table::Column::settings() const
+    table::cell_type table::column::header() const
     {
-        if (!table) return nullptr;
-        if (column_index >= table->_column_settings.size()) table->_column_settings.resize(column_index + 1u);
-        return &table->_column_settings[column_index];
+        return _table && _column_index < _table->_header.size() ? _table->_header[_column_index] : nullptr;
     }
 
-    f32 Table::Column::width() const
+    table::cell_type table::column::cell(size_t row) const
     {
-        return table && column_index < table->_column_count ? table->_layout_metrics[column_index].x.value : 0.0f;
+        if (!_table || row >= _table->_rows.size() || _column_index >= _table->_rows[row].size()) return nullptr;
+        return _table->_rows[row][_column_index];
     }
 
-    f32 *Table::Column::width_override() const
+    table_column_settings *table::column::settings() const
     {
-        if (!table || !has_table_flag(table->_table_flags, AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES) ||
-            column_index >= table->_size_overrides.size())
+        if (!_table) return nullptr;
+        if (_column_index >= _table->_column_settings.size()) _table->_column_settings.resize(_column_index + 1u);
+        return &_table->_column_settings[_column_index];
+    }
+
+    f32 table::column::width() const
+    {
+        return _table && _column_index < _table->_column_count ? _table->_layout_metrics[_column_index].x.value : 0.0f;
+    }
+
+    f32 *table::column::width_override() const
+    {
+        if (!_table || !has_table_flag(_table->_table_flags, AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES) ||
+            _column_index >= _table->_size_overrides.size())
             return nullptr;
-        return &table->_size_overrides[column_index].x;
+        return &_table->_size_overrides[_column_index].x;
     }
 
-    Table::CellIterator Table::Column::end() const { return {table, table ? table->_rows.size() : 0u, column_index}; }
+    table::cell_iterator table::column::end() const
+    {
+        return {_table, _table ? _table->_rows.size() : 0u, _column_index};
+    }
 
-    Table::ConstCell Table::ConstColumn::header() const
+    table::const_cell_type table::const_column::header() const
     {
         return table && column_index < table->_header.size() ? table->_header[column_index] : nullptr;
     }
 
-    Table::ConstCell Table::ConstColumn::cell(size_t row) const
+    table::const_cell_type table::const_column::cell(size_t row) const
     {
         if (!table || row >= table->_rows.size() || column_index >= table->_rows[row].size()) return nullptr;
         return table->_rows[row][column_index];
     }
 
-    const TableColumnSettings *Table::ConstColumn::settings() const
+    const table_column_settings *table::const_column::settings() const
     {
         return table ? &table->settings_for_column(column_index) : nullptr;
     }
 
-    f32 Table::ConstColumn::width() const
+    f32 table::const_column::width() const
     {
         return table && column_index < table->_column_count ? table->_layout_metrics[column_index].x.value : 0.0f;
     }
 
-    const f32 *Table::ConstColumn::width_override() const
+    const f32 *table::const_column::width_override() const
     {
         if (!table || !has_table_flag(table->_table_flags, AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES) ||
             column_index >= table->_size_overrides.size())
@@ -646,24 +651,27 @@ namespace auik
         return &table->_size_overrides[column_index].x;
     }
 
-    Table::ConstCellIterator Table::ConstColumn::end() const
+    table::const_cell_iterator table::const_column::end() const
     {
         return {table, table ? table->_rows.size() : 0u, column_index};
     }
 
-    Table::ColumnIterator Table::ColumnList::end() const { return {table, table ? table->resolve_column_count() : 0u}; }
-
-    Table::ConstColumnIterator Table::ConstColumnList::end() const
+    table::column_iterator table::column_list::end() const
     {
         return {table, table ? table->resolve_column_count() : 0u};
     }
 
-    void Table::move_rows_before(const acul::vector<size_t> &rows, size_t target_row)
+    table::const_column_iterator table::const_column_list::end() const
+    {
+        return {table, table ? table->resolve_column_count() : 0u};
+    }
+
+    void table::move_rows_before(const acul::vector<size_t> &rows, size_t target_row)
     {
         const auto order = make_move_order(rows, target_row, false, _rows.size());
         if (order.empty()) return;
 
-        Rows next_rows;
+        row_list_type next_rows;
         next_rows.reserve(_rows.size());
         for (size_t index : order) next_rows.push_back(acul::move(_rows[index]));
         _rows = acul::move(next_rows);
@@ -686,12 +694,12 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::move_rows_after(const acul::vector<size_t> &rows, size_t target_row)
+    void table::move_rows_after(const acul::vector<size_t> &rows, size_t target_row)
     {
         const auto order = make_move_order(rows, target_row, true, _rows.size());
         if (order.empty()) return;
 
-        Rows next_rows;
+        row_list_type next_rows;
         next_rows.reserve(_rows.size());
         for (size_t index : order) next_rows.push_back(acul::move(_rows[index]));
         _rows = acul::move(next_rows);
@@ -714,7 +722,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::move_columns_before(const acul::vector<size_t> &columns, size_t target_column)
+    void table::move_columns_before(const acul::vector<size_t> &columns, size_t target_column)
     {
         const size_t columns_count = resolve_column_count();
         const auto order = make_move_order(columns, target_column, false, columns_count);
@@ -722,7 +730,7 @@ namespace auik
 
         if (has_header())
         {
-            Row next_header;
+            row_type next_header;
             next_header.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
             {
@@ -734,7 +742,7 @@ namespace auik
 
         for (auto &row : _rows)
         {
-            Row next_row;
+            row_type next_row;
             next_row.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
             {
@@ -746,7 +754,7 @@ namespace auik
 
         if (!_column_settings.empty())
         {
-            acul::vector<TableColumnSettings> next_settings;
+            acul::vector<table_column_settings> next_settings;
             next_settings.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
                 next_settings[column] = settings_for_column(order[column]);
@@ -771,7 +779,7 @@ namespace auik
         invalidate_layout();
     }
 
-    void Table::move_columns_after(const acul::vector<size_t> &columns, size_t target_column)
+    void table::move_columns_after(const acul::vector<size_t> &columns, size_t target_column)
     {
         const size_t columns_count = resolve_column_count();
         const auto order = make_move_order(columns, target_column, true, columns_count);
@@ -779,7 +787,7 @@ namespace auik
 
         if (has_header())
         {
-            Row next_header;
+            row_type next_header;
             next_header.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
             {
@@ -791,7 +799,7 @@ namespace auik
 
         for (auto &row : _rows)
         {
-            Row next_row;
+            row_type next_row;
             next_row.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
             {
@@ -803,7 +811,7 @@ namespace auik
 
         if (!_column_settings.empty())
         {
-            acul::vector<TableColumnSettings> next_settings;
+            acul::vector<table_column_settings> next_settings;
             next_settings.resize(columns_count);
             for (size_t column = 0; column < order.size(); ++column)
                 next_settings[column] = settings_for_column(order[column]);
@@ -828,27 +836,27 @@ namespace auik
         invalidate_layout();
     }
 
-    StyleUpdateFlags Table::update_style()
+    style_update_flags table::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
         const auto transition = detail::get_widget_style_selector_transition(id());
-        StyleUpdateFlags out = resolve_style_selector(_style, id(), parent_id, style_state());
-        out |= resolve_style_selector(_header_cell_style, AUIK_TAG_TABLE_HEADER_CELL, id(), StyleState::normal);
-        out |= resolve_style_selector(_cell_style, AUIK_TAG_TABLE_CELL, id(), StyleState::normal);
-        out |= resolve_style_selector(_alternating_row_style, _alternating_row_style.tag_id, id(), StyleState::normal);
-        out |= resolve_style_selector(_resize_border_style, _resize_border_style.tag_id, id(), StyleState::normal);
+        style_update_flags out = resolve_style_selector(_style, id(), parent_id, style_state());
+        out |= resolve_style_selector(_header_cell_style, AUIK_TAG_TABLE_HEADER_CELL, id(), style_state::normal);
+        out |= resolve_style_selector(_cell_style, AUIK_TAG_TABLE_CELL, id(), style_state::normal);
+        out |= resolve_style_selector(_alternating_row_style, _alternating_row_style.tag_id, id(), style_state::normal);
+        out |= resolve_style_selector(_resize_border_style, _resize_border_style.tag_id, id(), style_state::normal);
         const auto is_local_element_tag = [this](u32 tag_id) {
             return tag_id == AUIK_TAG_TABLE_HEADER_CELL || tag_id == AUIK_TAG_TABLE_CELL ||
                    is_resize_border_tag(tag_id);
         };
         if (is_local_element_tag(transition.prev_id.tag_id) || is_local_element_tag(transition.current_id.tag_id))
-            out |= StyleUpdateFlagBits::redraw;
+            out |= style_update_flags::redraw;
         out |= update_resize_indicator();
 
-        auto update_cell = [&](DrawBlock *cell) {
-            if (!cell || !cell->is_visible()) return;
-            const auto &element = cell->get_rect().id;
-            cell->set_style_state(transition.current_id == element ? transition.current_state : StyleState::normal);
+        auto update_cell = [&](draw_block *cell) {
+            if (!cell || !cell->visible()) return;
+            const auto &element = cell->rect().id;
+            cell->set_style_state(transition.current_id == element ? transition.current_state : style_state::normal);
             out |= cell->update_style_invalidated();
         };
         for (auto *cell : _header) update_cell(cell);
@@ -857,7 +865,7 @@ namespace auik
         return out;
     }
 
-    void Table::update_layout_min_size_force()
+    void table::update_layout_min_size_force()
     {
         _column_count = resolve_column_count();
         _layout_metrics.assign(amal::max(_column_count, _rows.size()), {});
@@ -866,7 +874,7 @@ namespace auik
         for (size_t column = 0; column < _column_count; ++column)
         {
             auto *cell = header_block(column);
-            if (!cell || !cell->is_visible()) continue;
+            if (!cell || !cell->visible()) continue;
             cell->update_layout_min_size();
             _layout_metrics[column].x.min_value =
                 amal::max(_layout_metrics[column].x.min_value, cell->required_size().x);
@@ -878,7 +886,7 @@ namespace auik
             for (size_t column = 0; column < _column_count; ++column)
             {
                 auto *cell = cell_block(row, column);
-                if (!cell || !cell->is_visible()) continue;
+                if (!cell || !cell->visible()) continue;
                 cell->update_layout_min_size();
                 _layout_metrics[column].x.min_value =
                     amal::max(_layout_metrics[column].x.min_value, cell->required_size().x);
@@ -901,14 +909,14 @@ namespace auik
         for (size_t row = 0; row < _rows.size(); ++row) content_h += _layout_metrics[row].y.value;
 
         const f32 required_width =
-            detail::resolve_table_required_axis(style_size().x, fill_width(), content_w + padding.x + padding.z);
+            detail::resolve_table_required_axis(style_size().x, width_fill(), content_w + padding.x + padding.z);
         const f32 required_height =
-            detail::resolve_table_required_axis(style_size().y, fill_height(), content_h + padding.y + padding.w);
+            detail::resolve_table_required_axis(style_size().y, height_fill(), content_h + padding.y + padding.w);
 
         set_required_size({required_width + margin.x + margin.z, required_height + margin.y + margin.w});
     }
 
-    void Table::update_layout(bool min_size_known)
+    void table::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -922,14 +930,14 @@ namespace auik
 
         amal::vec2 outer_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (!is_width_fixed()) outer_size.x = amal::max(outer_size.x, required_inner.x);
+        if (!width_fixed()) outer_size.x = amal::max(outer_size.x, required_inner.x);
         else if (outer_size.x <= 0.0f) outer_size.x = required_inner.x;
         if (outer_size.y <= 0.0f) outer_size.y = required_inner.y;
-        if (!is_height_fixed()) outer_size.y = amal::max(outer_size.y, required_inner.y);
+        if (!height_fixed()) outer_size.y = amal::max(outer_size.y, required_inner.y);
 
         set_position(outer_pos);
         set_layout_size(outer_size);
-        Widget::update_layout(true);
+        widget::update_layout(true);
         rebuild_clip_rects();
 
         const amal::vec2 inner_pos = outer_pos + amal::vec2{padding.x, padding.y};
@@ -943,25 +951,25 @@ namespace auik
         for (size_t index = 0; index < _resize_border_hit_visuals.size(); ++index)
         {
             auto &visuals = _resize_border_hit_visuals[index];
-            visuals.x.rect = detail::make_rect_data(id(), AUIK_TAG_TABLE_RESIZE_BORDER_V, {{0.0f, 0.0f}, {0.0f, 0.0f}},
-                                                    clip_id(), next_depth(detail::depth_work_range(depth_range())), 0u,
-                                                    static_cast<u32>(index));
-            visuals.y.rect = detail::make_rect_data(id(), AUIK_TAG_TABLE_RESIZE_BORDER_H, {{0.0f, 0.0f}, {0.0f, 0.0f}},
-                                                    clip_id(), next_depth(detail::depth_work_range(depth_range())), 0u,
-                                                    static_cast<u32>(index));
+            visuals.x.rect = detail::make_rect_data(
+                id(), AUIK_TAG_TABLE_RESIZE_BORDER_V, {{0.0f, 0.0f}, {0.0f, 0.0f}}, clip_id(),
+                detail::next_depth(detail::depth_work_range(depth_range())), 0u, static_cast<u32>(index));
+            visuals.y.rect = detail::make_rect_data(
+                id(), AUIK_TAG_TABLE_RESIZE_BORDER_H, {{0.0f, 0.0f}, {0.0f, 0.0f}}, clip_id(),
+                detail::next_depth(detail::depth_work_range(depth_range())), 0u, static_cast<u32>(index));
         }
         if (has_header())
         {
             f32 header_h = 0.0f;
             for (auto *cell : _header)
-                if (cell && cell->is_visible()) header_h = amal::max(header_h, cell->required_size().y);
+                if (cell && cell->visible()) header_h = amal::max(header_h, cell->required_size().y);
 
             f32 cursor_x = inner_pos.x;
             for (size_t column = 0; column < _column_count; ++column)
             {
                 const f32 column_w = _layout_metrics[column].x.value;
                 auto *cell = header_block(column);
-                if (cell && cell->is_visible())
+                if (cell && cell->visible())
                 {
                     cell->set_position({cursor_x, cursor_y});
                     cell->set_layout_size({column_w, header_h});
@@ -979,7 +987,7 @@ namespace auik
             {
                 _alt_row_visuals[row].rect = detail::make_rect_data(
                     id(), AUIK_STYLE_TAG_TABLE_ROW_ALT, {{inner_pos.x, cursor_y}, {inner_size.x, row_h}}, clip_id(),
-                    next_depth(detail::depth_work_range(depth_range())));
+                    detail::next_depth(detail::depth_work_range(depth_range())));
             }
 
             f32 cursor_x = inner_pos.x;
@@ -987,7 +995,7 @@ namespace auik
             {
                 const f32 column_w = _layout_metrics[column].x.value;
                 auto *cell = cell_block(row, column);
-                if (cell && cell->is_visible())
+                if (cell && cell->visible())
                 {
                     cell->set_position({cursor_x, cursor_y});
                     cell->set_layout_size({column_w, row_h});
@@ -998,11 +1006,11 @@ namespace auik
             cursor_y += row_h;
         }
         auto *theme = get_theme();
-        const StyleID resize_style_id =
-            _resize_border_style.id != Theme::STYLE_ID_INVALID
+        const style_id resize_style_id =
+            _resize_border_style.id != theme::STYLE_ID_INVALID
                 ? _resize_border_style.id
                 : theme->get_resolved_style(_resize_border_style.tag_id, _resize_border_style.tag_id, id(),
-                                            StyleState::normal);
+                                            style_state::normal);
         const auto &resize_style = theme->get_style(resize_style_id);
         const bool resize_border_visible = (resize_style.mask() & detail::g_style_visible_draw_mask) != 0u;
         const amal::vec4 resize_margin = resize_style.margin();
@@ -1055,10 +1063,10 @@ namespace auik
         update_cell_clip_rects();
     }
 
-    void Table::translate(const amal::vec2 &delta)
+    void table::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto &visual : _alt_row_visuals) visual.rect.bounds.offset += delta;
         for (auto &visuals : _resize_border_hit_visuals)
         {
@@ -1071,23 +1079,23 @@ namespace auik
         for (auto &row : _rows)
             for (auto *cell : row)
                 if (cell) cell->translate(delta);
-        const amal::vec4 parent_clip = parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
+        const amal::vec4 parent_clip = parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
         if (parent() && clip_id() == parent()->content_clip_id()) set_clip_id(0xFFFFu);
         ensure_own_clip_rect(detail::intersect_rects(parent_clip, {position().x, position().y, size().x, size().y}));
         update_cell_clip_rects();
     }
 
-    void Table::rebuild_clip_rects()
+    void table::rebuild_clip_rects()
     {
-        const amal::vec4 parent_clip = parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
+        const amal::vec4 parent_clip = parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
         if (parent() && clip_id() == parent()->content_clip_id()) set_clip_id(0xFFFFu);
         ensure_own_clip_rect(detail::intersect_rects(parent_clip, {position().x, position().y, size().x, size().y}));
         update_cell_clip_rects();
     }
 
-    void Table::reset_clip_rect_records()
+    void table::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         for (auto *cell : _header)
             if (cell) cell->reset_clip_rect_records();
         for (auto &row : _rows)
@@ -1095,7 +1103,7 @@ namespace auik
                 if (cell) cell->reset_clip_rect_records();
     }
 
-    void Table::reset_draw_records()
+    void table::reset_draw_records()
     {
         _bg = {};
         _rounded_mask = {};
@@ -1113,9 +1121,9 @@ namespace auik
                 if (cell) cell->reset_draw_records();
     }
 
-    void Table::invalidate_style()
+    void table::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto *cell : _header)
             if (cell) cell->invalidate_style();
         for (auto &row : _rows)
@@ -1123,10 +1131,10 @@ namespace auik
                 if (cell) cell->invalidate_style();
     }
 
-    void Table::add_state_flags_inherit(WidgetStateFlags flags)
+    void table::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto *cell : _header)
             if (cell) cell->add_state_flags_inherit(flags);
         for (auto &row : _rows)
@@ -1134,9 +1142,9 @@ namespace auik
                 if (cell) cell->add_state_flags_inherit(flags);
     }
 
-    void Table::remove_state_flags_inherit(WidgetStateFlags flags)
+    void table::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto *cell : _header)
             if (cell) cell->remove_state_flags_inherit(flags);
         for (auto &row : _rows)
@@ -1144,29 +1152,29 @@ namespace auik
                 if (cell) cell->remove_state_flags_inherit(flags);
     }
 
-    void Table::update_depth(const amal::vec2 &depth_range)
+    void table::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         const amal::vec2 content_range = detail::depth_work_range(this->depth_range());
         for (auto *cell : _header)
         {
-            if (!cell || !cell->is_visible()) continue;
+            if (!cell || !cell->visible()) continue;
             cell->update_depth(content_range);
         }
         for (auto &row : _rows)
             for (auto *cell : row)
-                if (cell && cell->is_visible()) cell->update_depth(content_range);
+                if (cell && cell->visible()) cell->update_depth(content_range);
     }
 
-    void Table::back_hit_depth()
+    void table::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         for (auto *cell : _header)
             if (cell) cell->back_hit_depth();
         for (auto &row : _rows)
             for (auto *cell : row)
                 if (cell) cell->back_hit_depth();
-        auto lower = [&](CellVisual &visual) { visual.rect.hit_depth = get_rect().hit_depth; };
+        auto lower = [&](cell_visual &visual) { visual.rect.hit_depth = rect().hit_depth; };
         for (auto &visual : _alt_row_visuals) lower(visual);
         for (auto &visuals : _resize_border_hit_visuals)
         {
@@ -1174,18 +1182,18 @@ namespace auik
             lower(visuals.y);
         }
         lower(_resize_indicator_visual);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void Table::restore_hit_depth()
+    void table::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         for (auto *cell : _header)
             if (cell) cell->restore_hit_depth();
         for (auto &row : _rows)
             for (auto *cell : row)
                 if (cell) cell->restore_hit_depth();
-        auto restore = [](CellVisual &visual) { visual.rect.hit_depth = visual.rect.depth; };
+        auto restore = [](cell_visual &visual) { visual.rect.hit_depth = visual.rect.depth; };
         for (auto &visual : _alt_row_visuals) restore(visual);
         for (auto &visuals : _resize_border_hit_visuals)
         {
@@ -1193,37 +1201,36 @@ namespace auik
             restore(visuals.y);
         }
         restore(_resize_indicator_visual);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void Table::draw(DrawCtx &ctx)
+    void table::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         auto *quads_stream = get_primary_quads_stream();
         auto *theme = get_theme();
 
         if (quads_stream)
         {
-            const Style &table_style = theme->get_style(_style.id);
-            QuadsInstanceData bg{};
+            const style &table_style = theme->get_style(_style.id);
+            quads_instance_data bg{};
             bg.rect = bounds();
-            bg.z_order = next_depth(detail::depth_background_range(depth_range()));
+            bg.z_order = detail::next_depth(detail::depth_background_range(depth_range()));
             const bool bg_visible = fill_quads_instance_by_style(table_style, clip_id(), bg);
-            emit_quads_instance(ctx, quads_stream, _bg, bg, get_rect(), bg_visible, false);
+            emit_quads_instance(ctx, quads_stream, _bg, bg, rect(), bg_visible, false);
 
-            // Cell backgrounds are independent quads and may cover the table's rounded corners. Draw the inverse of
+            // cell backgrounds are independent quads and may cover the table's rounded corners. draw the inverse of
             // the rounded shape in front of the content so those corner fragments fail the depth test.
-            QuadsInstanceData rounded_mask = bg;
+            quads_instance_data rounded_mask = bg;
             rounded_mask.background_color = 0u;
             rounded_mask.border_color = 0u;
             rounded_mask.border_thickness = 0.0f;
-            rounded_mask.z_order = next_depth(detail::depth_foreground_range(depth_range()));
+            rounded_mask.z_order = detail::next_depth(detail::depth_foreground_range(depth_range()));
             rounded_mask.mask &= ~(static_cast<u32>(AUIK_HAS_BORDER_BIT | AUIK_HAS_CHECKER_BIT) << 20u);
             rounded_mask.mask |= static_cast<u32>(AUIK_INVERT_RADIUS_BIT) << 20u;
-            const bool rounded_mask_visible = (table_style.mask() & detail::StylePropertiesBits::border_radius) &&
+            const bool rounded_mask_visible = (table_style.mask() & detail::style_property_flags::border_radius) &&
                                               bg.border_radius > 0.0f && table_style.corner_mask() != 0u;
-            emit_quads_instance(ctx, quads_stream, _rounded_mask, rounded_mask, get_rect(), rounded_mask_visible,
-                                false);
+            emit_quads_instance(ctx, quads_stream, _rounded_mask, rounded_mask, rect(), rounded_mask_visible, false);
 
             for (size_t row = 0; row < _alt_row_visuals.size(); ++row)
             {
@@ -1256,42 +1263,42 @@ namespace auik
         for (auto *cell : _header)
         {
             if (!cell) continue;
-            DrawCtx cell_ctx = ctx;
+            draw_ctx cell_ctx = ctx;
             detail::draw_child_in_clip(cell, cell_ctx, content_clip);
         }
         for (auto &row : _rows)
             for (auto *cell : row)
             {
                 if (!cell) continue;
-                DrawCtx cell_ctx = ctx;
+                draw_ctx cell_ctx = ctx;
                 detail::draw_child_in_clip(cell, cell_ctx, content_clip);
             }
     }
 
-    void Table::on_hover(HoverState state)
+    void table::on_hover(hover_state state)
     {
         auto &ctx = detail::get_context();
-        const ElementID target = state == HoverState::leave ? ctx.last_hover_id : ctx.hover_id;
+        const element_id target = state == hover_state::leave ? ctx.last_hover_id : ctx.hover_id;
         if (target.widget_id == id())
         {
-            Cell cell = nullptr;
+            cell_type cell = nullptr;
             if (target.tag_id == AUIK_TAG_TABLE_HEADER_CELL) cell = header_block(target.element_id);
             else if (target.tag_id == AUIK_TAG_TABLE_CELL && _column_count != 0u)
                 cell = cell_block(target.element_id / _column_count, target.element_id % _column_count);
-            if (cell && cell->has_event_handler(EventFlagBits::hover)) cell->dispatch_hover(state);
+            if (cell && cell->has_event_handler(event_flags::hover)) cell->dispatch_hover(state);
         }
-        detail::CursorID::enum_type cursor = detail::CursorID::arrow;
-        bool resize_border_state = state == HoverState::leave;
-        if (state != HoverState::leave && ctx.hover_id.widget_id == id())
+        detail::cursor cursor = detail::cursor::arrow;
+        bool resize_border_state = state == hover_state::leave;
+        if (state != hover_state::leave && ctx.hover_id.widget_id == id())
         {
             if (column_resizable() && ctx.hover_id.tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_V)
             {
-                cursor = detail::CursorID::resize_ew;
+                cursor = detail::cursor::resize_ew;
                 resize_border_state = true;
             }
             else if (row_resizable() && ctx.hover_id.tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_H)
             {
-                cursor = detail::CursorID::resize_ns;
+                cursor = detail::cursor::resize_ns;
                 resize_border_state = true;
             }
         }
@@ -1299,14 +1306,14 @@ namespace auik
         if (resize_border_state)
         {
             update_resize_indicator();
-            ctx.dirty_flags |= DirtyFlagBits::redraw;
+            ctx.dirty_flags |= dirty_flags::redraw;
             mark_host_refresh_request();
         }
     }
 
-    bool Table::update_locale()
+    bool table::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto *cell : _header)
             if (cell) changed |= cell->update_locale();
         for (auto &row : _rows)
@@ -1315,21 +1322,21 @@ namespace auik
         return changed;
     }
 
-    void Table::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void table::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
-        const ElementID target = detail::get_context().io.clicked_id;
+        const element_id target = detail::get_context().io.clicked_id;
         if (target.widget_id != id()) return;
-        Cell cell = nullptr;
+        cell_type cell = nullptr;
         if (target.tag_id == AUIK_TAG_TABLE_HEADER_CELL) cell = header_block(target.element_id);
         else if (target.tag_id == AUIK_TAG_TABLE_CELL && _column_count != 0u)
             cell = cell_block(target.element_id / _column_count, target.element_id % _column_count);
-        if (cell && cell->has_event_handler(EventFlagBits::click)) cell->dispatch_click(key, state, click_count);
+        if (cell && cell->has_event_handler(event_flags::click)) cell->dispatch_click(key, state, click_count);
     }
 
-    void Table::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void table::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         const auto drag_id = detail::get_context().io.drag_id;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             _resizing_column = static_cast<size_t>(-1);
             _resizing_row = static_cast<size_t>(-1);
@@ -1347,7 +1354,7 @@ namespace auik
                 else
                     for (size_t column = 0; column < _column_count; ++column)
                         _resize_size_basis[column].x = _layout_metrics[column].x.value;
-                detail::set_window_cursor(detail::CursorID::resize_ew, detail::get_context().window_ctx);
+                detail::set_window_cursor(detail::cursor::resize_ew, detail::get_context().window_ctx);
                 return;
             }
             if (row_resizable() && drag_id.tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_H)
@@ -1360,19 +1367,19 @@ namespace auik
                 else
                     for (size_t row = 0; row < _rows.size(); ++row)
                         _resize_size_basis[row].y = _layout_metrics[row].y.value;
-                detail::set_window_cursor(detail::CursorID::resize_ns, detail::get_context().window_ctx);
+                detail::set_window_cursor(detail::cursor::resize_ns, detail::get_context().window_ctx);
                 return;
             }
             return;
         }
 
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
             _resizing_column = static_cast<size_t>(-1);
             _resizing_row = static_cast<size_t>(-1);
             _resize_drag_accum = {0.0f, 0.0f};
             _resize_size_basis.clear();
-            detail::set_window_cursor(detail::CursorID::arrow, detail::get_context().window_ctx);
+            detail::set_window_cursor(detail::cursor::arrow, detail::get_context().window_ctx);
             return;
         }
 
@@ -1409,27 +1416,27 @@ namespace auik
         if (changed) update_own_layout();
     }
 
-    amal::vec4 Table::get_content_clip_rect() const
+    amal::vec4 table::content_clip_rect() const
     {
-        if (clip_id() == 0xFFFFu) return parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
-        return get_clip_rect(content_clip_id());
+        if (clip_id() == 0xFFFFu) return parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
+        return clip_rect(content_clip_id());
     }
 
-    void Table::on_attach()
+    void table::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         sync_cell_parents();
     }
 
-    void Table::on_detach()
+    void table::on_detach()
     {
         for (auto *cell : _header) detach_table_cell(cell);
         for (auto &row : _rows)
             for (auto *cell : row) detach_table_cell(cell);
-        Widget::on_detach();
+        widget::on_detach();
     }
 
-    void Table::rebuild_cells()
+    void table::rebuild_cells()
     {
         _column_count = resolve_column_count();
         sync_cell_parents();
@@ -1442,7 +1449,7 @@ namespace auik
         }
     }
 
-    void Table::clear_cells(bool invalidate_draw)
+    void table::clear_cells(bool invalidate_draw)
     {
         release_table_row(_header, invalidate_draw);
         for (auto &row : _rows) release_table_row(row, invalidate_draw);
@@ -1451,39 +1458,42 @@ namespace auik
         _cell_style_tags.clear();
     }
 
-    size_t Table::resolve_column_count() const
+    size_t table::resolve_column_count() const
     {
         size_t count = _header.size();
         for (const auto &row : _rows) count = amal::max(count, row.size());
         return count;
     }
 
-    u32 Table::cell_element_id(size_t row, size_t column) const
+    u32 table::cell_element_id(size_t row, size_t column) const
     {
         return static_cast<u32>(row * _column_count + column);
     }
 
-    Table::Cell Table::header_block(size_t column) const { return column < _header.size() ? _header[column] : nullptr; }
+    table::cell_type table::header_block(size_t column) const
+    {
+        return column < _header.size() ? _header[column] : nullptr;
+    }
 
-    Table::Cell Table::cell_block(size_t row, size_t column) const
+    table::cell_type table::cell_block(size_t row, size_t column) const
     {
         if (row >= _rows.size()) return nullptr;
         return column < _rows[row].size() ? _rows[row][column] : nullptr;
     }
 
-    u32 Table::resolved_cell_style_tag(size_t row, size_t column) const
+    u32 table::resolved_cell_style_tag(size_t row, size_t column) const
     {
         const u32 explicit_tag = cell_style_tag(row, column);
         if (explicit_tag != 0u) return explicit_tag;
         return _cell_style.tag_id;
     }
 
-    const TableColumnSettings &Table::settings_for_column(size_t column) const
+    const table_column_settings &table::settings_for_column(size_t column) const
     {
         return column < _column_settings.size() ? _column_settings[column] : _default_column_settings;
     }
 
-    void Table::update_column_widths(f32 inner_width)
+    void table::update_column_widths(f32 inner_width)
     {
         detail::update_table_column_widths(
             _layout_metrics, _column_count, inner_width, _size_overrides,
@@ -1491,27 +1501,27 @@ namespace auik
             [this](size_t column) { return to_layout_settings(settings_for_column(column)); });
     }
 
-    void Table::invalidate_layout()
+    void table::invalidate_layout()
     {
         invalidate_layout_measure();
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::layout | DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        ctx.dirty_flags |= dirty_flags::layout | dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    void Table::update_own_layout()
+    void table::update_own_layout()
     {
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = style.margin();
         set_position({position().x - margin.x, position().y - margin.y});
         update_layout(false);
-        update_draw_commands(DrawReasonBits::layout);
+        update_draw_commands(draw_reason_flags::layout);
         mark_host_refresh_request();
     }
 
-    void Table::update_cell_clip_rects()
+    void table::update_cell_clip_rects()
     {
         for (auto *cell : _header)
         {
@@ -1535,7 +1545,7 @@ namespace auik
         _resize_indicator_visual.rect.clip_id = clip_id();
     }
 
-    void Table::resize_visuals()
+    void table::resize_visuals()
     {
         _alt_row_visuals.resize(_rows.size());
         const size_t column_resize_count = _column_count > 0u ? _column_count - 1u : 0u;
@@ -1543,13 +1553,13 @@ namespace auik
         _resize_border_hit_visuals.resize(amal::max(column_resize_count, row_resize_count));
     }
 
-    StyleUpdateFlags Table::update_resize_indicator()
+    style_update_flags table::update_resize_indicator()
     {
-        const detail::RectData prev_rect = _resize_indicator_visual.rect;
+        const detail::rect_data prev_rect = _resize_indicator_visual.rect;
         const bool prev_active = has_table_flag(_table_flags, AUIK_TABLE_FLAG_RESIZE_INDICATOR_ACTIVE);
         const auto &ctx = detail::get_context();
         const auto transition = detail::get_widget_style_selector_transition(id());
-        auto target = ctx.io.mouse_down ? ctx.io.drag_id : ElementID{};
+        auto target = ctx.io.mouse_down ? ctx.io.drag_id : element_id{};
         if (target.widget_id != id() || !is_resize_border_tag(target.tag_id)) target = transition.current_id;
         const bool resize_indicator_active =
             target.widget_id == id() && ((column_resizable() && target.tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_V) ||
@@ -1561,13 +1571,13 @@ namespace auik
         {
             _resize_indicator_visual.rect = _resize_border_hit_visuals[target.element_id].x.rect;
             auto *theme = get_theme();
-            const StyleID style_id =
-                _resize_border_style.id != Theme::STYLE_ID_INVALID
+            const style_id style_id =
+                _resize_border_style.id != theme::STYLE_ID_INVALID
                     ? _resize_border_style.id
                     : theme->get_resolved_style(_resize_border_style.tag_id, _resize_border_style.tag_id, id(),
-                                                StyleState::normal);
+                                                style_state::normal);
             const auto &style = theme->get_style(style_id);
-            QuadsInstanceData indicator{};
+            quads_instance_data indicator{};
             indicator.rect = _resize_indicator_visual.rect.bounds;
             detail::apply_table_resize_border_visual_box(indicator, style);
             _resize_indicator_visual.rect.bounds = indicator.rect;
@@ -1577,13 +1587,13 @@ namespace auik
         {
             _resize_indicator_visual.rect = _resize_border_hit_visuals[target.element_id].y.rect;
             auto *theme = get_theme();
-            const StyleID style_id =
-                _resize_border_style.id != Theme::STYLE_ID_INVALID
+            const style_id style_id =
+                _resize_border_style.id != theme::STYLE_ID_INVALID
                     ? _resize_border_style.id
                     : theme->get_resolved_style(_resize_border_style.tag_id, _resize_border_style.tag_id, id(),
-                                                StyleState::normal);
+                                                style_state::normal);
             const auto &style = theme->get_style(style_id);
-            QuadsInstanceData indicator{};
+            quads_instance_data indicator{};
             indicator.rect = _resize_indicator_visual.rect.bounds;
             detail::apply_table_resize_border_visual_box(indicator, style);
             _resize_indicator_visual.rect.bounds = indicator.rect;
@@ -1600,21 +1610,21 @@ namespace auik
             prev_rect.bounds.offset.y != next_rect.bounds.offset.y ||
             prev_rect.bounds.size.x != next_rect.bounds.size.x || prev_rect.bounds.size.y != next_rect.bounds.size.y ||
             prev_rect.clip_id != next_rect.clip_id;
-        if (prev_active != resize_indicator_active || rect_changed) return StyleUpdateFlagBits::redraw;
-        return StyleUpdateFlagBits::none;
+        if (prev_active != resize_indicator_active || rect_changed) return style_update_flags::redraw;
+        return style_update_flags::none;
     }
 
-    bool Table::is_resize_border_tag(u32 tag_id) const
+    bool table::is_resize_border_tag(u32 tag_id) const
     {
         return tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_V || tag_id == AUIK_TAG_TABLE_RESIZE_BORDER_H;
     }
 
-    void Table::sync_cell_parents()
+    void table::sync_cell_parents()
     {
         const bool attached =
             detail::g_context && detail::get_context().id_map.find(id()) != detail::get_context().id_map.end();
         const size_t visual_row_count = (has_header() ? 1u : 0u) + _rows.size();
-        auto apply_cell_border_mask = [visual_row_count](DrawBlock &cell, size_t visual_row) {
+        auto apply_cell_border_mask = [visual_row_count](draw_block &cell, size_t visual_row) {
             cell._border_mask_clear = 0u;
             if (visual_row == 0u) cell._border_mask_clear |= AUIK_BORDER_TOP_BIT;
             if (visual_row + 1u == visual_row_count) cell._border_mask_clear |= AUIK_BORDER_BOTTOM_BIT;
@@ -1627,7 +1637,7 @@ namespace auik
                 apply_cell_border_mask(*cell, 0u);
                 cell->set_parent(this);
                 cell->set_focus_parent(this);
-                cell->get_rect().id = make_element_id(id(), AUIK_TAG_TABLE_HEADER_CELL, static_cast<u32>(column));
+                cell->rect().id = make_element_id(id(), AUIK_TAG_TABLE_HEADER_CELL, static_cast<u32>(column));
                 if (cell->id() == AUIK_TAG_TABLE_CELL) cell->set_style_tag(_header_cell_style.tag_id);
                 if (attached) attach_table_cell(cell, this);
             }
@@ -1641,7 +1651,7 @@ namespace auik
                     apply_cell_border_mask(*cell, row + (has_header() ? 1u : 0u));
                     cell->set_parent(this);
                     cell->set_focus_parent(this);
-                    cell->get_rect().id = make_element_id(id(), AUIK_TAG_TABLE_CELL, cell_element_id(row, column));
+                    cell->rect().id = make_element_id(id(), AUIK_TAG_TABLE_CELL, cell_element_id(row, column));
                     if (cell->id() == AUIK_TAG_TABLE_CELL) cell->set_style_tag(resolved_cell_style_tag(row, column));
                     if (attached) attach_table_cell(cell, this);
                 }
@@ -1654,43 +1664,43 @@ namespace auik
                                                  AUIK_TABLE_FLAG_ROW_RESIZABLE | AUIK_TABLE_FLAG_COLUMN_SIZE_OVERRIDES |
                                                  AUIK_TABLE_FLAG_ROW_SIZE_OVERRIDES;
 
-        void write_column_settings(acul::bin_stream &stream, const TableColumnSettings &settings)
+        void write_column_settings(acul::bin_stream &stream, const table_column_settings &settings)
         {
             stream.write(static_cast<u8>(settings.sizing))
                 .write(settings.value)
                 .write(settings.min_width)
-                // Keep the two retired alignment bytes for stream compatibility. Cell contents
-                // are now laid out entirely by the DrawBlock stored in the cell.
-                .write(static_cast<u8>(HAlign::left))
-                .write(static_cast<u8>(VAlign::none));
+                // keep the two retired alignment bytes for stream compatibility. cell contents
+                // are now laid out entirely by the draw_block stored in the cell.
+                .write(static_cast<u8>(horizontal_align::left))
+                .write(static_cast<u8>(vertical_align::none));
         }
 
-        TableColumnSettings read_column_settings(acul::bin_stream &stream)
+        table_column_settings read_column_settings(acul::bin_stream &stream)
         {
-            TableColumnSettings settings{};
-            u8 sizing = static_cast<u8>(TableColumnSizing::stretch);
-            u8 halign = static_cast<u8>(HAlign::left);
-            u8 valign = static_cast<u8>(VAlign::none);
+            table_column_settings settings{};
+            u8 sizing = static_cast<u8>(table_column_sizing::stretch);
+            u8 halign = static_cast<u8>(horizontal_align::left);
+            u8 valign = static_cast<u8>(vertical_align::none);
             stream.read(sizing).read(settings.value).read(settings.min_width).read(halign).read(valign);
-            settings.sizing = static_cast<TableColumnSizing>(sizing);
+            settings.sizing = static_cast<table_column_sizing>(sizing);
             return settings;
         }
 
-        struct CellStyleEntry
+        struct cell_style_entry
         {
             u32 row = 0u;
             u32 column = 0u;
             u32 tag_id = 0u;
         };
 
-        void write_widget_row(acul::bin_stream &stream, const Table::Row &row)
+        void write_widget_row(acul::bin_stream &stream, const table::row_type &row)
         {
             acul::vector<u32> columns;
-            acul::vector<Widget *> blocks;
+            acul::vector<class widget *> blocks;
             for (size_t column = 0u; column < row.size(); ++column)
             {
                 auto *cell = row[column];
-                if (!cell || !(cell->widget_flags & WidgetFlagBits::cache_snapshot)) continue;
+                if (!cell || !(cell->widget_flags & widget_flags::cache_snapshot)) continue;
                 columns.push_back(static_cast<u32>(column));
                 blocks.push_back(cell);
             }
@@ -1700,7 +1710,7 @@ namespace auik
             stream.write(blocks);
         }
 
-        Table::Row read_widget_row(acul::bin_stream &stream)
+        table::row_type read_widget_row(acul::bin_stream &stream)
         {
             u32 cell_count = 0u;
             stream.read(cell_count);
@@ -1709,7 +1719,7 @@ namespace auik
             columns.resize(cell_count);
             if (!columns.empty()) stream.read(columns.data(), columns.size());
 
-            acul::vector<Widget *> blocks;
+            acul::vector<class widget *> blocks;
             stream.read(blocks);
             if (blocks.size() != cell_count)
             {
@@ -1726,7 +1736,7 @@ namespace auik
                 {
                     for (auto *block : blocks)
                         if (block) acul::release(block);
-                    throw acul::runtime_error("Invalid table cell entry");
+                    throw acul::runtime_error("invalid table cell entry");
                 }
                 for (u32 previous_i = 0u; previous_i < cell_i; ++previous_i)
                 {
@@ -1734,33 +1744,28 @@ namespace auik
                     {
                         for (auto *block : blocks)
                             if (block) acul::release(block);
-                        throw acul::runtime_error("Duplicate table cell column");
+                        throw acul::runtime_error("duplicate table cell column");
                     }
                 }
                 column_count = amal::max(column_count, static_cast<size_t>(column) + 1u);
             }
 
-            Table::Row row;
+            table::row_type row;
             row.resize(column_count);
             for (auto &cell : row) cell = nullptr;
             for (u32 cell_i = 0u; cell_i < cell_count; ++cell_i)
             {
-                auto *widget = dynamic_cast<Widget *>(blocks[cell_i]);
-                if (!widget)
-                {
-                    if (blocks[cell_i]) acul::release(blocks[cell_i]);
-                    continue;
-                }
-                row[columns[cell_i]] = widget && widget->signature() == AUIK_TAG_DRAW_BLOCK
-                                           ? static_cast<DrawBlock *>(widget)
-                                           : make_table_cell(widget);
+                auto *widget = blocks[cell_i];
+                if (!widget) continue;
+                row[columns[cell_i]] = widget->signature() == AUIK_TAG_DRAW_BLOCK ? static_cast<draw_block *>(widget)
+                                                                                  : make_table_cell(widget);
             }
             return row;
         }
 
-        void write_table(acul::bin_stream &stream, umbf::Block *block)
+        void write_table(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *table = static_cast<Table *>(block);
+            auto *table = static_cast<class table *>(block);
             detail::write_widget_common_data(stream, *table);
             stream.write(table->style_tag())
                 .write(table->header_cell_style_tag())
@@ -1801,7 +1806,7 @@ namespace auik
                 bool has_snapshot_cell = false;
                 for (auto *cell : row)
                 {
-                    if (cell && (cell->widget_flags & WidgetFlagBits::cache_snapshot))
+                    if (cell && (cell->widget_flags & widget_flags::cache_snapshot))
                     {
                         has_snapshot_cell = true;
                         break;
@@ -1817,7 +1822,7 @@ namespace auik
                 bool has_snapshot_cell = false;
                 for (auto *cell : row)
                 {
-                    if (cell && (cell->widget_flags & WidgetFlagBits::cache_snapshot))
+                    if (cell && (cell->widget_flags & widget_flags::cache_snapshot))
                     {
                         has_snapshot_cell = true;
                         break;
@@ -1829,7 +1834,7 @@ namespace auik
             }
         }
 
-        umbf::Block *read_table(acul::bin_stream &stream)
+        umbf::block *read_table(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 style_tag = AUIK_STYLE_TAG_TABLE;
@@ -1847,7 +1852,7 @@ namespace auik
 
             u32 column_settings_count = 0u;
             stream.read(column_settings_count);
-            acul::vector<TableColumnSettings> column_settings;
+            acul::vector<table_column_settings> column_settings;
             column_settings.reserve(column_settings_count);
             for (u32 column_i = 0u; column_i < column_settings_count; ++column_i)
                 column_settings.push_back(read_column_settings(stream));
@@ -1860,17 +1865,17 @@ namespace auik
 
             u32 cell_style_count = 0u;
             stream.read(cell_style_count);
-            acul::vector<CellStyleEntry> cell_styles;
+            acul::vector<cell_style_entry> cell_styles;
             cell_styles.reserve(cell_style_count);
             for (u32 i = 0u; i < cell_style_count; ++i)
             {
-                CellStyleEntry entry{};
+                cell_style_entry entry{};
                 stream.read(entry.row).read(entry.column).read(entry.tag_id);
                 cell_styles.push_back(entry);
             }
 
-            auto *table = acul::alloc<Table>(common.id, Table::Rows{}, common.inline_size,
-                                             WidgetFlags(common.widget_flags), style_tag);
+            auto *table = acul::alloc<class table>(common.id, table::row_list_type{}, common.inline_size,
+                                                   widget_flags(common.widget_flags), style_tag);
             table->set_header_cell_style_tag(header_cell_style_tag);
             table->set_cell_style_tag(cell_style_tag);
             table->set_alternating_row_style_tag(alternating_row_style_tag);
@@ -1888,7 +1893,7 @@ namespace auik
 
             u32 row_count = 0u;
             stream.read(row_count);
-            Table::Rows rows;
+            table::row_list_type rows;
             for (u32 row_i = 0u; row_i < row_count; ++row_i)
             {
                 u32 row_index = 0u;
@@ -1899,7 +1904,7 @@ namespace auik
                 {
                     release_table_row(row);
                     acul::release(table);
-                    throw acul::runtime_error("Duplicate table row index");
+                    throw acul::runtime_error("duplicate table row index");
                 }
                 rows[row_index] = acul::move(row);
             }
@@ -1915,7 +1920,7 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream table{read_table, write_table};
+        extern AUIK_EXPORT const umbf::registry::block_stream table{read_table, write_table};
     } // namespace streams
 
 } // namespace auik

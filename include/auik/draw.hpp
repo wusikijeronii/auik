@@ -1,30 +1,31 @@
 #pragma once
 
-#include <acul/type_traits.hpp>
 #include <acul/enum.hpp>
 #include <acul/scalars.hpp>
+#include <acul/type_traits.hpp>
 #include "detail/context.hpp"
+
 
 namespace auik
 {
-    using PFN_post_effect_record = DrawDataID (*)(void *effect_data, DrawStream *, const void *draw_data,
-                                                  const void *post_data);
-    using PFN_post_effect_update = void (*)(void *effect_data, DrawStream *, DrawDataID draw_id, const void *draw_data,
-                                            const void *post_data);
-    using PFN_post_effect_record_batch = void (*)(void *effect_data, DrawStream *, DrawDataID *draw_ids,
+    using PFN_post_effect_record = draw_data_id (*)(void *effect_data, draw_stream *, const void *draw_data,
+                                                    const void *post_data);
+    using PFN_post_effect_update = void (*)(void *effect_data, draw_stream *, draw_data_id draw_id,
+                                            const void *draw_data, const void *post_data);
+    using PFN_post_effect_record_batch = void (*)(void *effect_data, draw_stream *, draw_data_id *draw_ids,
                                                   const void *draw_data, u32 count, const void *post_data);
-    using PFN_post_effect_update_batch = void (*)(void *effect_data, DrawStream *, DrawDataID *draw_ids,
+    using PFN_post_effect_update_batch = void (*)(void *effect_data, draw_stream *, draw_data_id *draw_ids,
                                                   const void *draw_data, u32 count, const void *post_data);
     using PFN_post_effect_destroy = void (*)(void *effect_data);
     using PFN_post_effect_runtime_clear = void (*)(void *runtime_data);
     using PFN_post_effect_runtime_destroy = void (*)(void *runtime_data);
-    using PFN_post_effect_push_instance = u32 (*)(PostEffect *, Widget *, const void *);
-    using PFN_post_effect_update_instance = void (*)(PostEffect *, u32, Widget *, const void *);
-    using PFN_post_effect_retain_instance = void (*)(PostEffect *, u32);
-    using PFN_post_effect_release_instance = void (*)(PostEffect *, u32);
-    using PFN_post_effect_is_instance_valid = bool (*)(const PostEffect *, u32);
+    using PFN_post_effect_push_instance = u32 (*)(post_effect *, widget *, const void *);
+    using PFN_post_effect_update_instance = void (*)(post_effect *, u32, widget *, const void *);
+    using PFN_post_effect_retain_instance = void (*)(post_effect *, u32);
+    using PFN_post_effect_release_instance = void (*)(post_effect *, u32);
+    using PFN_post_effect_is_instance_valid = bool (*)(const post_effect *, u32);
 
-    struct PostEffectNode
+    struct post_effect_node
     {
         void *data = nullptr;
         PFN_post_effect_record record = nullptr;
@@ -32,11 +33,13 @@ namespace auik
         PFN_post_effect_record_batch record_batch = nullptr;
         PFN_post_effect_update_batch update_batch = nullptr;
         PFN_post_effect_destroy destroy = nullptr;
+        // Mutable instances or vertices borrowed for this draw call.
+        void (*apply)(void *effect_data, void *items, u32 count, const void *post_data) = nullptr;
     };
 
-    struct PostEffect
+    struct post_effect
     {
-        PostEffectNode **slots = nullptr;
+        post_effect_node **slots = nullptr;
         u32 slot_count = 0;
         void *runtime_data = nullptr;
         PFN_post_effect_runtime_clear clear_runtime = nullptr;
@@ -48,15 +51,15 @@ namespace auik
         PFN_post_effect_is_instance_valid is_instance_valid = nullptr;
     };
 
-    struct PostFxChain
+    struct post_fx_chain
     {
-        PostEffect *post_effect = nullptr;
+        post_effect *post_effect = nullptr;
         const void *post_data = nullptr;
         u32 id = 0xFFFFFFFFu;
-        PostFxChain *next = nullptr;
+        post_fx_chain *next = nullptr;
     };
 
-    struct DrawReasonBits
+    struct draw_reason_flags_scope
     {
         enum enum_type : u16
         {
@@ -68,11 +71,10 @@ namespace auik
             record = 0x10,
             invalidate = 0x20
         };
-        using flag_bitmask = acul::true_type;
     };
-    using DrawReasonFlags = acul::flags<DrawReasonBits>;
+    ACUL_ENUM_FLAGS(draw_reason_flags);
 
-    struct StreamFlagBits
+    struct stream_flags_scope
     {
         enum enum_type : u8
         {
@@ -80,36 +82,37 @@ namespace auik
             invalidate = 0x1
         };
     };
+    ACUL_ENUM_FLAGS(stream_flags);
 
-    struct DrawStream
+    struct draw_stream
     {
-        DrawDataID (*push_data_to_stream)(DrawStream *, const void *) = nullptr;
-        void (*push_data_batch_to_stream)(DrawStream *, const void *, u32, DrawDataID *) = nullptr;
-        void (*update_data_in_stream)(DrawStream *, DrawDataID, const void *) = nullptr;
-        void (*update_data_batch_in_stream)(DrawStream *, const DrawDataID *, const void *, u32) = nullptr;
-        void (*invalidate_data_in_stream)(DrawStream *, DrawDataID) = nullptr;
-        void (*invalidate_data_batch_in_stream)(DrawStream *, const DrawDataID *, u32) = nullptr;
-        void (*clear)(DrawStream *, u32) = nullptr;
-        void (*render)(DrawStream *, void *, detail::GPUContext *) = nullptr;
-        void (*sync_stream)(DrawStream *, u32) = nullptr;
-        void (*destroy)(DrawStream *) = nullptr;
+        draw_data_id (*push_data_to_stream)(draw_stream *, const void *) = nullptr;
+        void (*push_data_batch_to_stream)(draw_stream *, const void *, u32, draw_data_id *) = nullptr;
+        void (*update_data_in_stream)(draw_stream *, draw_data_id, const void *) = nullptr;
+        void (*update_data_batch_in_stream)(draw_stream *, const draw_data_id *, const void *, u32) = nullptr;
+        void (*invalidate_data_in_stream)(draw_stream *, draw_data_id) = nullptr;
+        void (*invalidate_data_batch_in_stream)(draw_stream *, const draw_data_id *, u32) = nullptr;
+        void (*clear)(draw_stream *, u32) = nullptr;
+        void (*render)(draw_stream *, void *, detail::gpu_context *) = nullptr;
+        void (*sync_stream)(draw_stream *, u32) = nullptr;
+        void (*destroy)(draw_stream *) = nullptr;
 
         void *stream_instances = nullptr;
         void *runtime_data = nullptr;
-        DrawPipeline *pipeline = nullptr;
+        draw_pipeline *pipeline = nullptr;
         u32 *draw_sizes = nullptr;
-        u8 flags = StreamFlagBits::none;
+        u8 flags = stream_flags::none;
         u16 post_slot_id = 0xFFFFu;
     };
 
-    inline DrawDataID push_data_to_stream(DrawStream *stream, void *data)
+    inline draw_data_id push_data_to_stream(draw_stream *stream, void *data)
     {
         ACUL_ASSERT(stream && stream->push_data_to_stream && data);
         return stream->push_data_to_stream(stream, data);
     }
 
-    inline void push_data_batch_to_stream(DrawStream *stream, const void *data, u32 count,
-                                          DrawDataID *out_draw_ids = nullptr)
+    inline void push_data_batch_to_stream(draw_stream *stream, const void *data, u32 count,
+                                          draw_data_id *out_draw_ids = nullptr)
     {
         if (count == 0) return;
         ACUL_ASSERT(stream && "stream is null");
@@ -117,13 +120,13 @@ namespace auik
         stream->push_data_batch_to_stream(stream, data, count, out_draw_ids);
     }
 
-    inline void update_data_in_stream(DrawStream *stream, DrawDataID draw_data_id, void *data)
+    inline void update_data_in_stream(draw_stream *stream, draw_data_id draw_data_id, void *data)
     {
         ACUL_ASSERT(stream && stream->update_data_in_stream && data);
         stream->update_data_in_stream(stream, draw_data_id, data);
     }
 
-    inline void update_data_batch_in_stream(DrawStream *stream, const DrawDataID *draw_data_ids, const void *data,
+    inline void update_data_batch_in_stream(draw_stream *stream, const draw_data_id *draw_data_ids, const void *data,
                                             u32 count)
     {
         if (count == 0) return;
@@ -134,7 +137,7 @@ namespace auik
         stream->update_data_batch_in_stream(stream, draw_data_ids, data, count);
     }
 
-    inline void invalidate_data_batch_in_stream(DrawStream *stream, const DrawDataID *draw_data_ids, u32 count)
+    inline void invalidate_data_batch_in_stream(draw_stream *stream, const draw_data_id *draw_data_ids, u32 count)
     {
         if (count == 0) return;
         ACUL_ASSERT(stream && "stream is null");
@@ -143,46 +146,46 @@ namespace auik
         stream->invalidate_data_batch_in_stream(stream, draw_data_ids, count);
     }
 
-    inline void render_stream(DrawStream &stream, void *render_ctx)
+    inline void render_stream(draw_stream &stream, void *render_ctx)
     {
         ACUL_ASSERT(stream.render);
         stream.render(&stream, render_ctx, detail::get_context().gpu_ctx);
     }
 
-    inline void clear_draw_stream(DrawStream *stream, u32 frame_id)
+    inline void clear_draw_stream(draw_stream *stream, u32 frame_id)
     {
         ACUL_ASSERT(stream && stream->clear);
         stream->clear(stream, frame_id);
     }
 
-    inline void destroy_draw_stream(DrawStream *stream)
+    inline void destroy_draw_stream(draw_stream *stream)
     {
         ACUL_ASSERT(stream && stream->destroy);
         stream->destroy(stream);
     }
 
-    struct DrawCtx
+    struct draw_ctx
     {
-        DrawReasonFlags reason = DrawReasonBits::none;
-        bool is_hit_allowed = true;
-        PostFxChain *post_fx_chain = nullptr;
+        draw_reason_flags reason = draw_reason_flags::none;
+        bool hit_allowed = true;
+        post_fx_chain *post_fx_chain = nullptr;
     };
 
-    AUIK_EXPORT DrawDataID emit_context_draw(DrawCtx &ctx, DrawStream *stream, DrawDataID &draw_id, const void *data,
-                                            const detail::RectData &rect, bool emit_hit_rect);
-    AUIK_EXPORT void emit_context_draw_batch(DrawCtx &ctx, DrawStream *stream, DrawDataID *draw_ids, const void *data,
-                                            u32 count, const detail::RectData *rects = nullptr,
-                                            bool emit_hit_rects = false);
-    AUIK_EXPORT void invalidate_render_draw(DrawStream *stream, DrawDataID &draw_id);
+    AUIK_EXPORT draw_data_id emit_context_draw(draw_ctx &ctx, draw_stream *stream, draw_data_id &draw_id,
+                                               const void *data, const detail::rect_data &rect, bool emit_hit_rect);
+    AUIK_EXPORT void emit_context_draw_batch(draw_ctx &ctx, draw_stream *stream, draw_data_id *draw_ids,
+                                             const void *data, u32 count, const detail::rect_data *rects = nullptr,
+                                             bool emit_hit_rects = false);
+    AUIK_EXPORT void invalidate_render_draw(draw_stream *stream, draw_data_id &draw_id);
 
-    inline void update_hit_rect(u32 &hit_id, const detail::RectData &rect, bool force_update)
+    inline void update_hit_rect(u32 &hit_id, const detail::rect_data &rect, bool force_update)
     {
         auto &ctx = detail::get_context();
         auto *gpu = ctx.gpu_ctx;
         ACUL_ASSERT(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
-        detail::RectData snapped_rect = rect;
+        detail::rect_data snapped_rect = rect;
         snapped_rect.bounds = detail::snap_rect_to_pixel_grid(rect.bounds);
-        const bool force_draw_recreate = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
+        const bool force_draw_recreate = ctx.dirty_flags & dirty_flags::hit_rect_draw;
         if (hit_id == AUIK_INVALID_DRAW_DATA_ID || force_draw_recreate)
         {
             hit_id = detail::push_hit_rect(gpu, snapped_rect);
@@ -201,8 +204,8 @@ namespace auik
         auto &ctx = detail::get_context();
         auto *gpu = ctx.gpu_ctx;
         ACUL_ASSERT(gpu && gpu->push_hit_rect && "GPU hover rect dispatch is not initialized");
-        detail::RectData hidden_rect{};
-        const bool force_draw_recreate = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
+        detail::rect_data hidden_rect{};
+        const bool force_draw_recreate = ctx.dirty_flags & dirty_flags::hit_rect_draw;
         if (force_draw_recreate) hit_id = detail::push_hit_rect(gpu, hidden_rect);
         else detail::update_hit_rect(gpu, hit_id, hidden_rect);
         return true;
@@ -212,13 +215,10 @@ namespace auik
     {
         if (!invalidate_hit_rect_no_mark(hit_id)) return;
         detail::mark_hit_rects_mutation();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    inline void invalidate_hit_rect(DrawDataID &draw_id)
-    {
-        invalidate_hit_rect(draw_id.hit_id);
-    }
+    inline void invalidate_hit_rect(draw_data_id &draw_id) { invalidate_hit_rect(draw_id.hit_id); }
 
     inline void invalidate_hit_rect_batch(u32 **hit_ids, u32 count)
     {
@@ -231,23 +231,23 @@ namespace auik
         }
         if (!changed) return;
         detail::mark_hit_rects_mutation();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    inline void invalidate_hit_rect_batch(DrawDataID **draw_ids, u32 count)
+    inline void invalidate_hit_rect_batch(draw_data_id **draw_ids, u32 count)
     {
         bool changed = false;
         for (u32 i = 0; i < count; ++i)
         {
-            DrawDataID *draw_id = draw_ids[i];
+            draw_data_id *draw_id = draw_ids[i];
             if (!draw_id) continue;
             changed |= invalidate_hit_rect_no_mark(draw_id->hit_id);
         }
         if (!changed) return;
         detail::mark_hit_rects_mutation();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    AUIK_EXPORT bool is_post_effect_supported(const DrawStream *stream, const PostEffect *effect);
-    AUIK_EXPORT void destroy_post_effect(PostEffect *effect);
+    AUIK_EXPORT bool is_post_effect_supported(const draw_stream *stream, const post_effect *effect);
+    AUIK_EXPORT void destroy_post_effect(post_effect *effect);
 } // namespace auik

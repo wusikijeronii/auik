@@ -8,15 +8,15 @@
 
 namespace auik
 {
-    class AUIK_CLASS_EXPORT ImageButton : public Widget, public umbf::Block
+    class AUIK_CLASS_EXPORT image_button : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT ImageButton(u32 id, TextureID texture_id, amal::vec2 image_size, amal::vec2 size,
-                                amal::rect uv_rect, WidgetFlags widget_flags, u32 style_tag);
-        AUIK_EXPORT ImageButton(u32 id, Image *image, amal::vec2 image_size, amal::vec2 size, WidgetFlags widget_flags,
-                                u32 style_tag);
+        AUIK_EXPORT image_button(u32 id, texture_id texture_id, amal::vec2 image_size, amal::vec2 size,
+                                 amal::rect uv_rect, struct widget_flags widget_flags, u32 style_tag);
+        AUIK_EXPORT image_button(u32 id, image *image, amal::vec2 image_size, amal::vec2 size,
+                                 struct widget_flags widget_flags, u32 style_tag);
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -25,13 +25,13 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
 
-        const TextureID &texture_id() const { return _texture_id; }
-        void set_texture_id(TextureID texture_id) { _texture_id = texture_id; }
+        const texture_id &texture_id() const { return _texture_id; }
+        void set_texture_id(auik::texture_id texture_id) { _texture_id = texture_id; }
 
-        Image *image() const { return _image; }
-        void set_image(Image *image) { _image = image; }
+        image *image() const { return _image; }
+        void set_image(auik::image *image) { _image = image; }
 
         bool is_selected() const { return _selected; }
         AUIK_EXPORT void set_selected(bool selected);
@@ -51,61 +51,61 @@ namespace auik
         void set_style_tag(u32 tag_id)
         {
             if (_style.tag_id == tag_id) return;
-            _style = {Theme::STYLE_ID_INVALID, tag_id};
+            _style = {theme::STYLE_ID_INVALID, tag_id};
         }
 
         virtual u32 signature() const noexcept override { return AUIK_TAG_IMAGE_BUTTON; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     protected:
-        DrawDataID _bg{};
-        DrawDataID _image_draw{};
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_IMAGE_BUTTON};
-        TextureID _texture_id{};
-        Image *_image = nullptr;
+        draw_data_id _bg{};
+        draw_data_id _image_draw{};
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_IMAGE_BUTTON};
+        auik::texture_id _texture_id{};
+        auik::image *_image = nullptr;
         amal::rect _uv_rect{};
-        detail::RectData _image_rect{};
+        detail::rect_data _image_rect{};
         amal::vec2 _image_size{0.0f, 0.0f};
         amal::vec2 _content_depth_range{0.0f, 1.0f};
         bool _coverage_mode = false;
         bool _selected = false;
 
         AUIK_NO_EXPORT amal::vec2 resolve_image_size() const;
-        AUIK_NO_EXPORT TextureID resolve_texture_id() const;
+        AUIK_NO_EXPORT auik::texture_id resolve_texture_id() const;
         AUIK_NO_EXPORT amal::rect resolve_uv_rect() const;
         AUIK_NO_EXPORT bool resolve_coverage_mode() const;
         AUIK_NO_EXPORT bool has_draw_record() const;
     };
 
-    inline ImageButton *make_image_button(u32 id, TextureID texture_id, amal::vec2 image_size = {0.0f, 0.0f},
-                                          amal::vec2 size = {0.0f, 0.0f},
-                                          amal::rect uv_rect = {{0.0f, 0.0f}, {1.0f, 1.0f}})
+    inline image_button *make_image_button(u32 id, texture_id texture_id, amal::vec2 image_size = {0.0f, 0.0f},
+                                           amal::vec2 size = {0.0f, 0.0f},
+                                           amal::rect uv_rect = {{0.0f, 0.0f}, {1.0f, 1.0f}})
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<ImageButton>(id, texture_id, image_size, size, uv_rect, widget_flags,
-                                        AUIK_STYLE_TAG_IMAGE_BUTTON);
+        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
+                                              widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<image_button>(id, texture_id, image_size, size, uv_rect, widget_flags,
+                                         AUIK_STYLE_TAG_IMAGE_BUTTON);
     }
 
-    inline ImageButton *make_image_button(u32 id, Image *image, amal::vec2 image_size = {0.0f, 0.0f},
-                                          amal::vec2 size = AUIK_SIZE_INHERIT)
+    inline image_button *make_image_button(u32 id, image *image, amal::vec2 image_size = {0.0f, 0.0f},
+                                           amal::vec2 size = AUIK_SIZE_INHERIT)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<ImageButton>(id, image, image_size, size, widget_flags, AUIK_STYLE_TAG_IMAGE_BUTTON);
+        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
+                                              widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<image_button>(id, image, image_size, size, widget_flags, AUIK_STYLE_TAG_IMAGE_BUTTON);
     }
 
-    inline ImageButton *make_styled_image(u32 id, Image *image, u32 style_tag, amal::vec2 image_size = {0.0f, 0.0f},
-                                          amal::vec2 size = AUIK_SIZE_INHERIT)
+    inline image_button *make_styled_image(u32 id, image *image, u32 style_tag, amal::vec2 image_size = {0.0f, 0.0f},
+                                           amal::vec2 size = AUIK_SIZE_INHERIT)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::cache_snapshot;
-        return acul::alloc<ImageButton>(id, image, image_size, size, widget_flags, style_tag);
+        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::cache_snapshot;
+        return acul::alloc<image_button>(id, image, image_size, size, widget_flags, style_tag);
     }
 
-    AUIK_EXPORT ImageButton *make_close_button(u32 id, u32 style_tag = AUIK_STYLE_TAG_CLOSE_BUTTON);
+    AUIK_EXPORT image_button *make_close_button(u32 id, u32 style_tag = AUIK_STYLE_TAG_CLOSE_BUTTON);
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream image_button;
+        extern AUIK_EXPORT const umbf::registry::block_stream image_button;
     }
 } // namespace auik

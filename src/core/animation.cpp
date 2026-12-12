@@ -12,47 +12,47 @@ namespace auik
 {
     namespace
     {
-        struct BoundsAnimationData
+        struct bounds_animation_data
         {
-            AnimationState state;
-            Widget *owner = nullptr;
+            animation_state state;
+            widget *owner = nullptr;
             amal::vec2 from{}, to{};
             f64 start = 0.0;
             bool resize = false;
 
-            ~BoundsAnimationData()
+            ~bounds_animation_data()
             {
                 if (detail::g_context) cancel_delayed_tasks(state.task_owner_id);
                 state.cancel(owner, this);
             }
         };
 
-        void apply_bounds_animation(BoundsAnimationData &data, f32 progress)
+        void apply_bounds_animation(bounds_animation_data &data, f32 progress)
         {
             const auto value = data.from + (data.to - data.from) * progress;
             if (data.resize) data.owner->set_layout_size(value);
             else data.owner->translate(value - data.owner->position());
         }
 
-        void start_bounds_animation(AnimationState *, Widget *, void *user_data, f64 now)
+        void start_bounds_animation(animation_state *, widget *, void *user_data, f64 now)
         {
-            static_cast<BoundsAnimationData *>(user_data)->start = now;
+            static_cast<bounds_animation_data *>(user_data)->start = now;
         }
 
-        bool tick_bounds_animation(AnimationState *state, Widget *, void *user_data, f64 now)
+        bool tick_bounds_animation(animation_state *state, widget *, void *user_data, f64 now)
         {
-            auto &data = *static_cast<BoundsAnimationData *>(user_data);
+            auto &data = *static_cast<bounds_animation_data *>(user_data);
             state->current = get_default_animation_progress(data.start, state->duration, now);
             apply_bounds_animation(data, state->current);
             return state->current < 1.0f;
         }
 
-        void finish_bounds_animation(AnimationState *, Widget *, void *user_data)
+        void finish_bounds_animation(animation_state *, widget *, void *user_data)
         {
-            apply_bounds_animation(*static_cast<BoundsAnimationData *>(user_data), 1.0f);
+            apply_bounds_animation(*static_cast<bounds_animation_data *>(user_data), 1.0f);
         }
 
-        AnimationState *animate_bounds(Widget &widget, amal::vec2 target, f64 duration, bool resize)
+        animation_state *animate_bounds(widget &widget, amal::vec2 target, f64 duration, bool resize)
         {
             const u32 tag = resize ? SIZE_ANIMATION_UD_TAG : MOVE_ANIMATION_UD_TAG;
             widget.erase_user_data(tag);
@@ -61,13 +61,13 @@ namespace auik
             {
                 if (resize) widget.set_layout_size(target);
                 else widget.translate(target - widget.position());
-                // Immediate placement may be requested during layout, before clip records are ready.
-                widget.sync_widget(StyleUpdateFlagBits::redraw);
-                detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+                // immediate placement may be requested during layout, before clip records are ready.
+                widget.sync_widget(style_update_flags::redraw);
+                detail::get_context().dirty_flags |= dirty_flags::redraw;
                 mark_host_refresh_request();
                 return nullptr;
             }
-            auto *data = widget.emplace_user_data_tagged<BoundsAnimationData>(tag);
+            auto *data = widget.emplace_user_data_tagged<bounds_animation_data>(tag);
             data->owner = &widget;
             data->from = from;
             data->to = target;
@@ -80,32 +80,32 @@ namespace auik
             return start_animation(data->state, &widget, data);
         }
 
-        struct ScrollAnimationData
+        struct scroll_animation_data
         {
-            AnimationState state;
-            Widget *owner = nullptr;
-            ScrollData *scroll = nullptr;
+            animation_state state;
+            widget *owner = nullptr;
+            scroll_data *scroll = nullptr;
             amal::axis axis = amal::axis::x;
             f64 start_time = 0.0;
 
-            ~ScrollAnimationData()
+            ~scroll_animation_data()
             {
                 if (detail::g_context && state.task_owner_id) cancel_delayed_tasks(state.task_owner_id);
                 state.cancel(owner, this);
             }
         };
 
-        void start_scroll_animation(AnimationState *state, Widget *, void *user_data, f64 now)
+        void start_scroll_animation(animation_state *state, widget *, void *user_data, f64 now)
         {
-            auto *data = static_cast<ScrollAnimationData *>(user_data);
+            auto *data = static_cast<scroll_animation_data *>(user_data);
             if (!state || !data) return;
             data->start_time = now;
             state->current = state->from;
         }
 
-        bool tick_scroll_animation(AnimationState *state, Widget *, void *user_data, f64 now)
+        bool tick_scroll_animation(animation_state *state, widget *, void *user_data, f64 now)
         {
-            auto *data = static_cast<ScrollAnimationData *>(user_data);
+            auto *data = static_cast<scroll_animation_data *>(user_data);
             if (!state || !data || !data->scroll) return false;
             const f32 progress = get_default_animation_progress(data->start_time, state->duration, now);
             state->current = state->from + (state->to - state->from) * progress;
@@ -113,16 +113,16 @@ namespace auik
             return progress < 1.0f;
         }
 
-        void finish_scroll_animation(AnimationState *state, Widget *, void *user_data)
+        void finish_scroll_animation(animation_state *state, widget *, void *user_data)
         {
-            auto *data = static_cast<ScrollAnimationData *>(user_data);
+            auto *data = static_cast<scroll_animation_data *>(user_data);
             if (!state || !data || !data->scroll) return;
             state->current = state->to;
             data->scroll->scroll_to(state->to, data->axis);
             if (state->on_complete) state->on_complete(state, data->owner, user_data, data->scroll);
         }
 
-        void start_scale_animation(AnimationState *state, Widget *owner, void *user_data, f64)
+        void start_scale_animation(animation_state *state, class widget *owner, void *user_data, f64)
         {
             (void)user_data;
             if (!state || !owner) return;
@@ -140,7 +140,7 @@ namespace auik
             push_widget_to_transient_cache(owner);
         }
 
-        bool tick_scale_animation(AnimationState *state, Widget *, void *, f64 now)
+        bool tick_scale_animation(animation_state *state, widget *, void *, f64 now)
         {
             auto *scale_data =
                 state ? get_scale_post_effect_data(get_scale_post_effect(), state->post_data_id) : nullptr;
@@ -152,7 +152,7 @@ namespace auik
             return eased < 1.0f;
         }
 
-        void finish_scale_animation(AnimationState *state, Widget *owner, void *user_data)
+        void finish_scale_animation(animation_state *state, class widget *owner, void *user_data)
         {
             auto *scale_data =
                 state ? get_scale_post_effect_data(get_scale_post_effect(), state->post_data_id) : nullptr;
@@ -171,7 +171,7 @@ namespace auik
             if (owner) erase_widget_from_transient_cache(owner);
         }
 
-        void destroy_scale_animation(AnimationState *state, Widget *owner, void *user_data)
+        void destroy_scale_animation(animation_state *state, class widget *owner, void *user_data)
         {
             (void)user_data;
             if (!state) return;
@@ -183,7 +183,7 @@ namespace auik
             if (owner) erase_widget_from_transient_cache(owner);
         }
 
-        void start_rotate_animation(AnimationState *state, Widget *owner, void *user_data, f64)
+        void start_rotate_animation(animation_state *state, class widget *owner, void *user_data, f64)
         {
             (void)user_data;
             if (!state || !owner) return;
@@ -201,7 +201,7 @@ namespace auik
             push_widget_to_transient_cache(owner);
         }
 
-        bool tick_rotate_animation(AnimationState *state, Widget *, void *, f64 now)
+        bool tick_rotate_animation(animation_state *state, widget *, void *, f64 now)
         {
             auto *rotate_data =
                 state ? get_rotate_post_effect_data(get_rotate_post_effect(), state->post_data_id) : nullptr;
@@ -212,7 +212,7 @@ namespace auik
             return eased < 1.0f;
         }
 
-        void finish_rotate_animation(AnimationState *state, Widget *owner, void *user_data)
+        void finish_rotate_animation(animation_state *state, class widget *owner, void *user_data)
         {
             auto *rotate_data =
                 state ? get_rotate_post_effect_data(get_rotate_post_effect(), state->post_data_id) : nullptr;
@@ -230,7 +230,7 @@ namespace auik
             if (owner) erase_widget_from_transient_cache(owner);
         }
 
-        void destroy_rotate_animation(AnimationState *state, Widget *owner, void *user_data)
+        void destroy_rotate_animation(animation_state *state, class widget *owner, void *user_data)
         {
             (void)user_data;
             if (!state) return;
@@ -243,7 +243,7 @@ namespace auik
         }
     } // namespace
 
-    bool AnimationState::next_frame(f64 now, Widget *owner, void *user_data)
+    bool animation_state::next_frame(f64 now, class widget *owner, void *user_data)
     {
         if (!is_active) return false;
         if (!user_data) user_data = owner;
@@ -254,7 +254,7 @@ namespace auik
         return false;
     }
 
-    void AnimationState::clear(Widget *owner, void *user_data)
+    void animation_state::clear(widget *owner, void *user_data)
     {
         if (!user_data) user_data = owner;
         if (is_active && at_finish) at_finish(this, owner, user_data);
@@ -275,7 +275,7 @@ namespace auik
         task_owner_id = 0u;
     }
 
-    void AnimationState::cancel(Widget *owner, void *user_data)
+    void animation_state::cancel(widget *owner, void *user_data)
     {
         if (!user_data) user_data = owner;
         if (destroy) destroy(this, owner, user_data);
@@ -284,7 +284,7 @@ namespace auik
         tick_scheduled = false;
     }
 
-    void configure_scale_animation(AnimationState &state, f64 duration, f32 from, f32 to,
+    void configure_scale_animation(animation_state &state, f64 duration, f32 from, f32 to,
                                    PFN_animation_complete complete)
     {
         if (state.tick != tick_scale_animation)
@@ -302,7 +302,7 @@ namespace auik
         state.on_complete = complete;
     }
 
-    void configure_rotate_animation(AnimationState &state, f64 duration, amal::vec2 center, f32 from, f32 to,
+    void configure_rotate_animation(animation_state &state, f64 duration, amal::vec2 center, f32 from, f32 to,
                                     PFN_animation_complete complete)
     {
         if (state.tick != tick_rotate_animation)
@@ -321,7 +321,7 @@ namespace auik
         state.on_complete = complete;
     }
 
-    AnimationState *start_animation(AnimationState &state, Widget *owner, void *user_data)
+    animation_state *start_animation(animation_state &state, class widget *owner, void *user_data)
     {
         if (!owner || !state.tick) return nullptr;
         if (!user_data) user_data = owner;
@@ -332,7 +332,7 @@ namespace auik
         return &state;
     }
 
-    bool get_animation_state_data(const AnimationState &state, f32 *value)
+    bool get_animation_state_data(const animation_state &state, f32 *value)
     {
         if (!value) return false;
         *value = state.current;
@@ -355,7 +355,7 @@ namespace auik
         return detail::get_context().window_ctx->time;
     }
 
-    bool next_animation_frame(AnimationState &state, Widget *owner, void *user_data)
+    bool next_animation_frame(animation_state &state, class widget *owner, void *user_data)
     {
         if (!detail::g_context || !owner || state.tick_scheduled) return false;
         if (!user_data) user_data = owner;
@@ -366,34 +366,34 @@ namespace auik
         schedule_delayed_host_task(task_owner_id, now + delay, [&state, owner, user_data]() {
             state.tick_scheduled = false;
             const bool active = state.next_frame(current_animation_time(), owner, user_data);
-            owner->update_draw_commands(DrawReasonBits::external);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+            owner->update_draw_commands(draw_reason_flags::external);
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
             mark_host_refresh_request();
             if (active) next_animation_frame(state, owner, user_data);
         });
         return true;
     }
 
-    AnimationState *animate_move(Widget &widget, amal::vec2 position, f64 duration)
+    animation_state *animate_move(widget &widget, amal::vec2 position, f64 duration)
     {
         return animate_bounds(widget, position, duration, false);
     }
 
-    AnimationState *animate_scale_to(Widget &widget, amal::vec2 size, f64 duration)
+    animation_state *animate_scale_to(widget &widget, amal::vec2 size, f64 duration)
     {
         return animate_bounds(widget, size, duration, true);
     }
 
-    void cancel_bounds_animations(Widget &widget)
+    void cancel_bounds_animations(widget &widget)
     {
         widget.erase_user_data(MOVE_ANIMATION_UD_TAG);
         widget.erase_user_data(SIZE_ANIMATION_UD_TAG);
     }
 
-    AnimationState *animate_scroll_to(ScrollData &scroll, f32 offset, amal::axis axis, f64 duration,
+    animation_state *animate_scroll_to(scroll_data &scroll, f32 offset, amal::axis axis, f64 duration,
                                       PFN_animation_complete complete)
     {
-        Widget *owner = scroll.widget;
+        widget *owner = scroll.widget;
         if (!owner) return nullptr;
         const f32 target = amal::clamp(offset, 0.0f, scroll.max_scroll(axis));
         if (duration <= 0.0 || target == scroll.offset(axis))
@@ -404,7 +404,7 @@ namespace auik
 
         const u32 user_data_tag = axis == amal::axis::x ? SCROLL_ANIMATION_X_UD_TAG : SCROLL_ANIMATION_Y_UD_TAG;
         owner->erase_user_data(user_data_tag);
-        auto *data = owner->emplace_user_data_tagged<ScrollAnimationData>(user_data_tag);
+        auto *data = owner->emplace_user_data_tagged<scroll_animation_data>(user_data_tag);
         data->owner = owner;
         data->scroll = &scroll;
         data->axis = axis;

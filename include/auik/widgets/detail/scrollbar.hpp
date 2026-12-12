@@ -19,15 +19,15 @@
 
 namespace auik::detail
 {
-    class Scrollbar : public Widget
+    class scrollbar : public widget
     {
     public:
-        Scrollbar(u32 id, u32 track_tag_id, u32 thumb_tag_id, Widget *parent, ScrollData *scroll,
+        scrollbar(u32 id, u32 track_tag_id, u32 thumb_tag_id, widget *parent, scroll_data *scroll,
                   amal::axis axis = amal::axis::y)
-            : Widget(id, WidgetFlagBits::visible | WidgetFlagBits::hittable, EventFlagBits::none,
+            : widget(id, widget_flags::visible | widget_flags::hittable, event_flags::none,
                      {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, track_tag_id),
-              _track_style({Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SCROLLBAR_TRACK}),
-              _thumb_style({Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SCROLLBAR_THUMB}),
+              _track_style({theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SCROLLBAR_TRACK}),
+              _thumb_style({theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SCROLLBAR_THUMB}),
               _thumb_rect(detail::make_rect_data(0, thumb_tag_id)),
               _scroll(scroll),
               _axis(axis)
@@ -42,7 +42,7 @@ namespace auik::detail
             _thumb_rect.clip_id = parent->clip_id();
         }
 
-        bool is_visible() const { return Widget::is_visible(); }
+        bool visible() const { return widget::visible(); }
         AUIK_EXPORT amal::vec4 get_track_margin() const;
         AUIK_EXPORT f32 get_min_track_thickness() const;
         void set_axis(amal::axis axis) { _axis = axis; }
@@ -59,13 +59,13 @@ namespace auik::detail
         AUIK_EXPORT bool is_point_on_thumb(const amal::vec2 &mouse_pos) const;
         AUIK_EXPORT void configure(const amal::vec2 &track_pos, const amal::vec2 &track_size, f32 content_size,
                                    f32 view_size);
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
         AUIK_EXPORT void rebuild_clip_rects() override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
 
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT bool has_draw_record() const;
 
         void set_track_style_tag(u32 tag_id) { _track_style.tag_id = tag_id; }
@@ -74,12 +74,12 @@ namespace auik::detail
     private:
         void update_thumb_rect();
 
-        DrawDataID _track_draw_id;
-        DrawDataID _thumb_draw_id;
-        StyleSelector _track_style;
-        StyleSelector _thumb_style;
-        detail::RectData _thumb_rect;
-        ScrollData *_scroll = nullptr;
+        draw_data_id _track_draw_id;
+        draw_data_id _thumb_draw_id;
+        style_selector _track_style;
+        style_selector _thumb_style;
+        detail::rect_data _thumb_rect;
+        scroll_data *_scroll = nullptr;
         amal::axis _axis = amal::axis::y;
         f32 _thumb_drag_grab_offset = 0.0f;
     };
@@ -99,71 +99,71 @@ namespace auik::detail
         return is_scrollbar_track_tag(tag_id) || is_scrollbar_thumb_tag(tag_id);
     }
 
-    inline Scrollbar *make_x_scrollbar(Widget *parent, ScrollData *scroll)
+    inline scrollbar *make_x_scrollbar(widget *parent, scroll_data *scroll)
     {
-        return acul::alloc<Scrollbar>(AUIK_ID_SCROLLBAR_X, AUIK_TAG_SCROLLBAR_TRACK_X, AUIK_TAG_SCROLLBAR_THUMB_X,
+        return acul::alloc<scrollbar>(AUIK_ID_SCROLLBAR_X, AUIK_TAG_SCROLLBAR_TRACK_X, AUIK_TAG_SCROLLBAR_THUMB_X,
                                       parent, scroll, amal::axis::x);
     }
 
-    inline Scrollbar *make_y_scrollbar(Widget *parent, ScrollData *scroll)
+    inline scrollbar *make_y_scrollbar(widget *parent, scroll_data *scroll)
     {
-        return acul::alloc<Scrollbar>(AUIK_ID_SCROLLBAR_Y, AUIK_TAG_SCROLLBAR_TRACK_Y, AUIK_TAG_SCROLLBAR_THUMB_Y,
+        return acul::alloc<scrollbar>(AUIK_ID_SCROLLBAR_Y, AUIK_TAG_SCROLLBAR_TRACK_Y, AUIK_TAG_SCROLLBAR_THUMB_Y,
                                       parent, scroll, amal::axis::y);
     }
 
-    inline Scrollbar *make_internal_y_scrollbar(Widget *parent, ScrollData *scroll)
+    inline scrollbar *make_internal_y_scrollbar(widget *parent, scroll_data *scroll)
     {
-        Scrollbar *scrollbar = make_y_scrollbar(parent, scroll);
+        scrollbar *scrollbar = make_y_scrollbar(parent, scroll);
         scrollbar->set_track_style_tag(AUIK_STYLE_TAG_SCROLLBAR_TRACK_INTERNAL);
         scrollbar->set_thumb_style_tag(AUIK_STYLE_TAG_SCROLLBAR_THUMB_INTERNAL);
         return scrollbar;
     }
 
-    inline Scrollbar *make_internal_x_scrollbar(Widget *parent, ScrollData *scroll)
+    inline scrollbar *make_internal_x_scrollbar(widget *parent, scroll_data *scroll)
     {
-        Scrollbar *scrollbar = make_x_scrollbar(parent, scroll);
+        scrollbar *scrollbar = make_x_scrollbar(parent, scroll);
         scrollbar->set_track_style_tag(AUIK_STYLE_TAG_SCROLLBAR_TRACK_INTERNAL);
         scrollbar->set_thumb_style_tag(AUIK_STYLE_TAG_SCROLLBAR_THUMB_INTERNAL);
         return scrollbar;
     }
 
-    inline void ensure_x_scrollbar(Scrollbar *&scrollbar, Widget *parent, ScrollData *scroll)
+    inline void ensure_x_scrollbar(scrollbar *&scrollbar, widget *parent, scroll_data *scroll)
     {
         if (scrollbar) return;
         scrollbar = make_x_scrollbar(parent, scroll);
     }
 
-    inline void ensure_y_scrollbar(Scrollbar *&scrollbar, Widget *parent, ScrollData *scroll)
+    inline void ensure_y_scrollbar(scrollbar *&scrollbar, widget *parent, scroll_data *scroll)
     {
         if (scrollbar) return;
         scrollbar = make_y_scrollbar(parent, scroll);
     }
 
-    inline void ensure_internal_y_scrollbar(Scrollbar *&scrollbar, Widget *parent, ScrollData *scroll)
+    inline void ensure_internal_y_scrollbar(scrollbar *&scrollbar, widget *parent, scroll_data *scroll)
     {
         if (scrollbar) return;
         scrollbar = make_internal_y_scrollbar(parent, scroll);
     }
 
-    inline void ensure_internal_x_scrollbar(Scrollbar *&scrollbar, Widget *parent, ScrollData *scroll)
+    inline void ensure_internal_x_scrollbar(scrollbar *&scrollbar, widget *parent, scroll_data *scroll)
     {
         if (scrollbar) return;
         scrollbar = make_internal_x_scrollbar(parent, scroll);
     }
 
-    inline bool is_scrollbar_x_drag(ElementID drag_id, u32 owner_id)
+    inline bool is_scrollbar_x_drag(element_id drag_id, u32 owner_id)
     {
         return drag_id.widget_id == owner_id &&
                (drag_id.tag_id == AUIK_TAG_SCROLLBAR_TRACK_X || drag_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_X);
     }
 
-    inline bool is_scrollbar_y_drag(ElementID drag_id, u32 owner_id)
+    inline bool is_scrollbar_y_drag(element_id drag_id, u32 owner_id)
     {
         return drag_id.widget_id == owner_id &&
                (drag_id.tag_id == AUIK_TAG_SCROLLBAR_TRACK_Y || drag_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_Y);
     }
 
-    inline bool is_scrollbar_thumb_drag(ElementID drag_id)
+    inline bool is_scrollbar_thumb_drag(element_id drag_id)
     {
         return drag_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_X || drag_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_Y;
     }

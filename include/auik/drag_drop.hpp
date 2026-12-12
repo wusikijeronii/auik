@@ -4,13 +4,11 @@
 
 namespace auik
 {
-    inline Widget *resolve_drop_target(Widget *hit, ElementID source, ElementID hit_id)
+    inline widget *resolve_drop_target(widget *hit, element_id source, element_id hit_id)
     {
-        for (auto *target = hit; target; target = target->parent())
-        {
-            if (target->has_event_handler(EventFlagBits::drop) && target->accepts_drop(source, hit_id)) return target;
-            if (!(target->widget_flags & WidgetFlagBits::forward_drop_to_parent)) break;
-        }
-        return nullptr;
+        drop_event event{};
+        event.drag_id = source;
+        event.drop_id = hit_id;
+        return resolve_event_target(hit, event);
     }
 } // namespace auik

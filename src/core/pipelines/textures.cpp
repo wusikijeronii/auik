@@ -6,7 +6,7 @@
 
 namespace auik::detail
 {
-    static void sync_frame_to_master(DrawStream *stream, StreamSyncState *state, Context &ctx, u32 frame_id)
+    static void sync_frame_to_master(draw_stream *stream, stream_sync_state *state, context &ctx, u32 frame_id)
     {
         ACUL_ASSERT(stream && state && state->buffer_versions);
         if (state->buffer_versions[frame_id] == state->master_version) return;
@@ -16,11 +16,11 @@ namespace auik::detail
         if (state->invalidation_count == 0)
         {
             state->stage_version = state->master_version;
-            stream->flags &= ~StreamFlagBits::invalidate;
+            stream->flags &= ~stream_flags::invalidate;
         }
     }
 
-    static void mark_master_mutation(StreamSyncState *state, u32 frame_id, u32 frames_in_flight)
+    static void mark_master_mutation(stream_sync_state *state, u32 frame_id, u32 frames_in_flight)
     {
         ACUL_ASSERT(state && state->buffer_versions);
         const bool already_mutating_same_frame = (state->master_id == frame_id) &&
@@ -36,61 +36,61 @@ namespace auik::detail
         state->invalidation_count = (frames_in_flight > 0) ? (frames_in_flight - 1) : 0;
     }
 
-    static DrawDataID push_data_to_stream(DrawStream *stream, const void *data)
+    static draw_data_id push_data_to_stream(draw_stream *stream, const void *data)
     {
         auto &ctx = get_context();
         const u32 frame_id = ctx.frame_id;
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         auto *gpu_ctx = ctx.gpu_ctx;
         sync_frame_to_master(stream, state, ctx, frame_id);
         mark_master_mutation(state, frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         return gpu_ctx->textures.push_data_to_stream(stream, data, frame_id);
     }
 
-    static void push_data_batch_to_stream(DrawStream *stream, const void *data, u32 count, DrawDataID *out_ids)
+    static void push_data_batch_to_stream(draw_stream *stream, const void *data, u32 count, draw_data_id *out_ids)
     {
         if (count == 0) return;
 
         auto &ctx = get_context();
         const u32 frame_id = ctx.frame_id;
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         auto *gpu_ctx = ctx.gpu_ctx;
         sync_frame_to_master(stream, state, ctx, frame_id);
         mark_master_mutation(state, frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         ACUL_ASSERT(gpu_ctx && gpu_ctx->textures.push_data_batch_to_stream &&
                      "GPU textures batch push dispatch is not initialized");
         gpu_ctx->textures.push_data_batch_to_stream(stream, data, count, out_ids, frame_id);
     }
 
-    static void update_data_textures_stream(DrawStream *stream, DrawDataID draw_data_id, const void *data)
+    static void update_data_textures_stream(draw_stream *stream, draw_data_id draw_data_id, const void *data)
     {
         auto &ctx = get_context();
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         sync_frame_to_master(stream, state, ctx, ctx.frame_id);
         mark_master_mutation(state, ctx.frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         ctx.gpu_ctx->textures.update_stream_data(stream, draw_data_id, data, ctx.frame_id);
     }
 
-    static void invalidate_data_textures_stream(DrawStream *stream, DrawDataID draw_data_id)
+    static void invalidate_data_textures_stream(draw_stream *stream, draw_data_id draw_data_id)
     {
         if (draw_data_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return;
         auto &ctx = get_context();
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         sync_frame_to_master(stream, state, ctx, ctx.frame_id);
         mark_master_mutation(state, ctx.frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         if (ctx.gpu_ctx->textures.invalidate_stream_data)
             ctx.gpu_ctx->textures.invalidate_stream_data(stream, draw_data_id, ctx.frame_id);
     }
 
-    static void invalidate_data_batch_textures_stream(DrawStream *stream, const DrawDataID *draw_data_ids, u32 count)
+    static void invalidate_data_batch_textures_stream(draw_stream *stream, const draw_data_id *draw_data_ids, u32 count)
     {
         if (count == 0) return;
         bool has_valid_id = false;
@@ -103,11 +103,11 @@ namespace auik::detail
         if (!has_valid_id) return;
 
         auto &ctx = get_context();
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         sync_frame_to_master(stream, state, ctx, ctx.frame_id);
         mark_master_mutation(state, ctx.frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         if (!ctx.gpu_ctx->textures.invalidate_stream_data) return;
         for (u32 i = 0; i < count; ++i)
         {
@@ -116,45 +116,45 @@ namespace auik::detail
         }
     }
 
-    static void update_data_batch_textures_stream(DrawStream *stream, const DrawDataID *draw_data_ids,
+    static void update_data_batch_textures_stream(draw_stream *stream, const draw_data_id *draw_data_ids,
                                                   const void *data, u32 count)
     {
         if (count == 0) return;
 
         auto &ctx = get_context();
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         sync_frame_to_master(stream, state, ctx, ctx.frame_id);
         mark_master_mutation(state, ctx.frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
         ACUL_ASSERT(ctx.gpu_ctx && ctx.gpu_ctx->textures.update_stream_data_batch &&
                "GPU textures batch update dispatch is not initialized");
         ctx.gpu_ctx->textures.update_stream_data_batch(stream, draw_data_ids, data, count, ctx.frame_id);
     }
 
-    static void render_textures_stream(DrawStream *stream, void *render_ctx, GPUContext *gpu_context)
+    static void render_textures_stream(draw_stream *stream, void *render_ctx, struct gpu_context *gpu_context)
     {
         const u32 frame_id = get_context().frame_id;
         if (stream->draw_sizes[frame_id] == 0) return;
         gpu_context->textures.render_stream(stream, render_ctx, gpu_context, frame_id);
     }
 
-    static void clear_textures_stream(DrawStream *stream, u32 frame_id)
+    static void clear_textures_stream(draw_stream *stream, u32 frame_id)
     {
         auto &ctx = get_context();
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         ctx.gpu_ctx->textures.clear_stream(stream, frame_id);
         stream->draw_sizes[frame_id] = 0;
         ACUL_ASSERT(state && state->buffer_versions);
         mark_master_mutation(state, frame_id, ctx.frames_in_flight);
-        stream->flags |= StreamFlagBits::invalidate;
-        ctx.dirty_flags |= DirtyFlagBits::streams;
+        stream->flags |= stream_flags::invalidate;
+        ctx.dirty_flags |= dirty_flags::streams;
     }
 
-    static void sync_textures_stream(DrawStream *stream, u32 frame_id)
+    static void sync_textures_stream(draw_stream *stream, u32 frame_id)
     {
-        ACUL_ASSERT(stream && "Null stream provided");
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        ACUL_ASSERT(stream && "null stream provided");
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         auto &ctx = get_context();
         ACUL_ASSERT(state && state->buffer_versions);
         if (state->buffer_versions[frame_id] != state->master_version)
@@ -165,18 +165,18 @@ namespace auik::detail
             if (state->invalidation_count == 0)
             {
                 state->stage_version = state->master_version;
-                stream->flags &= ~StreamFlagBits::invalidate;
+                stream->flags &= ~stream_flags::invalidate;
             }
         }
     }
 
-    static void destroy_textures_stream(DrawStream *stream)
+    static void destroy_textures_stream(draw_stream *stream)
     {
         auto *gpu_ctx = get_context().gpu_ctx;
         gpu_ctx->textures.destroy_stream_gpu_data(stream);
         if (stream->runtime_data)
         {
-            auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+            auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
             destroy_shared_buffer_sync_state(*state);
             acul::release(state);
         }
@@ -186,7 +186,7 @@ namespace auik::detail
         stream->draw_sizes = nullptr;
     }
 
-    static inline void setup_textured_quads_stream(DrawStream &stream)
+    static inline void setup_textured_quads_stream(draw_stream &stream)
     {
         stream.draw_sizes = acul::alloc_n<u32>(get_context().frames_in_flight);
         for (u32 i = 0; i < get_context().frames_in_flight; ++i) stream.draw_sizes[i] = 0;
@@ -195,7 +195,7 @@ namespace auik::detail
 
 namespace auik
 {
-    void create_textured_quads_stream(DrawStream &stream)
+    void create_textured_quads_stream(draw_stream &stream)
     {
         detail::setup_textured_quads_stream(stream);
         stream.push_data_to_stream = &detail::push_data_to_stream;
@@ -210,10 +210,10 @@ namespace auik
         auto &ctx = detail::get_context();
         auto *gpu_ctx = ctx.gpu_ctx;
         stream.stream_instances = gpu_ctx->textures.create_stream_gpu_data(ctx.frames_in_flight, gpu_ctx);
-        auto *state = acul::alloc<detail::StreamSyncState>();
+        auto *state = acul::alloc<detail::stream_sync_state>();
         construct_shared_buffer_sync_state(*state, ctx.frames_in_flight);
         stream.runtime_data = state;
-        stream.flags = StreamFlagBits::none;
+        stream.flags = stream_flags::none;
         stream.render = &detail::render_textures_stream;
         stream.sync_stream = &detail::sync_textures_stream;
         stream.post_slot_id = 1u;

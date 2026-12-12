@@ -11,7 +11,7 @@
 
 namespace auik::detail
 {
-    static inline bool draw_id_valid(const DrawDataID &id) { return id.render_id != AUIK_INVALID_DRAW_DATA_ID; }
+    static inline bool draw_id_valid(const draw_data_id &id) { return id.render_id != AUIK_INVALID_DRAW_DATA_ID; }
 
     static inline amal::vec2 resolve_icon_size(u32 icon_id)
     {
@@ -19,7 +19,7 @@ namespace auik::detail
         return {0.0f, 0.0f};
     }
 
-    static inline void build_animated_icon_vertices(TexturedVertexStreamVertex (&vertices)[4],
+    static inline void build_animated_icon_vertices(textured_vertex_stream_vertex (&vertices)[4],
                                                     const amal::rect &icon_rect, const amal::rect &uv_rect, f32 z,
                                                     u32 clip_id, bool visible)
     {
@@ -41,19 +41,19 @@ namespace auik::detail
     }
 
     class WRotateTransient;
-    void start_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data, f64 now);
-    bool tick_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data, f64 now);
-    void finish_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data);
-    void destroy_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data);
+    void start_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
+    bool tick_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
+    void finish_popup_icon_animation(animation_state *state, class widget *owner, void *user_data);
+    void destroy_popup_icon_animation(animation_state *state, class widget *owner, void *user_data);
 
-    class WRotateTransient final : public Widget
+    class WRotateTransient final : public widget
     {
     public:
-        explicit WRotateTransient() : Widget(0u, WidgetFlagBits::visible, EventFlagBits::none, {}, 0u) {}
+        explicit WRotateTransient() : widget(0u, widget_flags::visible, event_flags::none, {}, 0u) {}
 
         ~WRotateTransient() override { _animation.clear(_update_target, this); }
 
-        void configure(Widget *update_target, TextureID texture, const amal::rect &uv_rect, const amal::rect &icon_rect,
+        void configure(widget *update_target, texture_id texture, const amal::rect &uv_rect, const amal::rect &icon_rect,
                        f32 depth, u16 clip_id)
         {
             _update_target = update_target;
@@ -96,7 +96,7 @@ namespace auik::detail
             return start_animation(_animation, _update_target, this) != nullptr;
         }
 
-        AnimationState &animation() { return _animation; }
+        animation_state &animation() { return _animation; }
 
         void reset_clip_rect_records() override { _rect.clip_id = 0xFFFFu; }
 
@@ -104,29 +104,29 @@ namespace auik::detail
 
         void reset_draw_records() override { _draw = {}; }
 
-        StyleUpdateFlags update_style() override { return StyleUpdateFlagBits::none; }
+        style_update_flags update_style() override { return style_update_flags::none; }
 
-        void draw(DrawCtx &ctx) override
+        void draw(draw_ctx &ctx) override
         {
-            if (!(ctx.reason & DrawReasonBits::transient)) return;
+            if (!(ctx.reason & draw_reason_flags::transient)) return;
             auto *vertex_stream = get_primary_textured_vertex_stream();
             auto *rotate_effect = get_rotate_post_effect();
             const u32 rotate_post_id = _animation.post_data_id;
             if (!vertex_stream || !rotate_effect || rotate_post_id == AUIK_INVALID_POST_EFFECT_DATA_ID) return;
             if (!is_animating() || _texture.handle == 0 || _rect.clip_id == 0xFFFFu) return;
 
-            TextureID texture = _texture;
-            if ((detail::get_context().dirty_flags & DirtyFlagBits::textures) ||
+            texture_id texture = _texture;
+            if ((detail::get_context().dirty_flags & dirty_flags::textures) ||
                 texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
                 texture.bind_slot = get_texture_bind_slot(texture.handle);
             if (texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID) return;
             _texture.bind_slot = texture.bind_slot;
 
-            TexturedVertexStreamVertex vertices[4]{};
-            const TexturedVertexStreamIndex indices[6]{0u, 1u, 2u, 0u, 2u, 3u};
+            textured_vertex_stream_vertex vertices[4]{};
+            const textured_vertex_stream_index indices[6]{0u, 1u, 2u, 0u, 2u, 3u};
             build_animated_icon_vertices(vertices, _icon_rect, _uv_rect, _rect.depth, _rect.clip_id, true);
 
-            TexturedVertexStreamBatchData batch{};
+            textured_vertex_stream_batch_data batch{};
             batch.vertices = vertices;
             batch.indices = indices;
             batch.vertex_count = 4u;
@@ -134,20 +134,20 @@ namespace auik::detail
             batch.texture_id = texture;
             batch.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
 
-            RotatePostData rotate_post{rotate_post_id};
-            PostFxChain rotate_chain{rotate_effect, &rotate_post, rotate_post_id, ctx.post_fx_chain};
-            DrawCtx rotated_ctx = ctx;
+            rotate_post_data rotate_post{rotate_post_id};
+            post_fx_chain rotate_chain{rotate_effect, &rotate_post, rotate_post_id, ctx.post_fx_chain};
+            draw_ctx rotated_ctx = ctx;
             rotated_ctx.post_fx_chain = &rotate_chain;
             emit_context_draw(rotated_ctx, vertex_stream, _draw, &batch, _rect, false);
         }
 
     private:
-        friend void start_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data, f64 now);
-        friend bool tick_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data, f64 now);
-        friend void finish_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data);
-        friend void destroy_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data);
+        friend void start_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
+        friend bool tick_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
+        friend void finish_popup_icon_animation(animation_state *state, class widget *owner, void *user_data);
+        friend void destroy_popup_icon_animation(animation_state *state, class widget *owner, void *user_data);
 
-        RotatePostRuntimeData *rotate_data_mut(u32 rotate_post_id)
+        rotate_post_runtime_data *rotate_data_mut(u32 rotate_post_id)
         {
             return get_rotate_post_effect_data(get_rotate_post_effect(), rotate_post_id);
         }
@@ -161,15 +161,15 @@ namespace auik::detail
             _draw = {};
         }
 
-        Widget *_update_target = nullptr;
-        DrawDataID _draw{};
-        TextureID _texture{};
+        widget *_update_target = nullptr;
+        draw_data_id _draw{};
+        texture_id _texture{};
         amal::rect _uv_rect{{0.0f, 0.0f}, {1.0f, 1.0f}};
         amal::rect _icon_rect{};
-        AnimationState _animation;
+        animation_state _animation;
     };
 
-    void start_popup_icon_animation(AnimationState *state, Widget *owner, void *user_data, f64)
+    void start_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64)
     {
         auto *self = static_cast<WRotateTransient *>(user_data);
         if (!state || !owner || !self) return;
@@ -187,7 +187,7 @@ namespace auik::detail
         push_widget_to_transient_cache(self);
     }
 
-    bool tick_popup_icon_animation(AnimationState *state, Widget *, void *user_data, f64 now)
+    bool tick_popup_icon_animation(animation_state *state, widget *, void *user_data, f64 now)
     {
         auto *self = static_cast<WRotateTransient *>(user_data);
         auto *rotate_data = state && self ? self->rotate_data_mut(state->post_data_id) : nullptr;
@@ -198,7 +198,7 @@ namespace auik::detail
         return eased < 1.0f;
     }
 
-    void finish_popup_icon_animation(AnimationState *state, Widget *, void *user_data)
+    void finish_popup_icon_animation(animation_state *state, widget *, void *user_data)
     {
         auto *self = static_cast<WRotateTransient *>(user_data);
         auto *rotate_data = state && self ? self->rotate_data_mut(state->post_data_id) : nullptr;
@@ -217,7 +217,7 @@ namespace auik::detail
         erase_widget_from_transient_cache(self);
     }
 
-    void destroy_popup_icon_animation(AnimationState *state, Widget *, void *user_data)
+    void destroy_popup_icon_animation(animation_state *state, widget *, void *user_data)
     {
         auto *self = static_cast<WRotateTransient *>(user_data);
         if (state && state->post_data_id != AUIK_INVALID_POST_EFFECT_DATA_ID)
@@ -232,32 +232,32 @@ namespace auik::detail
         }
     }
 
-    PopupTrigger::PopupTrigger(u32 style_tag, u32 hit_tag, u32 closed_icon, u32 open_icon, bool animated,
+    popup_trigger::popup_trigger(u32 style_tag, u32 hit_tag, u32 closed_icon, u32 open_icon, bool animated,
                                f32 open_angle)
         : _closed_icon(closed_icon),
           _open_icon(open_icon),
           _open_angle(open_angle),
           _animated(animated),
-          _style({Theme::STYLE_ID_INVALID, style_tag}),
+          _style({theme::STYLE_ID_INVALID, style_tag}),
           _hit_rect(make_rect_data(0u, hit_tag))
     {
         if (_animated) _rotate_transient = acul::alloc<WRotateTransient>();
     }
 
-    PopupTrigger::~PopupTrigger()
+    popup_trigger::~popup_trigger()
     {
         if (_rotate_transient) acul::release(_rotate_transient);
     }
 
-    void PopupTrigger::set_style_tag(u32 style_tag)
+    void popup_trigger::set_style_tag(u32 style_tag)
     {
         if (_style.tag_id == style_tag) return;
         _style.tag_id = style_tag;
-        _style.id = Theme::STYLE_ID_INVALID;
+        _style.id = theme::STYLE_ID_INVALID;
         reset_draw_records();
     }
 
-    void PopupTrigger::set_icons(u32 closed_icon, u32 open_icon)
+    void popup_trigger::set_icons(u32 closed_icon, u32 open_icon)
     {
         if (_closed_icon == closed_icon && _open_icon == open_icon) return;
         if (_rotate_transient) _rotate_transient->reset_draw_records();
@@ -267,13 +267,13 @@ namespace auik::detail
         _icon_size = {0.0f, 0.0f};
     }
 
-    StyleUpdateFlags PopupTrigger::update_style(u32 self_id, u32 parent_id, StyleState state)
+    style_update_flags popup_trigger::update_style(u32 self_id, u32 parent_id, enum style_state state)
     {
         _style_state = state;
         return resolve_style_selector(_style, self_id, parent_id, _style_state);
     }
 
-    void PopupTrigger::update_icon_rect_from_slot()
+    void popup_trigger::update_icon_rect_from_slot()
     {
         amal::vec2 icon_size = _icon_size;
         if (icon_size.x <= 0.0f || icon_size.y <= 0.0f) icon_size = _icon_slot.size;
@@ -283,11 +283,11 @@ namespace auik::detail
         _icon_rect = snap_rect_offset_to_pixel_grid(_icon_rect);
     }
 
-    bool PopupTrigger::ensure_icon_resources()
+    bool popup_trigger::ensure_icon_resources()
     {
         const bool animating = _rotate_transient && _rotate_transient->is_animating();
         const u32 icon_id = animating ? _closed_icon : (_open ? _open_icon : _closed_icon);
-        const TextureID old_texture = _icon_texture;
+        const texture_id old_texture = _icon_texture;
         const amal::vec2 old_size = _icon_size;
         const amal::rect old_uv_rect = _icon_uv_rect;
         if (auto *cached = get_cached_image(icon_id))
@@ -314,7 +314,7 @@ namespace auik::detail
         return changed;
     }
 
-    void PopupTrigger::update_layout_min_size_force(amal::vec2 style_size, bool fixed)
+    void popup_trigger::update_layout_min_size_force(amal::vec2 style_size, bool fixed)
     {
         ensure_icon_resources();
         const auto &style = get_theme()->get_style(_style.id);
@@ -340,7 +340,7 @@ namespace auik::detail
         _required_size = min_size;
     }
 
-    void PopupTrigger::update_layout(const amal::rect &bounds, u16 clip_id)
+    void popup_trigger::update_layout(const amal::rect &bounds, u16 clip_id)
     {
         ensure_icon_resources();
         _outer_bounds = bounds;
@@ -367,7 +367,7 @@ namespace auik::detail
                                          clip_id);
     }
 
-    void PopupTrigger::translate(const amal::vec2 &delta)
+    void popup_trigger::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         _outer_bounds.offset += delta;
@@ -377,54 +377,54 @@ namespace auik::detail
         _hit_rect.bounds.offset += delta;
     }
 
-    void PopupTrigger::rebuild_clip_rects(u16 clip_id)
+    void popup_trigger::rebuild_clip_rects(u16 clip_id)
     {
-        DrawDataID *hit_ids[] = {&_bg_draw, &_icon_draw};
+        draw_data_id *hit_ids[] = {&_bg_draw, &_icon_draw};
         invalidate_hit_rect_batch(hit_ids, 2);
         _hit_rect.clip_id = clip_id;
     }
 
-    void PopupTrigger::reset_draw_records()
+    void popup_trigger::reset_draw_records()
     {
         _bg_draw = {};
         _icon_draw = {};
         if (_rotate_transient) _rotate_transient->reset_draw_records();
     }
 
-    void PopupTrigger::update_depth(const amal::vec2 &depth_range)
+    void popup_trigger::update_depth(const amal::vec2 &depth_range)
     {
-        DepthCursor cursor(depth_range, get_depth_requirement());
+        depth_cursor cursor(depth_range, depth_requirement());
         _bg_depth_range = cursor.next(1u);
         _content_depth_range = cursor.next(1u);
         _hit_rect.depth = next_depth(_content_depth_range);
         _hit_rect.hit_depth = _hit_rect.depth;
     }
 
-    void PopupTrigger::back_hit_depth()
+    void popup_trigger::back_hit_depth()
     {
-        _hit_rect.hit_depth = get_root_depth_zone_range(DepthZone::background).x;
-        get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        _hit_rect.hit_depth = get_root_depth_zone_range(depth_zone::background).x;
+        get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void PopupTrigger::restore_hit_depth()
+    void popup_trigger::restore_hit_depth()
     {
         _hit_rect.hit_depth = _hit_rect.depth;
-        get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void PopupTrigger::draw(DrawCtx &ctx, bool is_hit_allowed)
+    void popup_trigger::draw(draw_ctx &ctx, bool hit_allowed)
     {
-        const bool transient = ctx.reason & DrawReasonBits::transient;
-        if (ctx.reason & DrawReasonBits::invalidate)
+        const bool transient = ctx.reason & draw_reason_flags::transient;
+        if (ctx.reason & draw_reason_flags::invalidate)
         {
             if (!transient)
             {
-                QuadsInstanceData bg_data{};
+                quads_instance_data bg_data{};
                 emit_quads_instance(ctx, get_primary_quads_stream(), _bg_draw, bg_data, _hit_rect, true,
-                                    is_hit_allowed);
+                                    hit_allowed);
                 if (auto *stream = get_primary_textured_quads_stream())
                 {
-                    TexturesInstanceData icon_data{};
+                    textures_instance_data icon_data{};
                     emit_context_draw(ctx, stream, _icon_draw, &icon_data, _hit_rect, false);
                 }
             }
@@ -436,26 +436,26 @@ namespace auik::detail
         if (!transient)
         {
             auto *quads_stream = get_primary_quads_stream();
-            QuadsInstanceData bg_data{};
+            quads_instance_data bg_data{};
             bg_data.rect = _bounds;
             bg_data.z_order = next_depth(_bg_depth_range);
             const bool bg_visible =
                 fill_quads_instance_by_style(theme->get_style(_style.id), _hit_rect.clip_id, bg_data);
-            emit_quads_instance(ctx, quads_stream, _bg_draw, bg_data, _hit_rect, bg_visible, is_hit_allowed);
+            emit_quads_instance(ctx, quads_stream, _bg_draw, bg_data, _hit_rect, bg_visible, hit_allowed);
 
             ensure_icon_resources();
             auto *textured_quads_stream = get_primary_textured_quads_stream();
-            TextureID icon_texture = _icon_texture;
+            texture_id icon_texture = _icon_texture;
             if (textured_quads_stream && icon_texture.handle != 0)
             {
-                if ((detail::get_context().dirty_flags & DirtyFlagBits::textures) ||
+                if ((detail::get_context().dirty_flags & dirty_flags::textures) ||
                     icon_texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
                     icon_texture.bind_slot = get_texture_bind_slot(icon_texture.handle);
 
                 if (icon_texture.bind_slot != AUIK_INVALID_DRAW_DATA_ID)
                 {
                     const bool icon_hidden_for_animation = _rotate_transient && _rotate_transient->is_animating();
-                    TexturesInstanceData icon_data{};
+                    textures_instance_data icon_data{};
                     icon_data.rect = _icon_rect;
                     icon_data.uv_rect = _icon_uv_rect;
                     icon_data.tint_color = icon_hidden_for_animation ? 0u : theme->get_style(_style.id).text_color();
@@ -469,7 +469,7 @@ namespace auik::detail
         }
     }
 
-    void PopupTrigger::start_icon_animation(bool opening)
+    void popup_trigger::start_icon_animation(bool opening)
     {
         if (!_animated || !_rotate_transient || !detail::g_context || !_update_target) return;
         _rotate_transient->configure(_update_target, _icon_texture, _icon_uv_rect, _icon_rect, _hit_rect.depth,
@@ -478,7 +478,7 @@ namespace auik::detail
         mark_host_refresh_request();
     }
 
-    bool PopupTrigger::has_draw_record() const
+    bool popup_trigger::has_draw_record() const
     {
         if (!draw_id_valid(_bg_draw)) return false;
         if (_icon_texture.handle != 0 && !draw_id_valid(_icon_draw)) return false;

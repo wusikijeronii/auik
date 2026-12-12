@@ -6,26 +6,26 @@
 
 namespace auik::detail
 {
-    struct SelectableStyleScope
+    struct selectable_style_scope
     {
-        Selectable &widget;
-        StyleID previous_id;
+        selectable &widget;
+        style_id previous_id;
 
-        explicit SelectableStyleScope(Selectable &widget) : widget(widget), previous_id(widget._style.id)
+        explicit selectable_style_scope(selectable &widget) : widget(widget), previous_id(widget._style.id)
         {
-            const StyleID next_id = widget.effective_layout_style_id();
-            if (next_id != Theme::STYLE_ID_INVALID) widget._style.id = next_id;
+            const style_id next_id = widget.effective_layout_style_id();
+            if (next_id != theme::STYLE_ID_INVALID) widget._style.id = next_id;
         }
 
-        ~SelectableStyleScope() { widget._style.id = previous_id; }
+        ~selectable_style_scope() { widget._style.id = previous_id; }
     };
 
-    StyleUpdateFlags Selectable::update_style()
+    style_update_flags selectable::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        const StyleState current_state = style_state();
-        const StyleID prev_layout_style =
-            detail::get_context().dirty_flags & DirtyFlagBits::styles ? Theme::STYLE_ID_INVALID : _layout_style_id;
+        const enum style_state current_state = style_state();
+        const style_id prev_layout_style =
+            detail::get_context().dirty_flags & dirty_flags::styles ? theme::STYLE_ID_INVALID : _layout_style_id;
         auto flags = resolve_style_selector(_style, id(), parent_id, current_state);
         if (selected_style_enabled()) flags |= resolve_style_selector(_selected_style, id(), parent_id, current_state);
         _layout_style_id = _selected && selected_style_enabled() ? _selected_style.id : _style.id;
@@ -33,18 +33,18 @@ namespace auik::detail
         apply_style_layout(style);
         if (const auto *text = style.text_settings())
         {
-            set_multiline(text->wrap == TextWrapMode::word);
+            set_multiline(text->wrap == text_wrap_mode::word);
             set_overflow_mode(text->overflow);
         }
-        if (prev_layout_style != Theme::STYLE_ID_INVALID && prev_layout_style != _layout_style_id)
+        if (prev_layout_style != theme::STYLE_ID_INVALID && prev_layout_style != _layout_style_id)
             flags |= make_style_update_flags(get_theme()->get_style(prev_layout_style), style);
         return flags;
     }
 
-    void Selectable::update_layout_min_size_force()
+    void selectable::update_layout_min_size_force()
     {
-        SelectableStyleScope scope(*this);
-        Text::update_layout_min_size_force();
+        selectable_style_scope scope(*this);
+        text::update_layout_min_size_force();
         if (selected_icon_enabled())
         {
             const auto &style = get_theme()->get_style(effective_layout_style_id());
@@ -56,22 +56,22 @@ namespace auik::detail
         }
     }
 
-    void Selectable::rebuild_clip_rects()
+    void selectable::rebuild_clip_rects()
     {
         update_content_clip_rect();
-        DrawDataID *hit_ids[] = {&_bg, &_selected_bg, &_selected_icon_draw};
+        draw_data_id *hit_ids[] = {&_bg, &_selected_bg, &_selected_icon_draw};
         invalidate_hit_rect_batch(hit_ids, 3);
         _selected_icon_rect.clip_id = clip_id();
     }
 
-    void Selectable::update_layout(bool min_size_known)
+    void selectable::update_layout(bool min_size_known)
     {
-        SelectableStyleScope scope(*this);
-        if (!fill_width() && !is_width_fixed() && size().x <= 0.0f)
+        selectable_style_scope scope(*this);
+        if (!width_fill() && !width_fixed() && size().x <= 0.0f)
         {
             set_layout_size({0.0f, size().y});
         }
-        Text::update_layout(min_size_known);
+        text::update_layout(min_size_known);
         if (selected_icon_enabled())
         {
             const auto &style = get_theme()->get_style(effective_layout_style_id());
@@ -85,24 +85,24 @@ namespace auik::detail
         update_content_clip_rect();
     }
 
-    void Selectable::translate(const amal::vec2 &delta)
+    void selectable::translate(const amal::vec2 &delta)
     {
-        Text::translate(delta);
+        text::translate(delta);
         update_content_clip_rect();
         _selected_icon_rect.bounds.offset += delta;
     }
 
-    void Selectable::reset_draw_records()
+    void selectable::reset_draw_records()
     {
-        Text::reset_draw_records();
+        text::reset_draw_records();
         _bg = {};
         _selected_bg = {};
         _selected_icon_draw = {};
     }
 
-    void Selectable::update_depth(const amal::vec2 &depth_range)
+    void selectable::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         const amal::vec2 selected_bg_range = depth_background_range(this->depth_range());
         const amal::vec2 bg_range = depth_work_range(this->depth_range());
         const amal::vec2 text_range = depth_foreground_range(this->depth_range());
@@ -118,68 +118,68 @@ namespace auik::detail
         }
     }
 
-    void Selectable::draw(DrawCtx &ctx)
+    void selectable::draw(draw_ctx &ctx)
     {
         auto *quads_stream = get_primary_quads_stream();
-        if ((ctx.reason & DrawReasonBits::invalidate))
+        if ((ctx.reason & draw_reason_flags::invalidate))
         {
-            emit_context_draw(ctx, quads_stream, _selected_bg, nullptr, get_rect(), false);
-            emit_context_draw(ctx, quads_stream, _bg, nullptr, get_rect(), false);
-            emit_context_draw(ctx, get_primary_textured_quads_stream(), _selected_icon_draw, nullptr, get_rect(),
+            emit_context_draw(ctx, quads_stream, _selected_bg, nullptr, rect(), false);
+            emit_context_draw(ctx, quads_stream, _bg, nullptr, rect(), false);
+            emit_context_draw(ctx, get_primary_textured_quads_stream(), _selected_icon_draw, nullptr, rect(),
                               false);
-            DrawCtx text_ctx = ctx;
-            text_ctx.is_hit_allowed = false;
-            Text::draw(text_ctx);
+            draw_ctx text_ctx = ctx;
+            text_ctx.hit_allowed = false;
+            text::draw(text_ctx);
             return;
         }
 
         const u16 bg_clip_id = clip_id();
         if (bg_clip_id == 0xFFFFu)
         {
-            if (!(ctx.reason & DrawReasonBits::record))
+            if (!(ctx.reason & draw_reason_flags::record))
             {
-                DrawCtx invalidate_ctx = ctx;
-                invalidate_ctx.reason |= DrawReasonBits::invalidate;
-                invalidate_ctx.is_hit_allowed = false;
+                draw_ctx invalidate_ctx = ctx;
+                invalidate_ctx.reason |= draw_reason_flags::invalidate;
+                invalidate_ctx.hit_allowed = false;
                 draw(invalidate_ctx);
             }
             return;
         }
-        QuadsInstanceData selected_bg{};
+        quads_instance_data selected_bg{};
         selected_bg.rect = bounds();
         selected_bg.z_order = _selected_bg_z;
         const bool selected_visible =
             _selected && selected_style_enabled() &&
             fill_quads_instance_by_style(get_theme()->get_style(_selected_style.id), bg_clip_id, selected_bg);
-        emit_quads_instance(ctx, quads_stream, _selected_bg, selected_bg, get_rect(), selected_visible, false);
+        emit_quads_instance(ctx, quads_stream, _selected_bg, selected_bg, rect(), selected_visible, false);
 
-        QuadsInstanceData bg{};
+        quads_instance_data bg{};
         bg.rect = bounds();
         bg.z_order = _bg_z;
         const bool draw_state_bg = !_selected || !selected_style_enabled();
         const bool bg_visible =
             draw_state_bg && fill_quads_instance_by_style(get_theme()->get_style(_style.id), bg_clip_id, bg);
-        emit_quads_instance(ctx, quads_stream, _bg, bg, get_rect(), bg_visible, can_emit_hit(ctx));
+        emit_quads_instance(ctx, quads_stream, _bg, bg, rect(), bg_visible, can_emit_hit(ctx));
 
-        DrawCtx text_ctx = ctx;
-        text_ctx.is_hit_allowed = false;
+        draw_ctx text_ctx = ctx;
+        text_ctx.hit_allowed = false;
         set_clip_id(bg_clip_id);
-        SelectableStyleScope text_scope(*this);
-        Text::draw(text_ctx);
+        selectable_style_scope text_scope(*this);
+        text::draw(text_ctx);
         draw_selected_icon(ctx);
     }
 
-    void Selectable::set_selected_style_options(const SelectableStyleOptions *options)
+    void selectable::set_selected_style_options(const selectable_style_options *options)
     {
         _selected_style_options = options;
         const u32 tag_id = options ? options->tag_id : AUIK_SELECTABLE_STYLE_NONE;
-        _selected_style = {Theme::STYLE_ID_INVALID, tag_id};
-        _style = {Theme::STYLE_ID_INVALID, active_item_style_tag()};
-        _layout_style_id = Theme::STYLE_ID_INVALID;
+        _selected_style = {theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, active_item_style_tag()};
+        _layout_style_id = theme::STYLE_ID_INVALID;
         reset_draw_records();
     }
 
-    void Selectable::ensure_selected_icon_resource()
+    void selectable::ensure_selected_icon_resource()
     {
         if (!selected_icon_enabled())
         {
@@ -195,7 +195,7 @@ namespace auik::detail
         _selected_icon_uv_rect = {cached->uv_offset(), cached->uv_size()};
     }
 
-    void Selectable::rebuild_selected_icon_layout(const Style &style)
+    void selectable::rebuild_selected_icon_layout(const class style &style)
     {
         if (!selected_icon_enabled()) return;
         ensure_selected_icon_resource();
@@ -209,18 +209,18 @@ namespace auik::detail
         _selected_icon_rect.hit_depth = _selected_icon_z;
     }
 
-    void Selectable::draw_selected_icon(DrawCtx &ctx)
+    void selectable::draw_selected_icon(draw_ctx &ctx)
     {
         if (!_selected || !selected_icon_enabled()) return;
         ensure_selected_icon_resource();
         auto *stream = get_primary_textured_quads_stream();
         if (!stream || _selected_icon_texture.handle == 0) return;
-        if ((detail::get_context().dirty_flags & DirtyFlagBits::textures) ||
+        if ((detail::get_context().dirty_flags & dirty_flags::textures) ||
             _selected_icon_texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
             _selected_icon_texture.bind_slot = get_texture_bind_slot(_selected_icon_texture.handle);
         if (_selected_icon_texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID) return;
 
-        TexturesInstanceData icon{};
+        textures_instance_data icon{};
         icon.rect = _selected_icon_rect.bounds;
         icon.uv_rect = _selected_icon_uv_rect;
         icon.tint_color = get_theme()->get_style(effective_layout_style_id()).text_color();

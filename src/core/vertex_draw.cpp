@@ -7,7 +7,7 @@ namespace auik::detail
 {
     namespace
     {
-        struct PerimeterPoint
+        struct perimeter_point
         {
             amal::vec2 position;
             amal::vec4 color;
@@ -29,10 +29,10 @@ namespace auik::detail
             return amal::clamp(quarter_segment_count, 4u, 24u);
         }
 
-        inline void push_gradient_vertex(GradientRectVertexData &vertex_data, const amal::vec2 &position,
+        inline void push_gradient_vertex(gradient_rect_vertex_data &vertex_data, const amal::vec2 &position,
                                          const amal::vec4 &color, f32 z_order, u16 clip_id)
         {
-            VertexStreamVertex vertex{};
+            vertex_stream_vertex vertex{};
             vertex.position = position;
             vertex.z_order = z_order;
             vertex.color = detail::pack_rgba8(color);
@@ -96,7 +96,7 @@ namespace auik::detail
             }
         }
 
-        inline void append_gradient_strip_vertices(GradientRectVertexData &vertex_data,
+        inline void append_gradient_strip_vertices(gradient_rect_vertex_data &vertex_data,
                                                    const acul::vector<f32> &x_samples, const amal::rect &rect,
                                                    f32 z_order, u16 clip_id, const amal::vec4 *colors, u32 color_count,
                                                    f32 left, f32 top, f32 right, f32 bottom, f32 rtl, f32 rtr, f32 rbl,
@@ -114,7 +114,7 @@ namespace auik::detail
             }
         }
 
-        inline void append_gradient_strip_indices(GradientRectVertexData &vertex_data, u32 strip_count)
+        inline void append_gradient_strip_indices(gradient_rect_vertex_data &vertex_data, u32 strip_count)
         {
             for (u32 segment = 0; segment + 1u < strip_count; ++segment)
             {
@@ -138,7 +138,7 @@ namespace auik::detail
             return color;
         }
 
-        inline void append_perimeter_point(acul::vector<PerimeterPoint> &points, const amal::vec2 &position,
+        inline void append_perimeter_point(acul::vector<perimeter_point> &points, const amal::vec2 &position,
                                            const amal::rect &sample_rect, const amal::vec4 *colors, u32 color_count,
                                            f32 alpha)
         {
@@ -167,7 +167,7 @@ namespace auik::detail
             return out;
         }
 
-        static void build_rounded_rect_perimeter(acul::vector<PerimeterPoint> &points, const amal::rect &rect,
+        static void build_rounded_rect_perimeter(acul::vector<perimeter_point> &points, const amal::rect &rect,
                                                  const acul::vector<f32> &x_samples, f32 rtl, f32 rtr, f32 rbr, f32 rbl,
                                                  const amal::vec4 *colors, u32 color_count, f32 alpha)
         {
@@ -205,7 +205,7 @@ namespace auik::detail
                                        alpha);
         }
 
-        static void append_gradient_fringe(GradientRectVertexData &vertex_data, const amal::rect &rect,
+        static void append_gradient_fringe(gradient_rect_vertex_data &vertex_data, const amal::rect &rect,
                                            const acul::vector<f32> &x_samples, f32 z_order, u16 clip_id,
                                            const amal::vec4 *colors, u32 color_count, f32 rtl, f32 rtr, f32 rbr,
                                            f32 rbl, f32 fringe_width)
@@ -214,8 +214,8 @@ namespace auik::detail
             const acul::vector<f32> fringe_x_samples = build_fringe_x_samples(x_samples, rtl, rtr, rbr, rbl);
             if (fringe_x_samples.size() < 2u) return;
 
-            acul::vector<PerimeterPoint> inner;
-            acul::vector<PerimeterPoint> outer;
+            acul::vector<perimeter_point> inner;
+            acul::vector<perimeter_point> outer;
             build_rounded_rect_perimeter(inner, rect, fringe_x_samples, rtl, rtr, rbr, rbl, colors, color_count, 1.0f);
 
             const amal::rect outer_rect = {{rect.offset.x - fringe_width, rect.offset.y - fringe_width},
@@ -250,7 +250,7 @@ namespace auik::detail
         }
     } // namespace
 
-    bool build_gradient_rect_vertex_data(GradientRectVertexData &vertex_data, const amal::rect &rect, f32 z_order,
+    bool build_gradient_rect_vertex_data(gradient_rect_vertex_data &vertex_data, const amal::rect &rect, f32 z_order,
                                          u16 clip_id, const amal::vec4 *colors, u32 color_count, f32 rounding,
                                          u32 corner_mask, f32 fringe_width)
     {

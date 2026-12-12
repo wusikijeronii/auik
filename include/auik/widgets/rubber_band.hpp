@@ -6,33 +6,33 @@
 
 namespace auik
 {
-    enum class RubberBandMatchMode : u8
+    enum class rubber_band_match_mode : u8
     {
         overlap,
         contains
     };
 
-    struct RubberBandSearch
+    struct rubber_band_search
     {
-        Widget **widgets = nullptr;
+        widget **widgets = nullptr;
         u32 count = 0;
         amal::rect rect = {};
-        RubberBandMatchMode mode = RubberBandMatchMode::overlap;
+        rubber_band_match_mode mode = rubber_band_match_mode::overlap;
     };
 
-    class RubberBand final : public Widget, public umbf::Block
+    class rubber_band final : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT explicit RubberBand(u32 id, WidgetFlags widget_flags = WidgetFlagBits::none);
+        AUIK_EXPORT explicit rubber_band(u32 id, struct widget_flags widget_flags = widget_flags::none);
 
         bool active() const { return _active; }
         bool committed() const { return _committed; }
         const amal::rect &selection_rect() const { return _selection_rect; }
         void clear_commit() { _committed = false; }
 
-        AUIK_EXPORT void filter_elements(RubberBandSearch &search) const;
+        AUIK_EXPORT void filter_elements(rubber_band_search &search) const;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -41,10 +41,10 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         virtual u32 signature() const noexcept override { return AUIK_TAG_RUBBER_BAND; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     private:
         static amal::rect make_rect_from_points(const amal::vec2 &a, const amal::vec2 &b);
@@ -52,8 +52,8 @@ namespace auik
         void update_selection_rect();
         void redraw_band();
 
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RUBBER_BAND};
-        DrawDataID _draw_id;
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RUBBER_BAND};
+        draw_data_id _draw_id;
         amal::vec2 _start{0.0f, 0.0f};
         amal::vec2 _end{0.0f, 0.0f};
         amal::rect _selection_rect{};
@@ -63,6 +63,6 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream rubber_band;
+        extern AUIK_EXPORT const umbf::registry::block_stream rubber_band;
     } // namespace streams
 } // namespace auik

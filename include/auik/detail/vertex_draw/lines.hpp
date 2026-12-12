@@ -5,7 +5,7 @@
 
 namespace auik::detail
 {
-    inline void append_aa_strip_indices(acul::vector<VertexStreamIndex> &indices, u32 first, u32 next)
+    inline void append_aa_strip_indices(acul::vector<vertex_stream_index> &indices, u32 first, u32 next)
     {
         for (u32 band = 0u; band < 3u; ++band)
         {
@@ -18,10 +18,10 @@ namespace auik::detail
         }
     }
 
-    inline void append_vertex(acul::vector<VertexStreamVertex> &vertices, const amal::vec2 &position, f32 z_order,
+    inline void append_vertex(acul::vector<vertex_stream_vertex> &vertices, const amal::vec2 &position, f32 z_order,
                               u32 color, u16 clip_id)
     {
-        VertexStreamVertex vertex{};
+        vertex_stream_vertex vertex{};
         vertex.position = position;
         vertex.z_order = z_order;
         vertex.color = color;
@@ -29,7 +29,7 @@ namespace auik::detail
         vertices.push_back(vertex);
     }
 
-    inline void append_segment(acul::vector<VertexStreamVertex> &vertices, acul::vector<VertexStreamIndex> &indices,
+    inline void append_segment(acul::vector<vertex_stream_vertex> &vertices, acul::vector<vertex_stream_index> &indices,
                                const amal::vec2 &from, const amal::vec2 &to, f32 thickness, f32 z_order, u32 color,
                                u16 clip_id)
     {
@@ -53,7 +53,7 @@ namespace auik::detail
         append_aa_strip_indices(indices, first, first + 4u);
     }
 
-    struct StrokeSample
+    struct stroke_sample
     {
         f32 offset;
         u32 color;
@@ -61,7 +61,7 @@ namespace auik::detail
 
     inline constexpr u32 stroke_sample_count(f32 border_width) { return border_width > 0.f ? 8u : 2u; }
 
-    inline void fill_stroke_samples(StrokeSample *samples, f32 width, u32 color, f32 border_width, u32 border_color)
+    inline void fill_stroke_samples(stroke_sample *samples, f32 width, u32 color, f32 border_width, u32 border_color)
     {
         const f32 inner = width * 0.5f;
         if (border_width <= 0.f)
@@ -84,7 +84,7 @@ namespace auik::detail
         samples[7] = {outer, transparent};
     }
 
-    inline void append_stroke_strip_indices(acul::vector<VertexStreamIndex> &indices, u32 first, u32 next, u32 count)
+    inline void append_stroke_strip_indices(acul::vector<vertex_stream_index> &indices, u32 first, u32 next, u32 count)
     {
         for (u32 j = 0; j + 1 < count; ++j)
             for (u32 index : {first + j, first + j + 1, next + j, next + j, first + j + 1, next + j + 1})
@@ -96,8 +96,8 @@ namespace auik::detail
         return border_width > 0.f && color == border_color ? 4u : stroke_sample_count(border_width);
     }
 
-    inline void append_stroke_segment(acul::vector<VertexStreamVertex> &vertices,
-                                      acul::vector<VertexStreamIndex> &indices, const amal::vec2 &from,
+    inline void append_stroke_segment(acul::vector<vertex_stream_vertex> &vertices,
+                                      acul::vector<vertex_stream_index> &indices, const amal::vec2 &from,
                                       const amal::vec2 &to, f32 width, f32 z_order, u32 color, u16 clip_id,
                                       f32 border_width = 0.f, u32 border_color = 0)
     {
@@ -105,7 +105,7 @@ namespace auik::detail
         const auto length = amal::length(delta);
         if (length <= 1e-5f) return;
         const auto normal = amal::vec2{delta.y, -delta.x} / length;
-        StrokeSample samples[8];
+        stroke_sample samples[8];
         const u32 count = stroke_segment_sample_count(border_width, color, border_color);
         if (count == 4)
         {

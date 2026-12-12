@@ -29,17 +29,17 @@ namespace auik
         return out;
     }
 
-    bool add_char_to_string(acul::string &dst, u32 char_code, TextFlags flags)
+    bool add_char_to_string(acul::string &dst, u32 char_code, text_flags flags)
     {
         u32 c = char_code;
         if (c == 0) return false;
-        if (!(flags & TextFlagBits::allow_tab_input) && c == '\t') return false;
-        if ((flags & TextFlagBits::chars_no_blank) && (c == ' ' || c == '\t')) return false;
-        if ((flags & TextFlagBits::chars_ascii) && c >= 128) return false;
+        if (!(flags & text_flags::allow_tab_input) && c == '\t') return false;
+        if ((flags & text_flags::chars_no_blank) && (c == ' ' || c == '\t')) return false;
+        if ((flags & text_flags::chars_ascii) && c >= 128) return false;
 
-        const bool is_decimal = flags & TextFlagBits::chars_decimal;
-        const bool is_scientific = flags & TextFlagBits::chars_scientific;
-        const bool is_hex = flags & TextFlagBits::chars_hexadecimal;
+        const bool is_decimal = flags & text_flags::chars_decimal;
+        const bool is_scientific = flags & text_flags::chars_scientific;
+        const bool is_hex = flags & text_flags::chars_hexadecimal;
 
         if (is_decimal || is_scientific)
         {
@@ -57,7 +57,7 @@ namespace auik
             if (!is_digit && !is_lower_hex && !is_upper_hex && !is_hex_prefix) return false;
         }
 
-        if ((flags & TextFlagBits::chars_uppercase) && c >= 'a' && c <= 'z') c = c - 'a' + 'A';
+        if ((flags & text_flags::chars_uppercase) && c >= 'a' && c <= 'z') c = c - 'a' + 'A';
         dst += encode_utf8(c);
         return true;
     }
@@ -83,7 +83,7 @@ namespace auik
             return idx;
         }
 
-        acul::string encode_utf8_codepoint(u32 char_code, TextFlags flags)
+        acul::string encode_utf8_codepoint(u32 char_code, text_flags flags)
         {
             acul::string out;
             add_char_to_string(out, char_code, flags);
@@ -126,7 +126,7 @@ namespace auik
             return codepoint;
         }
 
-        acul::string filter_text_input(const acul::string &input, TextFlags flags, bool allow_newline)
+        acul::string filter_text_input(const acul::string &input, text_flags flags, bool allow_newline)
         {
             acul::string out;
             for (size_t i = 0; i < input.size();)
@@ -144,7 +144,7 @@ namespace auik
             constexpr f32 g_hb_scale = 64.0f;
             constexpr char g_ellipsis_utf8[] = "\xE2\x80\xA6";
 
-            struct ShapedRun
+            struct shaped_run
             {
                 size_t text_start = 0;
                 size_t text_end = 0;
@@ -153,7 +153,7 @@ namespace auik
                 acul::vector<hb_glyph_position_t> positions;
             };
 
-            struct Token
+            struct token
             {
                 size_t start = 0;
                 size_t end = 0;
@@ -174,9 +174,9 @@ namespace auik
                 return start;
             }
 
-            static Token next_token(const acul::string &text, size_t start, size_t end)
+            static token next_token(const acul::string &text, size_t start, size_t end)
             {
-                Token token{};
+                token token{};
                 token.start = start;
                 token.end = start;
                 token.whitespace = false;
@@ -187,15 +187,15 @@ namespace auik
                 return token;
             }
 
-            static bool shape_range(Font &font, u32 size_px, const acul::string &text, size_t start, size_t end,
-                                    ShapedRun &out)
+            static bool shape_range(font &font, u32 size_px, const acul::string &text, size_t start, size_t end,
+                                    shaped_run &out)
             {
                 out = {};
                 out.text_start = start;
                 out.text_end = end;
                 if (start >= end) return true;
 
-                auto *hb_font = TextFontAccess::shaping_font(font, size_px);
+                auto *hb_font = text_font_access::shaping_font(font, size_px);
                 if (!hb_font) return false;
                 hb_buffer_t *buffer = hb_buffer_create();
                 if (!buffer) return false;
@@ -219,13 +219,13 @@ namespace auik
                     out.width += static_cast<f32>(positions[i].x_advance) / g_hb_scale;
                 }
 
-                if (!glyph_indices.empty()) TextFontAccess::load_glyph_indices(font, size_px, glyph_indices);
+                if (!glyph_indices.empty()) text_font_access::load_glyph_indices(font, size_px, glyph_indices);
 
                 hb_buffer_destroy(buffer);
                 return true;
             }
 
-            static size_t trim_run_to_width(const ShapedRun &run, f32 max_width, f32 &out_width)
+            static size_t trim_run_to_width(const shaped_run &run, f32 max_width, f32 &out_width)
             {
                 out_width = 0.0f;
                 if (run.infos.empty()) return run.text_start;
@@ -264,19 +264,19 @@ namespace auik
                 return last_fit_end;
             }
 
-            static f32 append_run_to_line(TextLayoutResult &out, Font &font, u32 size_px, const ShapedRun &run,
-                                          f32 line_y, f32 pen_x, TextLine &line)
+            static f32 append_run_to_line(text_layout_result &out, font &font, u32 size_px, const shaped_run &run,
+                                          f32 line_y, f32 pen_x, text_line &line)
             {
                 for (size_t i = 0; i < run.infos.size(); ++i)
                 {
                     const u32 glyph_index = run.infos[i].codepoint;
-                    const auto *glyph = TextFontAccess::find_glyph_by_index(font, size_px, glyph_index);
+                    const auto *glyph = text_font_access::find_glyph_by_index(font, size_px, glyph_index);
                     const f32 x_offset = static_cast<f32>(run.positions[i].x_offset) / g_hb_scale;
                     const f32 y_offset = static_cast<f32>(run.positions[i].y_offset) / g_hb_scale;
                     const f32 x_advance = static_cast<f32>(run.positions[i].x_advance) / g_hb_scale;
                     const f32 y_advance = static_cast<f32>(run.positions[i].y_advance) / g_hb_scale;
 
-                    ShapedGlyph shaped{};
+                    shaped_glyph shaped{};
                     shaped.glyph_index = glyph_index;
                     shaped.cluster = run.infos[i].cluster;
                     shaped.pen = {pen_x + x_offset, line_y + out.ascender - y_offset};
@@ -298,16 +298,16 @@ namespace auik
                 return pen_x;
             }
 
-            static void finalize_line(TextLayoutResult &out, TextLine &line, f32 line_y)
+            static void finalize_line(text_layout_result &out, text_line &line, f32 line_y)
             {
                 out.lines.push_back(line);
                 out.size.x = amal::max(out.size.x, line.width);
                 out.size.y = amal::max(out.size.y, line_y + out.line_height);
             }
 
-            static bool append_instances_from_layout(Font &font, u32 size_px, const TextLayoutResult &layout,
-                                                     const TextRenderConfig &render_config, u32 tint_color,
-                                                     acul::vector<TexturesInstanceData> &out)
+            static bool append_instances_from_layout(font &font, u32 size_px, const text_layout_result &layout,
+                                                     const text_render_config &render_config, u32 tint_color,
+                                                     acul::vector<textures_instance_data> &out)
             {
                 out.clear();
 
@@ -319,7 +319,7 @@ namespace auik
                     for (u32 i = 0; i < line.glyph_count; ++i)
                     {
                         const auto &shaped = layout.glyphs[line.glyph_offset + i];
-                        const Glyph *glyph = TextFontAccess::find_glyph_by_index(font, size_px, shaped.glyph_index);
+                        const glyph *glyph = text_font_access::find_glyph_by_index(font, size_px, shaped.glyph_index);
                         amal::vec2 glyph_offset = shaped.rect.offset;
 
                         if (glyph && glyph->empty) continue;
@@ -337,7 +337,7 @@ namespace auik
 
                         if (!glyph || !glyph->visible()) continue;
 
-                        TexturesInstanceData instance{};
+                        textures_instance_data instance{};
                         instance.rect.offset = {amal::round(base_x + glyph_offset.x),
                                                 amal::round(base_y + glyph_offset.y)};
                         instance.rect.size = {static_cast<f32>(glyph->size.x), static_cast<f32>(glyph->size.y)};
@@ -354,10 +354,10 @@ namespace auik
                 return true;
             }
 
-            static bool append_shaped_run(TextLayoutResult &out, Font &font, u32 size_px, const ShapedRun &run,
+            static bool append_shaped_run(text_layout_result &out, font &font, u32 size_px, const shaped_run &run,
                                           f32 line_y)
             {
-                TextLine line{};
+                text_line line{};
                 line.glyph_offset = static_cast<u32>(out.glyphs.size());
                 line.text_start = run.text_start;
                 line.text_end = run.text_end;
@@ -367,22 +367,22 @@ namespace auik
                 return true;
             }
 
-            static bool append_shaped_line(TextLayoutResult &out, Font &font, u32 size_px, const acul::string &text,
+            static bool append_shaped_line(text_layout_result &out, font &font, u32 size_px, const acul::string &text,
                                            size_t start, size_t end, f32 line_y)
             {
-                ShapedRun run;
+                shaped_run run;
                 if (!shape_range(font, size_px, text, start, end, run)) return false;
                 return append_shaped_run(out, font, size_px, run, line_y);
             }
 
-            static bool append_ellipsized_line(TextLayoutResult &out, Font &font, u32 size_px, const acul::string &text,
+            static bool append_ellipsized_line(text_layout_result &out, font &font, u32 size_px, const acul::string &text,
                                                size_t start, size_t end, f32 line_y, f32 max_width)
             {
                 const acul::string ellipsis(g_ellipsis_utf8);
-                ShapedRun ellipsis_run;
+                shaped_run ellipsis_run;
                 if (!shape_range(font, size_px, ellipsis, 0, ellipsis.size(), ellipsis_run)) return false;
 
-                TextLine line{};
+                text_line line{};
                 line.glyph_offset = static_cast<u32>(out.glyphs.size());
                 line.text_start = start;
                 line.text_end = end;
@@ -396,14 +396,14 @@ namespace auik
                 }
 
                 const f32 available_width = max_width - ellipsis_run.width;
-                ShapedRun full_run;
+                shaped_run full_run;
                 if (!shape_range(font, size_px, text, start, end, full_run)) return false;
 
                 f32 visible_width = 0.0f;
                 const size_t trim_end = trim_run_to_width(full_run, available_width, visible_width);
                 if (trim_end > start)
                 {
-                    ShapedRun visible_run;
+                    shaped_run visible_run;
                     if (!shape_range(font, size_px, text, start, trim_end, visible_run)) return false;
                     append_run_to_line(out, font, size_px, visible_run, line_y, 0.0f, line);
                 }
@@ -414,14 +414,14 @@ namespace auik
                 return true;
             }
 
-            static bool layout_wrapped_span(TextLayoutResult &out, Font &font, u32 size_px, const acul::string &text,
-                                            size_t start, size_t end, const TextLayoutConfig &config, f32 &line_y,
+            static bool layout_wrapped_span(text_layout_result &out, font &font, u32 size_px, const acul::string &text,
+                                            size_t start, size_t end, const text_layout_config &config, f32 &line_y,
                                             bool &truncated)
             {
                 size_t cursor = start;
                 while (cursor < end)
                 {
-                    if (config.flags & TextLayoutFlagBits::trim_trailing_spaces)
+                    if (config.flags & text_layout_flags::trim_trailing_spaces)
                     {
                         cursor = skip_leading_spaces(text, cursor, end);
                         if (cursor >= end) break;
@@ -446,11 +446,11 @@ namespace auik
                     size_t last_break = cursor;
                     while (probe < end)
                     {
-                        Token token = next_token(text, probe, end);
+                        token token = next_token(text, probe, end);
                         if (token.start == token.end) break;
 
                         const size_t candidate_end = token.end;
-                        ShapedRun candidate_run;
+                        shaped_run candidate_run;
                         if (!shape_range(font, size_px, text, cursor, candidate_end, candidate_run)) return false;
                         if (candidate_run.width <= config.max_width)
                         {
@@ -463,7 +463,7 @@ namespace auik
                         if (line_end > cursor)
                         {
                             const size_t untrimmed_end = line_end;
-                            if (config.flags & TextLayoutFlagBits::trim_trailing_spaces)
+                            if (config.flags & text_layout_flags::trim_trailing_spaces)
                                 line_end = trim_trailing_spaces(text, cursor, line_end);
                             if (line_end == cursor) line_end = untrimmed_end;
                             if (!append_shaped_line(out, font, size_px, text, cursor, line_end, line_y)) return false;
@@ -487,7 +487,7 @@ namespace auik
                     if (probe > cursor)
                     {
                         size_t line_end = probe;
-                        if (config.flags & TextLayoutFlagBits::trim_trailing_spaces)
+                        if (config.flags & text_layout_flags::trim_trailing_spaces)
                             line_end = trim_trailing_spaces(text, cursor, probe);
                         if (line_end == cursor) line_end = probe;
                         if (!append_shaped_line(out, font, size_px, text, cursor, line_end, line_y)) return false;
@@ -502,9 +502,9 @@ namespace auik
                 return true;
             }
 
-            static void append_empty_line(TextLayoutResult &out, size_t cursor, f32 &line_y)
+            static void append_empty_line(text_layout_result &out, size_t cursor, f32 &line_y)
             {
-                TextLine empty_line{};
+                text_line empty_line{};
                 empty_line.text_start = cursor;
                 empty_line.text_end = cursor;
                 empty_line.glyph_offset = static_cast<u32>(out.glyphs.size());
@@ -513,32 +513,32 @@ namespace auik
             }
         } // namespace
 
-        bool build_text_instances_from_layout(Font &font, u32 size_px, const TextLayoutResult &layout,
-                                              const TextRenderConfig &render_config, u32 tint_color,
-                                              acul::vector<TexturesInstanceData> &out)
+        bool build_text_instances_from_layout(font &font, u32 size_px, const text_layout_result &layout,
+                                              const text_render_config &render_config, u32 tint_color,
+                                              acul::vector<textures_instance_data> &out)
         {
             return append_instances_from_layout(font, size_px, layout, render_config, tint_color, out);
         }
 
-        bool layout_single_line(Font &font, u32 size_px, const acul::string &utf8_text, const TextLayoutConfig &config,
-                                TextLayoutResult &out)
+        bool layout_single_line(font &font, u32 size_px, const acul::string &utf8_text, const text_layout_config &config,
+                                text_layout_result &out)
         {
             out.clear();
             if (size_px == 0) return false;
-            out.ascender = TextFontAccess::ascender(font, size_px);
-            out.descender = TextFontAccess::descender(font, size_px);
-            out.line_height = TextFontAccess::line_height(font, size_px);
+            out.ascender = text_font_access::ascender(font, size_px);
+            out.descender = text_font_access::descender(font, size_px);
+            out.line_height = text_font_access::line_height(font, size_px);
 
             if (utf8_text.empty()) return true;
 
-            ShapedRun run;
+            shaped_run run;
             if (!shape_range(font, size_px, utf8_text, 0, utf8_text.size(), run)) return false;
 
             if (config.max_width <= 0.0f || run.width <= config.max_width ||
-                text_overflow_mode(config.flags) == TextOverflowMode::clip)
+                text_overflow_mode(config.flags) == text_overflow_mode::clip)
             {
                 if (config.max_width > 0.0f && run.width > config.max_width &&
-                    text_overflow_mode(config.flags) == TextOverflowMode::clip)
+                    text_overflow_mode(config.flags) == text_overflow_mode::clip)
                 {
                     out.truncated = true;
                     f32 trimmed_width = 0.0f;
@@ -552,14 +552,14 @@ namespace auik
             return append_ellipsized_line(out, font, size_px, utf8_text, 0, utf8_text.size(), 0.0f, config.max_width);
         }
 
-        bool layout_multiline(Font &font, u32 size_px, const acul::string &utf8_text, const TextLayoutConfig &config,
-                              TextLayoutResult &out)
+        bool layout_multiline(font &font, u32 size_px, const acul::string &utf8_text, const text_layout_config &config,
+                              text_layout_result &out)
         {
             out.clear();
             if (size_px == 0) return false;
-            out.ascender = TextFontAccess::ascender(font, size_px);
-            out.descender = TextFontAccess::descender(font, size_px);
-            out.line_height = TextFontAccess::line_height(font, size_px);
+            out.ascender = text_font_access::ascender(font, size_px);
+            out.descender = text_font_access::descender(font, size_px);
+            out.line_height = text_font_access::line_height(font, size_px);
 
             f32 line_y = 0.0f;
             size_t cursor = 0;
@@ -576,7 +576,7 @@ namespace auik
                 }
 
                 if (span_end == cursor) append_empty_line(out, cursor, line_y);
-                else if (text_wrap_mode(config.flags) == TextWrapMode::word)
+                else if (text_wrap_mode(config.flags) == text_wrap_mode::word)
                 {
                     bool truncated = false;
                     if (!layout_wrapped_span(out, font, size_px, utf8_text, cursor, span_end, config, line_y,
@@ -611,32 +611,32 @@ namespace auik
             return true;
         }
 
-        bool build_single_line_instances(Font &font, u32 size_px, const acul::string &utf8_text,
-                                         const TextLayoutConfig &layout_config, const TextRenderConfig &render_config,
-                                         u32 tint_color, acul::vector<TexturesInstanceData> &out,
-                                         TextLayoutResult *layout_result)
+        bool build_single_line_instances(font &font, u32 size_px, const acul::string &utf8_text,
+                                         const text_layout_config &layout_config, const text_render_config &render_config,
+                                         u32 tint_color, acul::vector<textures_instance_data> &out,
+                                         text_layout_result *layout_result)
         {
-            TextLayoutResult local_layout;
+            text_layout_result local_layout;
             auto &layout = layout_result ? *layout_result : local_layout;
             auto effective_layout = layout_config;
             if (size_px == 0) return false;
-            if (text_width_mode(effective_layout.flags) == TextLayoutWidthMode::bounds &&
+            if (text_width_mode(effective_layout.flags) == text_layout_width_mode::bounds &&
                 effective_layout.max_width <= 0.0f)
                 effective_layout.max_width = render_config.size.x;
             if (!layout_single_line(font, size_px, utf8_text, effective_layout, layout)) return false;
             return append_instances_from_layout(font, size_px, layout, render_config, tint_color, out);
         }
 
-        bool build_multiline_instances(Font &font, u32 size_px, const acul::string &utf8_text,
-                                       const TextLayoutConfig &layout_config, const TextRenderConfig &render_config,
-                                       u32 tint_color, acul::vector<TexturesInstanceData> &out,
-                                       TextLayoutResult *layout_result)
+        bool build_multiline_instances(font &font, u32 size_px, const acul::string &utf8_text,
+                                       const text_layout_config &layout_config, const text_render_config &render_config,
+                                       u32 tint_color, acul::vector<textures_instance_data> &out,
+                                       text_layout_result *layout_result)
         {
-            TextLayoutResult local_layout;
+            text_layout_result local_layout;
             auto &layout = layout_result ? *layout_result : local_layout;
             auto effective_layout = layout_config;
             if (size_px == 0) return false;
-            if (text_width_mode(effective_layout.flags) == TextLayoutWidthMode::bounds &&
+            if (text_width_mode(effective_layout.flags) == text_layout_width_mode::bounds &&
                 effective_layout.max_width <= 0.0f)
                 effective_layout.max_width = render_config.size.x;
             if (!layout_multiline(font, size_px, utf8_text, effective_layout, layout)) return false;

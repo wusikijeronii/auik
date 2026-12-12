@@ -4,28 +4,29 @@
 
 namespace auik
 {
-    enum class StyleState : u8;
+    enum class style_state : u8;
 
-    struct TextureID;
-    struct DrawDataID;
-    class Theme;
-    class Widget;
-    class Window;
-    class Dockspace;
-    class Image;
-    class ImageButton;
-    class Text;
-    struct Viewport;
-    struct DrawStream;
-    struct DrawPipeline;
-    struct PostEffect;
-    struct SoundContext;
-    struct ModelDB;
+    struct texture_id;
+    struct draw_data_id;
+    class theme;
+    class widget;
+    class window;
+    class dockspace;
+    class image;
+    class image_button;
+    class text;
+    class draw_block;
+    struct viewport;
+    struct draw_stream;
+    struct draw_pipeline;
+    struct post_effect;
+    struct sound_context;
+    struct model_db;
 
     namespace detail
     {
-        struct WindowContext;
-        struct Context;
-        struct GPUContext;
+        struct window_context;
+        struct context;
+        struct gpu_context;
     } // namespace detail
 } // namespace auik

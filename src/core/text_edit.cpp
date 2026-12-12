@@ -1,5 +1,5 @@
-// Text-editing interface adapted from stb_textedit.h via Dear ImGui's
-// imstb_textedit.h. The implementation has been reworked for AUIK.
+// text-editing interface adapted from stb_textedit.h via dear im_gui's
+// imstb_textedit.h. the implementation has been reworked for AUIK.
 
 #include <acul/utility.hpp>
 #include <auik/detail/text_edit.hpp>
@@ -7,25 +7,25 @@
 
 namespace auik::detail
 {
-    static int string_len(TextEditString *str)
+    static int string_len(text_edit_string *str)
     {
         return (str && str->string_len) ? str->string_len(str->user_data) : 0;
     }
 
-    static TextEditChar get_char(TextEditString *str, int idx)
+    static int get_char(text_edit_string *str, int idx)
     {
         return (str && str->get_char) ? str->get_char(str->user_data, idx) : 0;
     }
 
-    static bool is_space(TextEditString *str, TextEditChar ch)
+    static bool is_space(text_edit_string *str, int ch)
     {
         if (str && str->is_space) return str->is_space(ch);
         return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
     }
 
-    static int clamp_pos(TextEditString *str, int pos) { return amal::clamp(pos, 0, string_len(str)); }
+    static int clamp_pos(text_edit_string *str, int pos) { return amal::clamp(pos, 0, string_len(str)); }
 
-    static int next_char(TextEditString *str, int idx)
+    static int next_char(text_edit_string *str, int idx)
     {
         const int len = string_len(str);
         if (idx >= len) return len;
@@ -33,46 +33,46 @@ namespace auik::detail
         return idx + 1;
     }
 
-    static int prev_char(TextEditString *str, int idx)
+    static int prev_char(text_edit_string *str, int idx)
     {
         if (idx <= 0) return 0;
         if (str && str->prev_char_index) return clamp_pos(str, str->prev_char_index(str->user_data, idx));
         return idx - 1;
     }
 
-    static int selection_min(const TextEditCursor &cursor) { return amal::min(cursor.select_start, cursor.select_end); }
+    static int selection_min(const text_edit_cursor &cursor) { return amal::min(cursor.select_start, cursor.select_end); }
 
-    static int selection_max(const TextEditCursor &cursor) { return amal::max(cursor.select_start, cursor.select_end); }
+    static int selection_max(const text_edit_cursor &cursor) { return amal::max(cursor.select_start, cursor.select_end); }
 
-    static void clear_selection(TextEditCursor &cursor)
+    static void clear_selection(text_edit_cursor &cursor)
     {
         cursor.select_start = cursor.cursor;
         cursor.select_end = cursor.cursor;
     }
 
-    static void ensure_cursor(TextEditState *state)
+    static void ensure_cursor(text_edit_state *state)
     {
         if (state && state->cursors.empty()) state->cursors.push_back({});
     }
 
-    static void clamp_cursor(TextEditString *str, TextEditCursor &cursor)
+    static void clamp_cursor(text_edit_string *str, text_edit_cursor &cursor)
     {
         cursor.cursor = clamp_pos(str, cursor.cursor);
         cursor.select_start = clamp_pos(str, cursor.select_start);
         cursor.select_end = clamp_pos(str, cursor.select_end);
     }
 
-    static bool insert_chars(TextEditString *str, int pos, const TextEditChar *text, int text_len)
+    static bool insert_chars(text_edit_string *str, int pos, const int *text, int text_len)
     {
         return (str && str->insert_chars) ? str->insert_chars(str->user_data, pos, text, text_len) : false;
     }
 
-    static void delete_chars(TextEditString *str, int pos, int count)
+    static void delete_chars(text_edit_string *str, int pos, int count)
     {
         if (str && str->delete_chars && count > 0) str->delete_chars(str->user_data, pos, count);
     }
 
-    static bool replace_chars(TextEditString *str, int pos, int delete_count, const TextEditChar *text, int text_len)
+    static bool replace_chars(text_edit_string *str, int pos, int delete_count, const int *text, int text_len)
     {
         if (str && str->replace_chars) return str->replace_chars(str->user_data, pos, delete_count, text, text_len);
         if (delete_count > 0) delete_chars(str, pos, delete_count);
@@ -80,7 +80,7 @@ namespace auik::detail
         return true;
     }
 
-    static void adjust_cursors_after_edit(TextEditState *state, int pos, int deleted, int inserted)
+    static void adjust_cursors_after_edit(text_edit_state *state, int pos, int deleted, int inserted)
     {
         const int delta = inserted - deleted;
         for (auto &cursor : state->cursors)
@@ -97,7 +97,7 @@ namespace auik::detail
         }
     }
 
-    static bool replace_range(TextEditString *str, TextEditState *state, int start, int end, const TextEditChar *text,
+    static bool replace_range(text_edit_string *str, text_edit_state *state, int start, int end, const int *text,
                               int text_len)
     {
         start = clamp_pos(str, start);
@@ -111,14 +111,14 @@ namespace auik::detail
         return true;
     }
 
-    static int line_start(TextEditString *str, int pos)
+    static int line_start(text_edit_string *str, int pos)
     {
         pos = clamp_pos(str, pos);
         while (pos > 0 && get_char(str, prev_char(str, pos)) != '\n') pos = prev_char(str, pos);
         return pos;
     }
 
-    static int line_end(TextEditString *str, int pos)
+    static int line_end(text_edit_string *str, int pos)
     {
         const int len = string_len(str);
         pos = clamp_pos(str, pos);
@@ -126,7 +126,7 @@ namespace auik::detail
         return pos;
     }
 
-    static int word_left(TextEditString *str, int pos)
+    static int word_left(text_edit_string *str, int pos)
     {
         pos = prev_char(str, clamp_pos(str, pos));
         while (pos > 0 && is_space(str, get_char(str, pos))) pos = prev_char(str, pos);
@@ -134,7 +134,7 @@ namespace auik::detail
         return pos;
     }
 
-    static int word_right(TextEditString *str, int pos)
+    static int word_right(text_edit_string *str, int pos)
     {
         const int len = string_len(str);
         pos = clamp_pos(str, pos);
@@ -143,7 +143,7 @@ namespace auik::detail
         return pos;
     }
 
-    static f32 width_to_pos(TextEditString *str, int line_start_pos, int pos)
+    static f32 width_to_pos(text_edit_string *str, int line_start_pos, int pos)
     {
         f32 width = 0.0f;
         for (int i = line_start_pos, char_idx = 0; i < pos; i = next_char(str, i), ++char_idx)
@@ -151,7 +151,7 @@ namespace auik::detail
         return width;
     }
 
-    static int seek_x(TextEditString *str, int line_start_pos, f32 x)
+    static int seek_x(text_edit_string *str, int line_start_pos, f32 x)
     {
         const int end = line_end(str, line_start_pos);
         f32 width = 0.0f;
@@ -166,7 +166,7 @@ namespace auik::detail
         return end;
     }
 
-    static int vertical_move(TextEditString *str, TextEditCursor &cursor, int dir)
+    static int vertical_move(text_edit_string *str, text_edit_cursor &cursor, int dir)
     {
         const int current_line_start = line_start(str, cursor.cursor);
         if (!cursor.has_preferred_x)
@@ -187,7 +187,7 @@ namespace auik::detail
         return seek_x(str, next_char(str, current_line_end), cursor.preferred_x);
     }
 
-    static void move_cursor(TextEditString *str, TextEditCursor &cursor, int new_pos, bool select)
+    static void move_cursor(text_edit_string *str, text_edit_cursor &cursor, int new_pos, bool select)
     {
         new_pos = clamp_pos(str, new_pos);
         if (select)
@@ -199,7 +199,7 @@ namespace auik::detail
         if (!select) clear_selection(cursor);
     }
 
-    static void apply_to_cursors(TextEditString *str, TextEditState *state, const TextEditChar *text, int text_len)
+    static void apply_to_cursors(text_edit_string *str, text_edit_state *state, const int *text, int text_len)
     {
         acul::vector<unsigned char> done;
         for (size_t i = 0; i < state->cursors.size(); ++i) done.push_back(0);
@@ -211,7 +211,7 @@ namespace auik::detail
             for (size_t i = 0; i < state->cursors.size(); ++i)
             {
                 if (done[i]) continue;
-                const TextEditCursor &cursor = state->cursors[i];
+                const text_edit_cursor &cursor = state->cursors[i];
                 const int pos = cursor.has_selection() ? selection_max(cursor) : cursor.cursor;
                 if (pos > best_pos)
                 {
@@ -222,7 +222,7 @@ namespace auik::detail
             if (best < 0) break;
 
             done[best] = 1;
-            TextEditCursor &cursor = state->cursors[best];
+            text_edit_cursor &cursor = state->cursors[best];
             const int start = cursor.has_selection() ? selection_min(cursor) : cursor.cursor;
             const int end = cursor.has_selection() ? selection_max(cursor) : cursor.cursor;
             if (replace_range(str, state, start, end, text, text_len))
@@ -233,28 +233,28 @@ namespace auik::detail
         }
     }
 
-    bool TextEditState::has_selection() const
+    bool text_edit_state::has_selection() const
     {
         for (const auto &cursor : cursors)
             if (cursor.has_selection()) return true;
         return false;
     }
 
-    void TextEditState::clear_cursors()
+    void text_edit_state::clear_cursors()
     {
         cursors.clear();
         cursors.push_back({});
     }
 
-    TextEditCursor &TextEditState::primary_cursor()
+    text_edit_cursor &text_edit_state::primary_cursor()
     {
         ensure_cursor(this);
         return cursors[0];
     }
 
-    const TextEditCursor &TextEditState::primary_cursor() const { return cursors[0]; }
+    const text_edit_cursor &text_edit_state::primary_cursor() const { return cursors[0]; }
 
-    void text_edit_initialize_state(TextEditState *state, bool is_single_line)
+    void text_edit_initialize_state(text_edit_state *state, bool is_single_line)
     {
         if (state == nullptr) return;
         state->undostate = {};
@@ -264,12 +264,12 @@ namespace auik::detail
         state->clear_cursors();
     }
 
-    void text_edit_click(TextEditString *str, TextEditState *state, f32 x, f32 y)
+    void text_edit_click(text_edit_string *str, text_edit_state *state, f32 x, f32 y)
     {
         if (str == nullptr || state == nullptr) return;
-        TextEditCursor &cursor = state->primary_cursor();
+        text_edit_cursor &cursor = state->primary_cursor();
 
-        TextEditRow row{};
+        text_edit_row row{};
         int line_start_pos = 0;
         f32 base_y = 0.0f;
         for (;;)
@@ -288,31 +288,31 @@ namespace auik::detail
         state->cursors.resize(1);
     }
 
-    void text_edit_drag(TextEditString *str, TextEditState *state, f32 x, f32 y)
+    void text_edit_drag(text_edit_string *str, text_edit_state *state, f32 x, f32 y)
     {
         if (str == nullptr || state == nullptr) return;
-        TextEditCursor &cursor = state->primary_cursor();
+        text_edit_cursor &cursor = state->primary_cursor();
         const int anchor = cursor.has_selection() ? cursor.select_start : cursor.cursor;
         text_edit_click(str, state, x, y);
         cursor.select_start = anchor;
         cursor.select_end = cursor.cursor;
     }
 
-    bool text_edit_cut(TextEditString *str, TextEditState *state)
+    bool text_edit_cut(text_edit_string *str, text_edit_state *state)
     {
         if (str == nullptr || state == nullptr || !state->has_selection()) return false;
         apply_to_cursors(str, state, nullptr, 0);
         return true;
     }
 
-    bool text_edit_paste(TextEditString *str, TextEditState *state, const TextEditChar *text, int text_len)
+    bool text_edit_paste(text_edit_string *str, text_edit_state *state, const int *text, int text_len)
     {
         if (str == nullptr || state == nullptr || text == nullptr || text_len <= 0) return false;
         apply_to_cursors(str, state, text, text_len);
         return true;
     }
 
-    void text_edit_key(TextEditString *str, TextEditState *state, TextEditKey key)
+    void text_edit_key(text_edit_string *str, text_edit_state *state, int key)
     {
         if (str == nullptr || state == nullptr) return;
         ensure_cursor(state);
@@ -389,7 +389,7 @@ namespace auik::detail
         }
     }
 
-    void text_edit_text(TextEditString *str, TextEditState *state, const TextEditChar *text, int text_len)
+    void text_edit_text(text_edit_string *str, text_edit_state *state, const int *text, int text_len)
     {
         if (str == nullptr || state == nullptr || text == nullptr || text_len <= 0) return;
         apply_to_cursors(str, state, text, text_len);

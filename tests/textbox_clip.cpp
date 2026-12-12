@@ -5,15 +5,15 @@
 namespace
 {
     acul::vector<amal::vec4> clips;
-    struct Parent : auik::Widget
+    struct parent : auik::widget
     {
-        Parent() : Widget(9000, {}, {}, {{0.f, 0.f}, {800.f, 600.f}}, 0) {}
-        auik::StyleUpdateFlags update_style() override { return {}; }
-        void draw(auik::DrawCtx &) override {}
+        parent() : widget(9000, {}, {}, {{0.f, 0.f}, {800.f, 600.f}}, 0) {}
+        auik::style_update_flags update_style() override { return {}; }
+        void draw(auik::draw_ctx &) override {}
     };
-    struct Field : auik::Textbox
+    struct field : auik::textbox
     {
-        Field() : Textbox(9001, "1.25", {100.f, 30.f}, auik::WidgetFlagBits::visible, AUIK_TAG_TEXTBOX)
+        field() : textbox(9001, "1.25", {100.f, 30.f}, auik::widget_flags::visible, AUIK_TAG_TEXTBOX)
         {
             _content_pos = {10.f, 10.f};
             _content_size = {100.f, 30.f};
@@ -25,18 +25,18 @@ namespace
 
 void test_textbox_clip()
 {
-    auik::detail::Context ctx{};
-    auik::Viewport viewport{};
+    auik::detail::context ctx{};
+    auik::viewport viewport{};
     ctx.main_viewport = &viewport;
-    auik::detail::GPUContext gpu{};
+    auik::detail::gpu_context gpu{};
     ctx.gpu_ctx = &gpu;
-    ctx.dirty_flags |= auik::DirtyFlagBits::destroying;
+    ctx.dirty_flags |= auik::dirty_flags::destroying;
     ctx.frames_in_flight = 1;
     u32 versions[2]{};
     ctx.shared_sync_state[0].buffer_versions = &versions[0];
     ctx.shared_sync_state[1].buffer_versions = &versions[1];
     auik::detail::g_context = &ctx;
-    auik::ModelDB shortcuts;
+    auik::model_db shortcuts;
     ACUL_ASSERT(auik::setup_shortcut_model(&shortcuts));
     gpu.push_clip_rect = [](auto *, const amal::vec4 &r) -> u16 {
         ACUL_ASSERT(clips.size() < 0xFFFFu);
@@ -46,8 +46,8 @@ void test_textbox_clip()
     gpu.update_clip_rect = [](auto *, u16 id, const amal::vec4 &r) { clips.at(id) = r; };
     gpu.get_clip_rect = [](auto *, u16 id) { return &clips.at(id); };
     {
-        Parent parent;
-        Field field;
+        parent parent;
+        field field;
         const amal::vec4 bounds{0.f, 0.f, 800.f, 600.f};
         parent.ensure_own_clip_rect(bounds);
         field.set_parent(&parent);
@@ -62,7 +62,7 @@ void test_textbox_clip()
             ACUL_ASSERT(clips[parent.clip_id()] == bounds);
             ACUL_ASSERT(clips[id].x == static_cast<float>(i % 100));
         }
-        // Rebuilding after a global clip reset must allocate fresh IDs.
+        // rebuilding after a global clip reset must allocate fresh IDs.
         parent.reset_clip_rect_records();
         field.reset_clip_rect_records();
         clips.clear();
@@ -74,5 +74,5 @@ void test_textbox_clip()
     }
     ctx.io.shortcut_model_db = nullptr;
     auik::detail::g_context = nullptr;
-    acul::puts("PASS: Textbox clip stable through 100000 rebuilds and global reset");
+    acul::puts("PASS: textbox clip stable through 100000 rebuilds and global reset");
 }

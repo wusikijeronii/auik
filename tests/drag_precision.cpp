@@ -4,10 +4,13 @@
 namespace
 {
     template <typename T>
-    struct FormattingDrag : auik::detail::Draggable<T>
+    struct formatting_drag : auik::detail::draggable<T>
     {
-        FormattingDrag() : auik::detail::Draggable<T>(9800, AUIK_TAG_DRAG_FLOAT, T(0), T(-1000), T(1000),
-                                                     1.0f, {}, auik::WidgetFlagBits::visible) {}
+        formatting_drag()
+            : auik::detail::draggable<T>(9800, AUIK_TAG_DRAG_FLOAT, T(0), T(-1000), T(1000), 1.0f, {},
+                                         auik::widget_flags::visible)
+        {
+        }
         acul::string format(T value, u8 precision)
         {
             this->_display_precision = precision;
@@ -15,7 +18,7 @@ namespace
         }
         bool parse(const char *text, T &value)
         {
-            this->Textbox::set_value(text);
+            this->textbox::set_value(text);
             return this->parse_text_value(value);
         }
     };
@@ -23,7 +26,7 @@ namespace
     template <typename T>
     void check_precision()
     {
-        FormattingDrag<T> drag;
+        formatting_drag<T> drag;
         ACUL_ASSERT(drag.format(T(100), 0) == "100");
         ACUL_ASSERT(drag.format(T(-100), 0) == "-100");
         ACUL_ASSERT(drag.format(T(10), 0) == "10");
@@ -32,25 +35,25 @@ namespace
         ACUL_ASSERT(drag.format(T(10.5), 2) == "10.5");
         ACUL_ASSERT(drag.format(T(1.25), 2) == "1.25");
     }
-}
+} // namespace
 
 void test_drag_precision()
 {
-    auik::detail::Context ctx{};
-    auik::detail::WindowContext window{};
-    auik::Viewport viewport{};
+    auik::detail::context ctx{};
+    auik::detail::window_context window{};
+    auik::viewport viewport{};
     ctx.window_ctx = &window;
     ctx.main_viewport = &viewport;
     auik::detail::g_context = &ctx;
-    auik::ModelDB shortcuts;
+    auik::model_db shortcuts;
     ACUL_ASSERT(auik::setup_shortcut_model(&shortcuts));
     {
-        auik::Theme large, normal, padded;
+        auik::theme large, normal, padded;
         large.add_style(AUIK_STYLE_TAG_TEXTBOX, auik::make_style().text_size(15.f).padding({10, 8, 10, 8}));
         normal.add_style(AUIK_STYLE_TAG_TEXTBOX, auik::make_style().text_size(12.f).padding({8, 6, 8, 6}));
         ctx.theme = &large;
         auto *rescaled = auik::make_drag_float(9810, 10.f);
-        auto measure = [](auik::DragFloat *field) {
+        auto measure = [](auik::drag_float *field) {
             field->invalidate_style();
             field->update_style_invalidated();
             field->invalidate_layout_measure();
@@ -75,7 +78,7 @@ void test_drag_precision()
     check_precision<f32>();
     check_precision<f64>();
     {
-        FormattingDrag<f64> drag;
+        formatting_drag<f64> drag;
         f64 value;
         ACUL_ASSERT(drag.parse("10*2", value) && value == 20);
         ACUL_ASSERT(drag.parse("-(1 + 2*3) / .5", value) && value == -14);

@@ -2,7 +2,7 @@
 
 namespace auik
 {
-    void ScrollData::set_metrics(f32 content, f32 view, amal::axis axis)
+    void scroll_data::set_metrics(f32 content, f32 view, amal::axis axis)
     {
         f32 &stored_content = axis == amal::axis::x ? content_size.x : content_size.y;
         f32 &stored_view = axis == amal::axis::x ? view_size.x : view_size.y;
@@ -15,7 +15,7 @@ namespace auik
         current = current < 0.0f ? 0.0f : (current > maximum ? maximum : current);
     }
 
-    bool ScrollData::scroll_to(f32 value, amal::axis axis)
+    bool scroll_data::scroll_to(f32 value, amal::axis axis)
     {
         f32 &current = axis == amal::axis::x ? content_offset.x : content_offset.y;
         const f32 maximum = max_scroll(axis);

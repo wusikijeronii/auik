@@ -24,9 +24,9 @@ VIRTUAL_VALUES = {
     "--dpi": "dpi",
 }
 STYLE_STATES = {
-    "hover": "StyleState::hover",
-    "active": "StyleState::active",
-    "focus": "StyleState::focus",
+    "hover": "style_state::hover",
+    "active": "style_state::active",
+    "focus": "style_state::focus",
 }
 EXTRA_NAMES = ('align', 'text', 'overflow', 'aspect-ratio')
 DEFAULT_IDS_CSV_NAME = "default_style_tags_id.csv"
@@ -365,7 +365,7 @@ def resolve_calc(tokens: list, variables: dict[str, str]) -> str:
         if token.type == 'tuple': return '(' + resolve_calc(token.arguments, variables) + ')'
         if token.type not in ('number', 'dimension', 'function'):
             raise ValueError('Invalid expression operand')
-        if token.type == 'function' and token.name == 'font': raise ValueError('Font is not a numeric operand')
+        if token.type == 'function' and token.name == 'font': raise ValueError('font is not a numeric operand')
         return resolve_value([token], variables)
     def expression(min_precedence=0):
         nonlocal index
@@ -414,7 +414,7 @@ def resolve_box_side(tokens: list, variables: dict[str, str], ctor: str, side: s
 
 
 def disable_call(*properties: str) -> str:
-    flags = " | ".join(f"detail::StylePropertiesBits::{property}" for property in properties)
+    flags = " | ".join(f"detail::style_property_flags::{property}" for property in properties)
     return f"disable({flags})"
 
 
@@ -481,57 +481,57 @@ def resolve_axis_size(tokens: list, variables: dict[str, str], axis: str) -> str
 def align_flag_for_display(value: str) -> str:
     if value == "disabled": return "0u"
     if value == "block":
-        return "ChildLayoutFlagBits::block"
+        return "child_layout_flags::block"
     if value == "inline":
-        return "ChildLayoutFlagBits::linline"
+        return "child_layout_flags::linline"
     raise ValueError(f"Unsupported display value '{value}'")
 
 
 def align_flag_for_text_align(value: str) -> str:
     if value == "disabled": return "0u"
     if value == "left":
-        return "ChildLayoutFlagBits::hleft"
+        return "child_layout_flags::hleft"
     if value == "center":
-        return "ChildLayoutFlagBits::hcenter"
+        return "child_layout_flags::hcenter"
     if value == "right":
-        return "ChildLayoutFlagBits::aright"
+        return "child_layout_flags::aright"
     raise ValueError(f"Unsupported text-align value '{value}'")
 
 
 def align_flag_for_vertical_align(value: str) -> str:
     if value == "disabled": return "0u"
     if value == "top":
-        return "ChildLayoutFlagBits::top"
+        return "child_layout_flags::top"
     if value == "middle":
-        return "ChildLayoutFlagBits::vcenter"
+        return "child_layout_flags::vcenter"
     if value == "bottom":
-        return "ChildLayoutFlagBits::bottom"
+        return "child_layout_flags::bottom"
     raise ValueError(f"Unsupported layout vertical-align value '{value}'")
 
 
 def text_wrap_for_white_space(value: str) -> str:
     if value in ("nowrap", "disabled"):
-        return "static_cast<TextWrapMode>(0u)"
+        return "static_cast<text_wrap_mode>(0u)"
     if value == "normal":
-        return "static_cast<TextWrapMode>(1u)"
+        return "static_cast<text_wrap_mode>(1u)"
     raise ValueError(f"Unsupported white-space value '{value}'")
 
 
 def text_overflow_for_value(value: str) -> str:
     if value == "ellipsis":
-        return "static_cast<TextOverflowMode>(1u)"
+        return "static_cast<text_overflow_mode>(1u)"
     if value in ("clip", "disabled"):
-        return "static_cast<TextOverflowMode>(0u)"
+        return "static_cast<text_overflow_mode>(0u)"
     raise ValueError(f"Unsupported text-overflow value '{value}'")
 
 
 def overflow_for_value(value: str) -> str:
     modes = {
-        "disabled": "OverflowMode::visible",
-        "visible": "OverflowMode::visible",
-        "hidden": "OverflowMode::hidden",
-        "auto": "OverflowMode::auto_",
-        "scroll": "OverflowMode::scroll",
+        "disabled": "overflow_mode::visible",
+        "visible": "overflow_mode::visible",
+        "hidden": "overflow_mode::hidden",
+        "auto": "overflow_mode::auto_",
+        "scroll": "overflow_mode::scroll",
     }
     if value not in modes:
         raise ValueError(f"Unsupported overflow value '{value}'")
@@ -777,20 +777,20 @@ def extra_calls(style_rule: dict) -> list[str]:
             if value and value != "0u":
                 flags.append(value)
         flag_expr = " | ".join(flags) if flags else "0u"
-        calls.append(f"align_extra(StyleExtraAlign{{static_cast<u32>({flag_expr})}})")
+        calls.append(f"align_extra(style_extra_align{{static_cast<u32>({flag_expr})}})")
     text = extras.get("text")
     if text:
-        wrap = text.get("wrap", "static_cast<TextWrapMode>(0u)")
-        overflow = text.get("overflow", "static_cast<TextOverflowMode>(1u)")
-        calls.append(f"text_extra(StyleExtraText{{{wrap}, {overflow}}})")
+        wrap = text.get("wrap", "static_cast<text_wrap_mode>(0u)")
+        overflow = text.get("overflow", "static_cast<text_overflow_mode>(1u)")
+        calls.append(f"text_extra(style_extra_text{{{wrap}, {overflow}}})")
     overflow = extras.get("overflow")
     if overflow:
-        x = overflow.get("x", "OverflowMode::visible")
-        y = overflow.get("y", "OverflowMode::visible")
-        calls.append(f"overflow_extra(StyleExtraOverflow{{{x}, {y}}})")
+        x = overflow.get("x", "overflow_mode::visible")
+        y = overflow.get("y", "overflow_mode::visible")
+        calls.append(f"overflow_extra(style_extra_overflow{{{x}, {y}}})")
     aspect_ratio = extras.get("aspect_ratio")
     if aspect_ratio:
-        calls.append("aspect_ratio_extra(StyleExtraAspectRatio{AspectRatioMode::preserve})")
+        calls.append("aspect_ratio_extra(style_extra_aspect_ratio{aspect_ratio_mode::preserve})")
     return calls
 
 
@@ -798,19 +798,19 @@ def extra_types(style_rule: dict) -> list[str]:
     extras = style_rule.get("extras", {})
     types: list[str] = []
     if extras.get("align"):
-        types.append("StyleExtraAlign")
+        types.append("style_extra_align")
     if extras.get("text"):
-        types.append("StyleExtraText")
+        types.append("style_extra_text")
     if extras.get("overflow"):
-        types.append("StyleExtraOverflow")
+        types.append("style_extra_overflow")
     if extras.get("aspect_ratio"):
-        types.append("StyleExtraAspectRatio")
+        types.append("style_extra_aspect_ratio")
     return types
 
 
 def extra_storage_size(style_rule: dict) -> str:
     return " + ".join(
-        f"Style::extra_storage_size(sizeof({extra_type}))" for extra_type in extra_types(style_rule)
+        f"style::extra_storage_size(sizeof({extra_type}))" for extra_type in extra_types(style_rule)
     )
 
 
@@ -916,7 +916,7 @@ def write_outputs(output_folder: Path, model: dict) -> None:
 
 namespace auik
 {
-    Theme *create_style_sheet_theme(Font **fonts, f32 dpi);
+    theme *create_style_sheet_theme(font **fonts, f32 dpi);
 } // namespace auik
 """
     )
@@ -933,21 +933,21 @@ namespace auik
 
 namespace auik
 {
-    Theme *create_style_sheet_theme(Font **fonts, f32 dpi)
+    theme *create_style_sheet_theme(font **fonts, f32 dpi)
     {
-        auto *theme = acul::alloc<Theme>();
+        auto *result = acul::alloc<theme>();
 {% for variable in variables %}
         const auto {{ variable.name }} = {{ variable.value }};
-        theme->set_var({{ variable.macro }}, {{ variable.name }});
+        result->set_var({{ variable.macro }}, {{ variable.name }});
 {% endfor %}
 {% for rule in rules %}
         {
             auto style = make_style({{ rule.extra_storage_size }});
             {{ rule.style }};
-            theme->add_style({{ rule.tag_macro }}, acul::move(style){% if rule.state %}, {{ rule.state }}{% endif %});
+            result->add_style({{ rule.tag_macro }}, acul::move(style){% if rule.state %}, {{ rule.state }}{% endif %});
         }
 {% endfor %}
-        return theme;
+        return result;
     }
 } // namespace auik
 """

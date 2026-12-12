@@ -1,13 +1,13 @@
-#include <acul/cstring.hpp>
 #include <acul/algorithm.hpp>
-#include <acul/utility.hpp>
 #include <acul/assert.hpp>
+#include <acul/cstring.hpp>
+#include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/detail/context.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/events.hpp>
-#include <auik/detail/root_registration.hpp>
 #include <auik/detail/gpu_context.hpp>
+#include <auik/detail/root_registration.hpp>
 #include <auik/sound.hpp>
 #include <auik/widgets/containers.hpp>
 #include <auik/widgets/dockspace.hpp>
@@ -20,14 +20,15 @@
 #include <freetype/freetype.h>
 #include "pipelines/stream_data.hpp"
 
+
 namespace auik
 {
     namespace
     {
-        static void __update_root_widgets_layout(Viewport *viewport);
-        static void __update_root_widgets_layout_fast(Viewport *viewport);
+        static void __update_root_widgets_layout(struct viewport *viewport);
+        static void __update_root_widgets_layout_fast(struct viewport *viewport);
 
-        static void sync_plain_viewport(Viewport *viewport)
+        static void sync_plain_viewport(struct viewport *viewport)
         {
             if (!viewport) return;
             const amal::vec4 rect{viewport->rect.offset.x, viewport->rect.offset.y, viewport->rect.size.x,
@@ -36,19 +37,19 @@ namespace auik
             else update_clip_rect(viewport->clip_id, rect);
         }
 
-        static void update_viewport_layout(Viewport *viewport)
+        static void update_viewport_layout(struct viewport *viewport)
         {
             if (!viewport) return;
             sync_viewport(viewport);
             __update_root_widgets_layout(viewport);
         }
 
-        static bool sync_viewport_fast_update(Viewport *viewport, DrawReasonFlags reason);
-        static void record_viewport_draw_commands(Viewport *viewport, DrawReasonFlags reason);
+        static bool sync_viewport_fast_update(struct viewport *viewport, draw_reason_flags reason);
+        static void record_viewport_draw_commands(struct viewport *viewport, draw_reason_flags reason);
 
-        static void sync_viewport_group(Viewport *viewport)
+        static void sync_viewport_group(struct viewport *viewport)
         {
-            auto *group = static_cast<ViewportGroup *>(viewport);
+            auto *group = static_cast<viewport_group *>(viewport);
             if (!group) return;
             amal::rect base = group->rect;
             if (group->top)
@@ -97,9 +98,9 @@ namespace auik
             __update_root_widgets_layout(group);
         }
 
-        static bool sync_viewport_group_fast(Viewport *viewport, DrawReasonFlags reason)
+        static bool sync_viewport_group_fast(struct viewport *viewport, draw_reason_flags reason)
         {
-            auto *group = static_cast<ViewportGroup *>(viewport);
+            auto *group = static_cast<viewport_group *>(viewport);
             if (!group) return false;
             amal::rect base = group->rect;
             if (group->top)
@@ -184,7 +185,7 @@ namespace auik
             return true;
         }
 
-        static bool sync_viewport_fast_update(Viewport *viewport, DrawReasonFlags reason)
+        static bool sync_viewport_fast_update(struct viewport *viewport, draw_reason_flags reason)
         {
             if (!viewport) return false;
             if (viewport->sync_viewport == &sync_viewport_group) return sync_viewport_group_fast(viewport, reason);
@@ -194,13 +195,13 @@ namespace auik
 
         static f32 resolve_root_layout_axis(f32 requested, f32 viewport_size, f32 required)
         {
-            if (is_size_concrete(requested)) return requested;
-            if (is_size_fill(requested)) return viewport_size;
-            if (is_size_fit(requested)) return required;
+            if (size_concrete(requested)) return requested;
+            if (size_fill(requested)) return viewport_size;
+            if (size_fit(requested)) return required;
             return viewport_size > 0.0f ? viewport_size : required;
         }
 
-        static amal::vec2 resolve_root_layout_size(const Widget *widget, const amal::vec4 &viewport_rect)
+        static amal::vec2 resolve_root_layout_size(const widget *widget, const amal::vec4 &viewport_rect)
         {
             const auto requested = widget->style_size();
             const auto required = widget->required_size();
@@ -208,27 +209,27 @@ namespace auik
                     resolve_root_layout_axis(requested.y, viewport_rect.w, required.y)};
         }
 
-        static bool update_root_widget_layout(Widget *widget, Viewport *viewport, const amal::vec4 &layout_rect)
+        static bool update_root_widget_layout(class widget *widget, viewport *viewport, const amal::vec4 &layout_rect)
         {
             if (!widget) return false;
-            ACUL_ASSERT(widget->viewport() && "Root widget viewport is not assigned");
+            ACUL_ASSERT(widget->viewport() && "root widget viewport is not assigned");
             if (widget->viewport() != viewport) return false;
-            ACUL_ASSERT(!widget->parent() && "Root widget must not have a parent");
+            ACUL_ASSERT(!widget->parent() && "root widget must not have a parent");
             widget->update_layout_min_size();
-            const bool is_window = widget->get_rect().id.tag_id == AUIK_TAG_WINDOW;
+            const bool is_window = widget->rect().id.tag_id == AUIK_TAG_WINDOW;
             if (!is_window) widget->set_position({layout_rect.x, layout_rect.y});
             widget->set_layout_size(resolve_root_layout_size(widget, layout_rect));
             widget->update_layout(true);
-            return !is_window && widget->is_visible() && widget->get_depth_zone() == DepthZone::work;
+            return !is_window && widget->visible() && widget->depth_zone() == depth_zone::work;
         }
 
-        static void __update_root_widgets_layout(Viewport *viewport)
+        static void __update_root_widgets_layout(struct viewport *viewport)
         {
             auto &ctx = detail::get_context();
             const auto viewport_rect = get_viewport_rect(viewport);
             amal::vec4 layout_rect = viewport_rect;
             f32 consumed_h = 0.0f;
-            for (Widget *widget : ctx.widget_tree)
+            for (class widget *widget : ctx.widget_tree)
             {
                 if (!widget || widget->parent()) continue;
                 if (!update_root_widget_layout(widget, viewport, layout_rect)) continue;
@@ -244,29 +245,29 @@ namespace auik
             }
         }
 
-        static bool update_widget_layout_fast(Widget *widget, Viewport *viewport, const amal::vec4 &layout_rect)
+        static bool update_widget_layout_fast(class widget *widget, viewport *viewport, const amal::vec4 &layout_rect)
         {
             if (!widget) return false;
-            ACUL_ASSERT(widget->viewport() && "Root widget viewport is not assigned");
+            ACUL_ASSERT(widget->viewport() && "root widget viewport is not assigned");
             if (widget->viewport() != viewport) return false;
             if (widget->parent()) return false;
 
-            const bool is_window = widget->get_rect().id.tag_id == AUIK_TAG_WINDOW;
+            const bool is_window = widget->rect().id.tag_id == AUIK_TAG_WINDOW;
             const amal::vec2 next_pos = is_window ? widget->position() : amal::vec2{layout_rect.x, layout_rect.y};
             const amal::vec2 next_size = resolve_root_layout_size(widget, layout_rect);
             widget->set_position(next_pos);
             widget->set_layout_size(next_size);
             widget->update_layout(true);
-            return !is_window && widget->is_visible() && widget->get_depth_zone() == DepthZone::work;
+            return !is_window && widget->visible() && widget->depth_zone() == depth_zone::work;
         }
 
-        static void __update_root_widgets_layout_fast(Viewport *viewport)
+        static void __update_root_widgets_layout_fast(struct viewport *viewport)
         {
             auto &ctx = detail::get_context();
             const auto viewport_rect = get_viewport_rect(viewport);
             amal::vec4 layout_rect = viewport_rect;
             f32 consumed_h = 0.0f;
-            for (Widget *widget : ctx.widget_tree)
+            for (class widget *widget : ctx.widget_tree)
             {
                 if (!widget) continue;
                 if (widget->parent()) continue;
@@ -283,21 +284,21 @@ namespace auik
             }
         }
 
-        static bool viewport_tree_contains(Viewport *root, Viewport *target)
+        static bool viewport_tree_contains(viewport *root, viewport *target)
         {
             if (!root || !target) return false;
             if (root == target) return true;
             if (root->sync_viewport != &sync_viewport_group) return false;
 
-            auto *group = static_cast<ViewportGroup *>(root);
+            auto *group = static_cast<viewport_group *>(root);
             return viewport_tree_contains(group->top, target) || viewport_tree_contains(group->bottom, target) ||
                    viewport_tree_contains(group->left, target) || viewport_tree_contains(group->right, target);
         }
 
-        static void record_viewport_draw_commands(Viewport *viewport, DrawReasonFlags reason)
+        static void record_viewport_draw_commands(struct viewport *viewport, draw_reason_flags reason)
         {
             if (!viewport) return;
-            for (Widget *widget : detail::get_context().widget_tree)
+            for (class widget *widget : detail::get_context().widget_tree)
             {
                 if (!widget) continue;
                 if (widget->viewport() != viewport) continue;
@@ -305,12 +306,12 @@ namespace auik
             }
         }
 
-        static void record_viewport_tree_draw_commands(Viewport *viewport, DrawReasonFlags reason)
+        static void record_viewport_tree_draw_commands(struct viewport *viewport, draw_reason_flags reason)
         {
             if (!viewport) return;
             if (viewport->sync_viewport == &sync_viewport_group)
             {
-                auto *group = static_cast<ViewportGroup *>(viewport);
+                auto *group = static_cast<viewport_group *>(viewport);
                 record_viewport_tree_draw_commands(group->top, reason);
                 record_viewport_tree_draw_commands(group->bottom, reason);
                 record_viewport_tree_draw_commands(group->left, reason);
@@ -319,23 +320,23 @@ namespace auik
             record_viewport_draw_commands(viewport, reason);
         }
 
-        static void compact_delayed_tasks(detail::Context &ctx)
+        static void compact_delayed_tasks(detail::context &ctx)
         {
             for (size_t i = 0; i < ctx.delayed_tasks.size();)
             {
                 if (ctx.delayed_tasks[i].fn) ++i;
                 else ctx.delayed_tasks.erase(ctx.delayed_tasks.begin() + i);
             }
-            if (ctx.delayed_tasks.empty()) ctx.dirty_flags &= ~DirtyFlagBits::delayed_tasks;
-            else ctx.dirty_flags |= DirtyFlagBits::delayed_tasks;
+            if (ctx.delayed_tasks.empty()) ctx.dirty_flags &= ~dirty_flags::delayed_tasks;
+            else ctx.dirty_flags |= dirty_flags::delayed_tasks;
         }
 
-        static void clear_all_streams(detail::Context &ctx)
+        static void clear_all_streams(detail::context &ctx)
         {
             for (u32 stream_id = 0; stream_id < ctx.streams.stream_count; ++stream_id)
             {
                 auto &stream = ctx.streams.attached_streams[stream_id];
-                auto *state = static_cast<detail::StreamSyncState *>(stream.runtime_data);
+                auto *state = static_cast<detail::stream_sync_state *>(stream.runtime_data);
                 const bool can_skip_clear =
                     state && state->buffer_versions && stream.draw_sizes && state->master_id < ctx.frames_in_flight &&
                     stream.draw_sizes[ctx.frame_id] == 0 && stream.draw_sizes[state->master_id] == 0 &&
@@ -345,21 +346,21 @@ namespace auik
             }
         }
 
-        // DrawDataID values index a stream, so they become stale as soon as that stream is cleared.
-        static void reset_all_draw_records(detail::Context &ctx)
+        // draw_data_id values index a stream, so they become stale as soon as that stream is cleared.
+        static void reset_all_draw_records(detail::context &ctx)
         {
-            for (Widget *widget : ctx.widget_tree)
+            for (class widget *widget : ctx.widget_tree)
                 if (widget) widget->reset_draw_records();
-            for (Widget *widget : ctx.transient_cache)
+            for (class widget *widget : ctx.transient_cache)
                 if (widget) widget->reset_draw_records();
         }
 
-        static void destroy_cached_images(detail::Context &ctx)
+        static void destroy_cached_images(detail::context &ctx)
         {
-            acul::vector<Image *> owned_images;
+            acul::vector<image *> owned_images;
             for (auto it = ctx.image_cache.begin(); it != ctx.image_cache.end(); ++it)
             {
-                Image *image = it->second;
+                image *image = it->second;
                 if (!image) continue;
 
                 bool already_added = false;
@@ -379,14 +380,14 @@ namespace auik
         static void reset_clip_rect_records()
         {
             auto &ctx = detail::get_context();
-            for (Viewport *viewport : ctx.viewports)
+            for (struct viewport *viewport : ctx.viewports)
                 if (viewport) viewport->clip_id = 0xFFFFu;
-            for (Widget *widget : ctx.widget_tree)
+            for (class widget *widget : ctx.widget_tree)
             {
                 if (!widget) continue;
                 widget->reset_clip_rect_records();
             }
-            for (Widget *widget : ctx.transient_cache)
+            for (class widget *widget : ctx.transient_cache)
             {
                 if (!widget) continue;
                 widget->reset_clip_rect_records();
@@ -399,19 +400,19 @@ namespace auik
         static void rebuild_clip_rect_records()
         {
             auto &ctx = detail::get_context();
-            for (Widget *widget : ctx.widget_tree)
+            for (class widget *widget : ctx.widget_tree)
             {
                 if (!widget) continue;
                 widget->rebuild_clip_rects();
             }
-            for (Widget *widget : ctx.transient_cache)
+            for (class widget *widget : ctx.transient_cache)
             {
                 if (!widget) continue;
                 widget->rebuild_clip_rects();
             }
         }
 
-        static void release_viewport_tree(Viewport *viewport)
+        static void release_viewport_tree(struct viewport *viewport)
         {
             if (!viewport) return;
             if (detail::g_context)
@@ -426,7 +427,7 @@ namespace auik
             }
             if (viewport->sync_viewport == &sync_viewport_group)
             {
-                auto *group = static_cast<ViewportGroup *>(viewport);
+                auto *group = static_cast<viewport_group *>(viewport);
                 release_viewport_tree(group->top);
                 release_viewport_tree(group->bottom);
                 release_viewport_tree(group->left);
@@ -442,22 +443,22 @@ namespace auik
 
     namespace detail
     {
-        static inline Window *as_counted_root_window(Widget *widget)
+        static inline window *as_counted_root_window(class widget *widget)
         {
             if (!widget || widget->parent()) return nullptr;
-            if (widget->get_rect().id.tag_id != AUIK_TAG_WINDOW) return nullptr;
-            auto *window = static_cast<Window *>(widget);
-            if (window->window_flags & WindowFlagBits::docked) return nullptr;
+            if (widget->rect().id.tag_id != AUIK_TAG_WINDOW) return nullptr;
+            auto *window = static_cast<class window *>(widget);
+            if (window->window_flags & window_flags::docked) return nullptr;
             return window;
         }
 
-        void setup_root_window(Widget *widget)
+        void setup_root_window(class widget *widget)
         {
             if (!as_counted_root_window(widget)) return;
             ++get_context().root_window_count;
         }
 
-        void teardown_root_window(Widget *widget)
+        void teardown_root_window(class widget *widget)
         {
             if (!as_counted_root_window(widget)) return;
             auto &count = get_context().root_window_count;
@@ -467,19 +468,19 @@ namespace auik
 
     namespace detail
     {
-        Context *g_context = nullptr;
+        context *g_context = nullptr;
 
         AUIK_EXPORT u64 schedule_delayed_task_fn(u64 owner_id, f64 due_time, acul::unique_function<void()> fn)
         {
             auto &ctx = detail::get_context();
             compact_delayed_tasks(ctx);
-            detail::DelayedHostTask task{};
+            detail::delayed_host_task task{};
             task.id = ctx.next_delayed_task_id++;
             task.owner_id = owner_id;
             task.due_time = due_time;
             task.fn = acul::move(fn);
             ctx.delayed_tasks.push_back(acul::move(task));
-            ctx.dirty_flags |= DirtyFlagBits::delayed_tasks;
+            ctx.dirty_flags |= dirty_flags::delayed_tasks;
             mark_host_refresh_request();
             return ctx.delayed_tasks.back().id;
         }
@@ -489,18 +490,18 @@ namespace auik
     AUIK_EXPORT u32 get_default_streams_pipelines_count() { return 4; }
     AUIK_EXPORT u32 get_default_streams_count() { return 5; }
 
-    bool init_library(const CreateInfo &create_info)
+    bool init_library(const create_info &create_info)
     {
         if (detail::g_context) destroy_library();
-        detail::g_context = acul::alloc<detail::Context>();
+        detail::g_context = acul::alloc<detail::context>();
         auto &ctx = detail::get_context();
         ctx.image_cache.clear();
         ctx.transient_cache.clear();
         ctx.streams.attached_streams = create_info.streams;
         ctx.streams.stream_count = create_info.streams_count;
         const u32 default_streams_count = get_default_streams_count();
-        ctx.streams.default_streams = acul::alloc_n<DrawStream *>(default_streams_count);
-        acul::memset(ctx.streams.default_streams, 0, sizeof(DrawStream *) * default_streams_count);
+        ctx.streams.default_streams = acul::alloc_n<draw_stream *>(default_streams_count);
+        acul::memset(ctx.streams.default_streams, 0, sizeof(draw_stream *) * default_streams_count);
         ctx.window_ctx = create_info.window_ctx;
         ctx.gpu_ctx = create_info.gpu_ctx;
         if (FT_Init_FreeType(&ctx.ft_library) != 0)
@@ -531,7 +532,7 @@ namespace auik
         io.drag_key_flags = {};
         io.mouse_down = false;
         auto &frame_cache = ctx.frame_cache;
-        frame_cache.changes = detail::FrameChangesBits::none;
+        frame_cache.changes = detail::frame_change_flags::none;
         frame_cache.drag_widget_id = 0;
         frame_cache.drag_delta = {0.0f, 0.0f};
         frame_cache.scroll_delta = {0.0f, 0.0f};
@@ -549,7 +550,7 @@ namespace auik
         detail::construct_window_backend(ctx.window_ctx);
         ctx.sound_ctx = create_info.sound_ctx ? create_info.sound_ctx : get_default_sound_context();
         init_sound_system(ctx.sound_ctx);
-        ctx.dirty_flags = DirtyFlagBits::redraw | DirtyFlagBits::layout;
+        ctx.dirty_flags = dirty_flags::redraw | dirty_flags::layout;
         detail::construct_shared_buffer_sync_state(ctx.shared_sync_state[AUIK_SYNC_CLIP_RECT], ctx.frames_in_flight);
         detail::construct_shared_buffer_sync_state(ctx.shared_sync_state[AUIK_SYNC_HIT_RECT], ctx.frames_in_flight);
         if (detail::create_gpu_resources(ctx.gpu_ctx)) return true;
@@ -560,7 +561,7 @@ namespace auik
     void destroy_library()
     {
         if (!detail::g_context) return;
-        detail::g_context->dirty_flags |= DirtyFlagBits::destroying;
+        detail::g_context->dirty_flags |= dirty_flags::destroying;
         cancel_all_delayed_tasks();
         detail::g_context->disposal_queue.discard();
         for (auto *widget : detail::g_context->widget_tree) detail::dismiss_owned_windows(widget);
@@ -598,10 +599,10 @@ namespace auik
         detail::g_context = nullptr;
     }
 
-    void update_root_widgets_layout(Viewport *viewport)
+    void update_root_widgets_layout(struct viewport *viewport)
     {
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::redraw;
+        ctx.dirty_flags |= dirty_flags::redraw;
         __update_root_widgets_layout(viewport);
     }
 
@@ -620,7 +621,7 @@ namespace auik
         }
     }
 
-    static void record_all_viewports_draw_commands(DrawReasonFlags reason)
+    static void record_all_viewports_draw_commands(draw_reason_flags reason)
     {
         auto &ctx = detail::get_context();
         if (!ctx.main_viewport) return;
@@ -632,7 +633,7 @@ namespace auik
             record_viewport_tree_draw_commands(viewport, reason);
         }
         for (auto *widget : ctx.transient_cache)
-            if (widget && widget->is_visible()) widget->update_draw_commands(reason | DrawReasonBits::transient);
+            if (widget && widget->visible()) widget->update_draw_commands(reason | draw_reason_flags::transient);
     }
 
     static bool record_fast_update_commands();
@@ -640,65 +641,65 @@ namespace auik
     void invalidate_styles()
     {
         auto &ctx = detail::get_context();
-        for (Widget *widget : ctx.widget_tree)
+        for (class widget *widget : ctx.widget_tree)
             if (widget) widget->invalidate_style();
-        for (Widget *widget : ctx.transient_cache)
+        for (class widget *widget : ctx.transient_cache)
             if (widget) widget->invalidate_style();
         detail::mark_styles_dirty();
         update_styles();
     }
 
-    static void update_widget_style(Widget *widget)
+    static void update_widget_style(class widget *widget)
     {
         if (!widget) return;
         auto &ctx = detail::get_context();
-        if (widget->is_attached())
+        if (widget->attached())
         {
             const auto it = ctx.id_map.find(widget->id());
             if (it == ctx.id_map.end() || it->second != widget) return;
         }
-        else if (!widget->is_transient()) return;
+        else if (!widget->transient()) return;
         widget->update_style_invalidated();
     }
 
     void update_styles()
     {
         auto &ctx = detail::get_context();
-        if (!(ctx.dirty_flags & DirtyFlagBits::styles)) return;
+        if (!(ctx.dirty_flags & dirty_flags::styles)) return;
         for (const auto &entry : ctx.id_map) update_widget_style(entry.second);
-        for (Widget *widget : ctx.transient_cache)
-            if (widget && !widget->is_attached()) update_widget_style(widget);
-        ctx.dirty_flags &= ~DirtyFlagBits::styles;
-        ctx.dirty_flags &= ~DirtyFlagBits::fast_update;
+        for (class widget *widget : ctx.transient_cache)
+            if (widget && !widget->attached()) update_widget_style(widget);
+        ctx.dirty_flags &= ~dirty_flags::styles;
+        ctx.dirty_flags &= ~dirty_flags::fast_update;
     }
 
     void record_layout_commands()
     {
         auto &ctx = detail::get_context();
         if (!(ctx.dirty_flags & detail::layout_dirty_mask)) return;
-        const bool use_fast_path = ctx.dirty_flags & DirtyFlagBits::fast_update;
+        const bool use_fast_path = ctx.dirty_flags & dirty_flags::fast_update;
         if (use_fast_path)
         {
             record_fast_update_commands();
             return;
         }
-        const bool need_hit_rect_draw = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
+        const bool need_hit_rect_draw = ctx.dirty_flags & dirty_flags::hit_rect_draw;
 
         sync_hit_rect_cache();
         ACUL_ASSERT(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
-               "record_layout_commands() started with stale current-frame hit rect cache");
-        ctx.dirty_flags |= DirtyFlagBits::hit_rect_draw;
+                    "record_layout_commands() started with stale current-frame hit rect cache");
+        ctx.dirty_flags |= dirty_flags::hit_rect_draw;
         reset_clip_rect_records();
         reset_all_draw_records(ctx);
         clear_all_streams(ctx);
         update_all_viewports_layout();
         rebuild_clip_rect_records();
-        record_all_viewports_draw_commands(DrawReasonBits::layout | DrawReasonBits::record);
+        record_all_viewports_draw_commands(draw_reason_flags::layout | draw_reason_flags::record);
         detail::unmark_layout_dirty();
-        if (need_hit_rect_draw || (ctx.dirty_flags & DirtyFlagBits::hit_rect_draw))
+        if (need_hit_rect_draw || (ctx.dirty_flags & dirty_flags::hit_rect_draw))
         {
-            ctx.dirty_flags &= ~DirtyFlagBits::hit_rect_draw;
-            ctx.dirty_flags |= DirtyFlagBits::hit_rect_sync;
+            ctx.dirty_flags &= ~dirty_flags::hit_rect_draw;
+            ctx.dirty_flags |= dirty_flags::hit_rect_sync;
         }
     }
 
@@ -707,52 +708,52 @@ namespace auik
         auto &ctx = detail::get_context();
         if (!ctx.main_viewport) return false;
 
-        const bool need_hit_rect_draw = ctx.dirty_flags & DirtyFlagBits::hit_rect_draw;
+        const bool need_hit_rect_draw = ctx.dirty_flags & dirty_flags::hit_rect_draw;
         sync_hit_rect_cache();
 
         const amal::vec2 display = get_display_size();
         ctx.main_viewport->rect = {{0.0f, 0.0f}, display};
-        if (!sync_viewport_fast_update(ctx.main_viewport, DrawReasonBits::layout))
+        if (!sync_viewport_fast_update(ctx.main_viewport, draw_reason_flags::layout))
         {
             __update_root_widgets_layout_fast(ctx.main_viewport);
-            record_viewport_draw_commands(ctx.main_viewport, DrawReasonBits::layout);
+            record_viewport_draw_commands(ctx.main_viewport, draw_reason_flags::layout);
         }
         for (auto *viewport : ctx.viewports)
         {
             if (!viewport || viewport == ctx.main_viewport) continue;
             if (viewport_tree_contains(ctx.main_viewport, viewport)) continue;
-            if (!sync_viewport_fast_update(viewport, DrawReasonBits::layout))
+            if (!sync_viewport_fast_update(viewport, draw_reason_flags::layout))
             {
                 __update_root_widgets_layout_fast(viewport);
-                record_viewport_draw_commands(viewport, DrawReasonBits::layout);
+                record_viewport_draw_commands(viewport, draw_reason_flags::layout);
             }
         }
 
         detail::unmark_layout_dirty();
-        ctx.dirty_flags |= DirtyFlagBits::redraw;
+        ctx.dirty_flags |= dirty_flags::redraw;
         if (need_hit_rect_draw)
         {
-            ctx.dirty_flags &= ~DirtyFlagBits::hit_rect_draw;
-            ctx.dirty_flags |= DirtyFlagBits::hit_rect_sync;
+            ctx.dirty_flags &= ~dirty_flags::hit_rect_draw;
+            ctx.dirty_flags |= dirty_flags::hit_rect_sync;
         }
         return true;
     }
 
-    Viewport *make_viewport()
+    viewport *make_viewport()
     {
-        auto *viewport = acul::alloc<Viewport>();
+        auto *viewport = acul::alloc<struct viewport>();
         viewport->sync_viewport = &sync_plain_viewport;
         return viewport;
     }
 
-    ViewportGroup *make_viewport_group()
+    viewport_group *make_viewport_group()
     {
-        auto *viewport = acul::alloc<ViewportGroup>();
+        auto *viewport = acul::alloc<viewport_group>();
         viewport->sync_viewport = &sync_viewport_group;
         return viewport;
     }
 
-    void add_viewport(Viewport *viewport)
+    void add_viewport(struct viewport *viewport)
     {
         if (!viewport) return;
         auto &viewports = detail::get_context().viewports;
@@ -761,7 +762,7 @@ namespace auik
         viewports.push_back(viewport);
     }
 
-    bool destroy_viewport(Viewport *viewport)
+    bool destroy_viewport(struct viewport *viewport)
     {
         if (!viewport) return false;
         auto &ctx = detail::get_context();
@@ -776,20 +777,20 @@ namespace auik
         return false;
     }
 
-    bool destroy_viewport_group(ViewportGroup *viewport) { return destroy_viewport(viewport); }
+    bool destroy_viewport_group(viewport_group *viewport) { return destroy_viewport(viewport); }
 
-    amal::vec4 get_widget_viewport_rect(const Widget *widget)
+    amal::vec4 get_widget_viewport_rect(const widget *widget)
     {
         return get_viewport_rect(widget ? widget->viewport() : get_main_viewport());
     }
 
-    void set_main_viewport(Viewport *viewport)
+    void set_main_viewport(struct viewport *viewport)
     {
         detail::get_context().main_viewport = viewport;
         add_viewport(viewport);
     }
 
-    void sync_viewport(Viewport *viewport)
+    void sync_viewport(struct viewport *viewport)
     {
         if (!viewport) return;
         if (viewport->sync_viewport) viewport->sync_viewport(viewport);
@@ -800,40 +801,41 @@ namespace auik
     {
         auto &ctx = detail::get_context();
         if (ctx.dirty_flags & detail::layout_update_dirty_mask) return;
-        ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_draw;
+        ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_draw;
         sync_hit_rect_cache();
         ACUL_ASSERT(detail::is_hit_rects_frame_synced(ctx.frame_id) &&
-               "redraw_all_commands() started with stale current-frame hit rect cache");
+                    "redraw_all_commands() started with stale current-frame hit rect cache");
         reset_clip_rect_records();
         reset_all_draw_records(ctx);
         clear_all_streams(ctx);
         rebuild_clip_rect_records();
-        for (Widget *widget : ctx.widget_tree)
-            widget->update_draw_commands(DrawReasonBits::full_redraw | DrawReasonBits::record);
+        for (class widget *widget : ctx.widget_tree)
+            widget->update_draw_commands(draw_reason_flags::full_redraw | draw_reason_flags::record);
         for (auto *widget : ctx.transient_cache)
-            if (widget && widget->is_visible())
-                widget->update_draw_commands(DrawReasonBits::full_redraw | DrawReasonBits::record | DrawReasonBits::transient);
+            if (widget && widget->visible())
+                widget->update_draw_commands(draw_reason_flags::full_redraw | draw_reason_flags::record |
+                                             draw_reason_flags::transient);
 
-        ctx.dirty_flags &= ~DirtyFlagBits::hit_rect_draw;
-        ctx.dirty_flags |= DirtyFlagBits::hit_rect_sync;
+        ctx.dirty_flags &= ~dirty_flags::hit_rect_draw;
+        ctx.dirty_flags |= dirty_flags::hit_rect_sync;
     }
 
     AUIK_EXPORT void sync_clip_rect_cache()
     {
         auto &ctx = detail::get_context();
-        auto &state = detail::get_clip_rects_sync_state();
+        auto &state = detail::clip_rects_sync_state();
         const u32 frame_id = ctx.frame_id;
         ACUL_ASSERT(state.buffer_versions && ctx.frame_id < ctx.frames_in_flight);
         if (state.buffer_versions[frame_id] == state.master_version)
         {
-            if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::clip_rect;
+            if (state.invalidation_count == 0) ctx.dirty_flags &= ~dirty_flags::clip_rect;
             return;
         }
         copy_clip_rects_frame(ctx.gpu_ctx, frame_id, state.master_id);
         state.buffer_versions[frame_id] = state.master_version;
         if (state.invalidation_count > 0) --state.invalidation_count;
         if (state.invalidation_count == 0) state.stage_version = state.master_version;
-        if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::clip_rect;
+        if (state.invalidation_count == 0) ctx.dirty_flags &= ~dirty_flags::clip_rect;
     }
 
     AUIK_EXPORT void sync_draw_streams()
@@ -843,11 +845,11 @@ namespace auik
         for (u32 i = 0; i < ctx.streams.stream_count; ++i)
         {
             auto &stream = ctx.streams.attached_streams[i];
-            if (!(stream.flags & StreamFlagBits::invalidate)) continue;
+            if (!(stream.flags & stream_flags::invalidate)) continue;
             if (stream.sync_stream) stream.sync_stream(&stream, ctx.frame_id);
-            is_any_stream_invalidated = is_any_stream_invalidated || stream.flags & StreamFlagBits::invalidate;
+            is_any_stream_invalidated = is_any_stream_invalidated || stream.flags & stream_flags::invalidate;
         }
-        if (!is_any_stream_invalidated) ctx.dirty_flags &= ~DirtyFlagBits::streams;
+        if (!is_any_stream_invalidated) ctx.dirty_flags &= ~dirty_flags::streams;
     }
 
     AUIK_EXPORT void sync_hit_rect_cache()
@@ -860,22 +862,22 @@ namespace auik
         const u32 frame_id = ctx.frame_id;
         if (state.buffer_versions[frame_id] == state.master_version)
         {
-            if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::hit_rect_sync;
+            if (state.invalidation_count == 0) ctx.dirty_flags &= ~dirty_flags::hit_rect_sync;
             return;
         }
         copy_hit_rects_frame(gpu, frame_id, state.master_id);
         state.buffer_versions[frame_id] = state.master_version;
         if (state.invalidation_count > 0) --state.invalidation_count;
         if (state.invalidation_count == 0) state.stage_version = state.master_version;
-        if (state.invalidation_count == 0) ctx.dirty_flags &= ~DirtyFlagBits::hit_rect_sync;
+        if (state.invalidation_count == 0) ctx.dirty_flags &= ~dirty_flags::hit_rect_sync;
     }
 
-    AUIK_EXPORT void add_widget_to_root(Widget *widget, DepthZone zone)
+    AUIK_EXPORT void add_widget_to_root(class widget *widget, depth_zone zone)
     {
         ACUL_ASSERT(widget && "widget is null");
-        ACUL_ASSERT(widget->parent() == nullptr && "Root widget must not have a parent");
+        ACUL_ASSERT(widget->parent() == nullptr && "root widget must not have a parent");
         auto &ctx = detail::get_context();
-        ACUL_ENSURE(widget->viewport() && "Root widget viewport is not assigned");
+        ACUL_ENSURE(widget->viewport() && "root widget viewport is not assigned");
         widget->set_depth_zone(zone);
         ctx.widget_tree.push_back(widget);
         detail::register_root_widget(widget, zone);
@@ -884,24 +886,24 @@ namespace auik
         detail::update_registered_depth(widget);
     }
 
-    AUIK_EXPORT void mark_widget_attached_to_tree(Widget *widget)
+    AUIK_EXPORT void mark_widget_attached_to_tree(class widget *widget)
     {
-        if (!widget || !widget->is_attached()) return;
-        ACUL_ENSURE(!widget->parent() && "Dynamically attached widget must be a root widget");
+        if (!widget || !widget->attached()) return;
+        ACUL_ENSURE(!widget->parent() && "dynamically attached widget must be a root widget");
         auto &ctx = detail::get_context();
-        if (ctx.dirty_flags & DirtyFlagBits::destroying) return;
+        if (ctx.dirty_flags & dirty_flags::destroying) return;
 
         widget->invalidate_layout_measure();
         widget->reset_external_draw_cull_state();
         auto *viewport = widget->viewport();
-        ACUL_ENSURE(viewport && "Root widget viewport is not assigned");
+        ACUL_ENSURE(viewport && "root widget viewport is not assigned");
 
         const amal::vec4 viewport_rect = get_viewport_rect(viewport);
         update_root_widget_layout(widget, viewport, viewport_rect);
 
         bool viewport_changed = false;
-        if (viewport != get_main_viewport() && viewport->fit_content &&
-            widget->get_rect().id.tag_id != AUIK_TAG_WINDOW && widget->is_visible())
+        if (viewport != get_main_viewport() && viewport->fit_content && widget->rect().id.tag_id != AUIK_TAG_WINDOW &&
+            widget->visible())
         {
             const amal::rect widget_rect = widget->bounds();
             const amal::vec2 content_extent{
@@ -914,15 +916,15 @@ namespace auik
 
         if (viewport_changed)
         {
-            // A fitted viewport participates in its parent viewport layout. Re-run the regular layout cycle so
+            // A fitted viewport participates in its parent viewport layout. re-run the regular layout cycle so
             // dependent viewports and their root widgets are adapted together.
-            ctx.dirty_flags |= DirtyFlagBits::layout | DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::layout | dirty_flags::redraw | dirty_flags::hit_rect_update;
         }
         else
         {
             widget->rebuild_clip_rects();
-            widget->update_draw_commands(DrawReasonBits::layout | DrawReasonBits::record);
-            ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            widget->update_draw_commands(draw_reason_flags::layout | draw_reason_flags::record);
+            ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         }
         mark_host_refresh_request();
     }
@@ -931,22 +933,22 @@ namespace auik
     {
         auto &ctx = detail::get_context();
         bool changed = false;
-        for (Widget *widget : ctx.widget_tree)
+        for (class widget *widget : ctx.widget_tree)
             if (widget) changed |= widget->update_locale();
-        for (Widget *widget : ctx.transient_cache)
+        for (class widget *widget : ctx.transient_cache)
             if (widget) changed |= widget->update_locale();
-        if (changed) ctx.dirty_flags |= DirtyFlagBits::layout | DirtyFlagBits::redraw;
+        if (changed) ctx.dirty_flags |= dirty_flags::layout | dirty_flags::redraw;
         mark_host_refresh_request();
     }
 
-    AUIK_EXPORT bool remove_widget_from_root_unsync(Widget *widget)
+    AUIK_EXPORT bool remove_widget_from_root_unsync(class widget *widget)
     {
         if (!widget || widget->parent()) return false;
         auto &ctx = detail::get_context();
         for (size_t i = 0; i < ctx.widget_tree.size(); ++i)
         {
             if (ctx.widget_tree[i] != widget) continue;
-            if (widget->is_attached()) widget->on_detach();
+            if (widget->attached()) widget->on_detach();
             ctx.widget_tree.erase(ctx.widget_tree.begin() + i);
             detail::unregister_root_widget(widget);
             if (ctx.focus_id && ctx.id_map.find(ctx.focus_id) == ctx.id_map.end()) ctx.focus_id = 0u;
@@ -974,10 +976,10 @@ namespace auik
         return it != ctx.id_map.end() ? remove_widget_from_root_unsync(it->second) : false;
     }
 
-    AUIK_EXPORT bool remove_widget(Widget *widget)
+    AUIK_EXPORT bool remove_widget(class widget *widget)
     {
         if (!remove_widget_from_root_unsync(widget)) return false;
-        widget->invalidate_draw_commands(DrawReasonBits::layout);
+        widget->invalidate_draw_commands(draw_reason_flags::layout);
         acul::release(widget);
         return true;
     }
@@ -995,7 +997,7 @@ namespace auik
         if (!id) return false;
         auto &ctx = detail::get_context();
         const auto it = ctx.id_map.find(id);
-        if (it == ctx.id_map.end() || !it->second || !it->second->is_visible()) return false;
+        if (it == ctx.id_map.end() || !it->second || !it->second->visible()) return false;
         it->second->unset_visible();
         it->second->sync_widget_flags();
         return true;
@@ -1006,42 +1008,42 @@ namespace auik
         if (!id) return false;
         auto &ctx = detail::get_context();
         const auto it = ctx.id_map.find(id);
-        if (it == ctx.id_map.end() || !it->second || it->second->is_visible()) return false;
+        if (it == ctx.id_map.end() || !it->second || it->second->visible()) return false;
         it->second->set_visible();
         it->second->sync_widget_flags();
         return true;
     }
 
-    AUIK_EXPORT void push_widget_to_transient_cache(Widget *widget)
+    AUIK_EXPORT void push_widget_to_transient_cache(class widget *widget)
     {
         ACUL_ASSERT(widget && "widget is null");
-        if (widget->is_transient()) return;
+        if (widget->transient()) return;
         auto &ctx = detail::get_context();
         ctx.transient_cache.push_back(widget);
-        detail::WidgetStateAccess::set_transient(widget, true);
+        detail::widget_state_access::set_transient(widget, true);
     }
 
-    AUIK_EXPORT bool erase_widget_from_transient_cache(Widget *widget)
+    AUIK_EXPORT bool erase_widget_from_transient_cache(class widget *widget)
     {
         ACUL_ASSERT(widget && "widget is null");
-        if (!widget->is_transient()) return false;
+        if (!widget->transient()) return false;
         auto &transient_cache = detail::get_context().transient_cache;
         auto it = acul::find(transient_cache.begin(), transient_cache.end(), widget);
         if (it == transient_cache.end()) return false;
         transient_cache.erase(it);
 
-        if (detail::get_context().dirty_flags & DirtyFlagBits::destroying)
+        if (detail::get_context().dirty_flags & dirty_flags::destroying)
         {
-            // Destruction only needs to sever the cache reference. Invalidating an attached transient widget here
+            // destruction only needs to sever the cache reference. invalidating an attached transient widget here
             // would issue draw work while the widget tree and the resolved theme pool are being torn down.
-            detail::WidgetStateAccess::set_transient(widget, false);
+            detail::widget_state_access::set_transient(widget, false);
             return true;
         }
 
-        if (widget->is_attached()) widget->invalidate_draw_commands(DrawReasonBits::external);
-        widget->invalidate_draw_commands(DrawReasonBits::transient);
-        detail::WidgetStateAccess::set_transient(widget, false);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        if (widget->attached()) widget->invalidate_draw_commands(draw_reason_flags::external);
+        widget->invalidate_draw_commands(draw_reason_flags::transient);
+        detail::widget_state_access::set_transient(widget, false);
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         return true;
     }
 

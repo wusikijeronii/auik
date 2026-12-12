@@ -1,9 +1,10 @@
 #pragma once
+
 #include <auik/auik.hpp>
 
-namespace auik_test
+namespace test
 {
-    inline bool is_in_focus_chain(const auik::Widget *widget)
+    inline bool is_in_focus_chain(const auik::widget *widget)
     {
         if (!widget) return false;
         const auto &ctx = auik::detail::get_context();
@@ -13,4 +14,4 @@ namespace auik_test
             if (node == widget) return true;
         return false;
     }
-}
+} // namespace test

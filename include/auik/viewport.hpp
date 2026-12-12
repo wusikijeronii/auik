@@ -6,10 +6,10 @@
 
 namespace auik
 {
-    struct Viewport;
-    using PFN_sync_viewport = void (*)(Viewport *);
+    struct viewport;
+    using PFN_sync_viewport = void (*)(viewport *);
 
-    struct Viewport
+    struct viewport
     {
         amal::rect rect{};
         u16 clip_id = 0xFFFFu;
@@ -18,11 +18,11 @@ namespace auik
         bool fit_content = true;
     };
 
-    struct ViewportGroup final : Viewport
+    struct viewport_group final : viewport
     {
-        Viewport *left = nullptr;
-        Viewport *right = nullptr;
-        Viewport *top = nullptr;
-        Viewport *bottom = nullptr;
+        viewport *left = nullptr;
+        viewport *right = nullptr;
+        viewport *top = nullptr;
+        viewport *bottom = nullptr;
     };
 } // namespace auik

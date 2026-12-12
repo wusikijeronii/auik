@@ -9,45 +9,45 @@
 
 namespace auik
 {
-    class Separator : public Widget
+    class separator : public widget
     {
     public:
-        AUIK_EXPORT Separator(amal::axis axis, WidgetFlags widget_flags = get_default_widget_flags(),
+        AUIK_EXPORT separator(amal::axis axis, struct widget_flags widget_flags = get_default_widget_flags(),
                               u32 style_tag = AUIK_STYLE_TAG_SEPARATOR);
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
         AUIK_EXPORT void rebuild_clip_rects() override;
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
 
     protected:
         amal::axis _axis = amal::axis::x;
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SEPARATOR};
-        DrawDataID _line{};
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SEPARATOR};
+        draw_data_id _line{};
         amal::rect _line_rect{};
     };
 
-    class HSeparator final : public Separator
+    class HSeparator final : public separator
     {
     public:
-        AUIK_EXPORT HSeparator(WidgetFlags widget_flags = get_default_widget_flags(),
+        AUIK_EXPORT HSeparator(struct widget_flags widget_flags = get_default_widget_flags(),
                                u32 style_tag = AUIK_STYLE_TAG_SEPARATOR)
-            : Separator(amal::axis::x, widget_flags, style_tag)
+            : separator(amal::axis::x, widget_flags, style_tag)
         {
         }
 
         virtual u32 signature() const noexcept override { return AUIK_TAG_SEPARATOR; }
     };
 
-    class VSeparator final : public Separator
+    class VSeparator final : public separator
     {
     public:
-        AUIK_EXPORT VSeparator(WidgetFlags widget_flags = get_default_widget_flags(),
+        AUIK_EXPORT VSeparator(struct widget_flags widget_flags = get_default_widget_flags(),
                                u32 style_tag = AUIK_STYLE_TAG_SEPARATOR)
-            : Separator(amal::axis::y, widget_flags, style_tag)
+            : separator(amal::axis::y, widget_flags, style_tag)
         {
         }
 
@@ -60,7 +60,7 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream h_separator;
-        extern AUIK_EXPORT const umbf::registry::BlockStream v_separator;
+        extern AUIK_EXPORT const umbf::registry::block_stream h_separator;
+        extern AUIK_EXPORT const umbf::registry::block_stream v_separator;
     } // namespace streams
 } // namespace auik

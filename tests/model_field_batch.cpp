@@ -3,16 +3,16 @@
 
 void test_model_field_batch()
 {
-    auik::ModelDB db;
+    auik::model_db db;
     db.synced = true;
-    auik::ModelBinding binding;
+    auik::model_binding binding;
     binding.db = &db;
 
-    const auik::ModelFieldChange changes[] = {{11u, 2u}, {12u, 2u}, {12u, 4u}};
-    const auik::ModelFieldChangeBatch batch{changes, 3u};
+    const auik::model_field_change changes[] = {{11u, 2u}, {12u, 2u}, {12u, 4u}};
+    const auik::model_field_change_batch batch{changes, 3u};
 
     u32 batch_calls = 0u;
-    binding.on_field_change_batch = [&batch_calls](const auik::ModelFieldChangeBatch &event) {
+    binding.on_field_change_batch = [&batch_calls](const auik::model_field_change_batch &event) {
         ++batch_calls;
         ACUL_ASSERT(event.count == 3u);
         ACUL_ASSERT(event.changes[0].record_id == 11u && event.changes[0].field_id == 2u);
@@ -23,12 +23,12 @@ void test_model_field_batch()
 
     binding.on_field_change_batch = nullptr;
     u32 field_calls = 0u;
-    binding.on_field_change = [&field_calls](auik::ModelRecordID, auik::ModelFieldID) { ++field_calls; };
+    binding.on_field_change = [&field_calls](auik::model_record_id, auik::model_field_id) { ++field_calls; };
     auik::dispatch_model_binding_field_batch(binding, batch);
     ACUL_ASSERT(field_calls == 3u);
 
     binding.on_field_change = nullptr;
-    binding.on_field_change_batch = [&batch_calls](const auik::ModelFieldChangeBatch &event) {
+    binding.on_field_change_batch = [&batch_calls](const auik::model_field_change_batch &event) {
         ++batch_calls;
         ACUL_ASSERT(event.count == 1u);
         ACUL_ASSERT(event.changes[0].record_id == 21u && event.changes[0].field_id == 5u);

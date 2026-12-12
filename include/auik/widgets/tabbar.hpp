@@ -1,7 +1,7 @@
 #pragma once
 
-#include <acul/type_traits.hpp>
 #include <acul/string/string.hpp>
+#include <acul/type_traits.hpp>
 #include "../model.hpp"
 #include "../theme.hpp"
 #include "combobox.hpp"
@@ -21,9 +21,9 @@
 
 namespace auik
 {
-    class Window;
+    class window;
 
-    struct TabbarFlagBits
+    struct tabbar_flags_scope
     {
         enum enum_type
         {
@@ -34,11 +34,10 @@ namespace auik
             movable = 0x8,
             closable = 0x10
         };
-        using flag_bitmask = acul::true_type;
     };
-    using TabbarFlags = acul::flags<TabbarFlagBits>;
+    ACUL_ENUM_FLAGS(tabbar_flags);
 
-    enum class TabbarChangeReason : u8
+    enum class tabbar_change_reason : u8
     {
         none = 0,
         selection,
@@ -48,25 +47,26 @@ namespace auik
 
     namespace detail
     {
-        constexpr inline TabbarFlags get_tabbar_visual_mask() { return TabbarFlagBits::popup | TabbarFlagBits::scroll; }
-        constexpr inline WidgetFlags get_tabbar_widget_flags()
+        constexpr inline tabbar_flags get_tabbar_visual_mask() { return tabbar_flags::popup | tabbar_flags::scroll; }
+        constexpr inline widget_flags get_tabbar_widget_flags()
         {
-            return WidgetFlagBits::visible | WidgetFlagBits::attachable | WidgetFlagBits::cache_snapshot |
-                   WidgetFlagBits::hittable;
+            return widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot |
+                   widget_flags::hittable;
         }
     } // namespace detail
 
-    class Tabbar : public Widget, public umbf::Block
+    class tabbar : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT Tabbar(u32 id, TabbarFlags tab_flags, WidgetFlags widget_flags, amal::vec2 inline_size);
-        AUIK_EXPORT Tabbar(u32 id, acul::vector<acul::string> items, TabbarFlags tab_flags, WidgetFlags widget_flags,
+        AUIK_EXPORT tabbar(u32 id, struct tabbar_flags tabbar_flags, struct widget_flags widget_flags,
                            amal::vec2 inline_size);
-        AUIK_EXPORT Tabbar(u32 id, const acul::vector<StringView> &items, TabbarFlags tab_flags,
-                           WidgetFlags widget_flags, amal::vec2 inline_size);
-        AUIK_EXPORT ~Tabbar() override;
+        AUIK_EXPORT tabbar(u32 id, acul::vector<acul::string> items, struct tabbar_flags tabbar_flags,
+                           struct widget_flags widget_flags, amal::vec2 inline_size);
+        AUIK_EXPORT tabbar(u32 id, const acul::vector<string_view> &items, struct tabbar_flags tabbar_flags,
+                           struct widget_flags widget_flags, amal::vec2 inline_size);
+        AUIK_EXPORT ~tabbar() override;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -74,41 +74,38 @@ namespace auik
         AUIK_EXPORT void reset_draw_records() override;
         AUIK_EXPORT void invalidate_style() override;
         AUIK_EXPORT bool update_locale() override;
-        AUIK_EXPORT void add_state_flags_inherit(WidgetStateFlags flags) override;
-        AUIK_EXPORT void remove_state_flags_inherit(WidgetStateFlags flags) override;
+        AUIK_EXPORT void add_state_flags_inherit(widget_state_flags flags) override;
+        AUIK_EXPORT void remove_state_flags_inherit(widget_state_flags flags) override;
         AUIK_EXPORT void rebuild_clip_rects() override;
-        AUIK_EXPORT u32 get_depth_requirement() const override;
+        AUIK_EXPORT u32 depth_requirement() const override;
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT void on_focus(bool focused) override;
-        AUIK_EXPORT void on_hover(HoverState state) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT void on_hover(hover_state state) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         AUIK_EXPORT void on_scroll(const amal::vec2 &delta) override;
         AUIK_EXPORT void set_tab_changed(u32 element_id);
         AUIK_EXPORT void set_tab_unchanged(u32 element_id);
 
-        u16 content_clip_id() const override
-        {
-            return _content_clip_id != 0xFFFFu ? _content_clip_id : clip_id();
-        }
-        using PFN_on_changed_icon_create = Widget *(*)(u32 id);
-        using value_type = detail::Selectable *;
-        struct Item
+        u16 content_clip_id() const override { return _content_clip_id != 0xFFFFu ? _content_clip_id : clip_id(); }
+        using PFN_on_changed_icon_create = widget *(*)(u32 id);
+        using value_type = detail::selectable *;
+        struct item
         {
             u32 element_id = 0u;
-            detail::Selectable *tab = nullptr;
-            Widget *change_icon = nullptr;
-            ImageButton *close_button = nullptr;
+            detail::selectable *tab = nullptr;
+            widget *change_icon = nullptr;
+            image_button *close_button = nullptr;
             void *user_data = nullptr;
             bool changed = false;
         };
         class iterator
         {
         public:
-            explicit iterator(Item *ptr = nullptr) : _ptr(ptr) {}
+            explicit iterator(item *ptr = nullptr) : _ptr(ptr) {}
             value_type operator*() const { return _ptr ? _ptr->tab : nullptr; }
             iterator &operator++()
             {
@@ -118,12 +115,12 @@ namespace auik
             bool operator!=(const iterator &rhs) const { return _ptr != rhs._ptr; }
 
         private:
-            Item *_ptr = nullptr;
+            item *_ptr = nullptr;
         };
         class const_iterator
         {
         public:
-            explicit const_iterator(const Item *ptr = nullptr) : _ptr(ptr) {}
+            explicit const_iterator(const item *ptr = nullptr) : _ptr(ptr) {}
             value_type operator*() const { return _ptr ? _ptr->tab : nullptr; }
             const_iterator &operator++()
             {
@@ -133,13 +130,13 @@ namespace auik
             bool operator!=(const const_iterator &rhs) const { return _ptr != rhs._ptr; }
 
         private:
-            const Item *_ptr = nullptr;
+            const item *_ptr = nullptr;
         };
 
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
         AUIK_EXPORT void set_items(acul::vector<acul::string> items);
-        AUIK_EXPORT void set_items(const acul::vector<StringView> &items);
-        AUIK_EXPORT void insert_item(u32 index, StringView item);
+        AUIK_EXPORT void set_items(const acul::vector<string_view> &items);
+        AUIK_EXPORT void insert_item(u32 index, string_view item);
         AUIK_EXPORT void remove_item(u32 index);
         AUIK_EXPORT void set_style_tag(u32 tag_id);
         void set_item_style_tag(u32 tag_id) { _item_style_tag = tag_id; }
@@ -147,8 +144,8 @@ namespace auik
         void set_popup_item_style_tag(u32 tag_id) { _popup_item_style_tag = tag_id; }
         void set_close_button_style_tag(u32 tag_id) { _close_button_style_tag = tag_id; }
         AUIK_EXPORT void set_changed_icon_create_cb(PFN_on_changed_icon_create cb);
-        AUIK_EXPORT Widget *change_icon(u32 element_id);
-        AUIK_EXPORT const Widget *change_icon(u32 element_id) const;
+        AUIK_EXPORT widget *change_icon(u32 element_id);
+        AUIK_EXPORT const widget *change_icon(u32 element_id) const;
         AUIK_EXPORT void update_item_tags();
         AUIK_EXPORT void sync_tags();
         u32 style_tag() const { return _style.tag_id; }
@@ -156,7 +153,7 @@ namespace auik
         {
             acul::vector<acul::string> out;
             out.reserve(_items.size());
-            for (const auto &item : _items) out.push_back(item.tab ? item.tab->text() : acul::string{});
+            for (const auto &item : _items) out.push_back(item.tab ? item.tab->str() : acul::string{});
             return out;
         }
 
@@ -184,14 +181,17 @@ namespace auik
         void *item_user_data(u32 index) const { return index < _items.size() ? _items[index].user_data : nullptr; }
         AUIK_EXPORT void *item_user_data_by_element_id(u32 element_id) const;
 
-        TabbarFlags tab_flags() const { return _tab_flags; }
-        bool content_width_fit() const { return is_size_fit(style_size().x); }
-        bool clipped() const { return !(_tab_flags & detail::get_tabbar_visual_mask()) && !content_width_fit(); }
-        bool popup() const { return _tab_flags & TabbarFlagBits::popup; }
-        bool scroll() const { return _tab_flags & TabbarFlagBits::scroll; }
-        bool multiple() const { return _tab_flags & TabbarFlagBits::multiple; }
-        bool movable() const { return _tab_flags & TabbarFlagBits::movable; }
-        bool closable() const { return _tab_flags & TabbarFlagBits::closable; }
+        auik::tabbar_flags tabbar_flags() const { return _tabbar_flags; }
+        bool content_width_fit() const { return size_fit(style_size().x); }
+        bool clipped() const
+        {
+            return !(_tabbar_flags & detail::get_tabbar_visual_mask()) && !content_width_fit();
+        }
+        bool popup() const { return _tabbar_flags & tabbar_flags::popup; }
+        bool scrollable() const { return _tabbar_flags & tabbar_flags::scroll; }
+        bool multiple() const { return _tabbar_flags & tabbar_flags::multiple; }
+        bool movable() const { return _tabbar_flags & tabbar_flags::movable; }
+        bool closable() const { return _tabbar_flags & tabbar_flags::closable; }
 
         AUIK_EXPORT acul::vector<u32> selected_ids() const;
         AUIK_EXPORT void set_selected(u32 element_id);
@@ -200,20 +200,20 @@ namespace auik
         AUIK_EXPORT bool is_changed(u32 element_id) const;
         AUIK_EXPORT bool scroll_to_tab(u32 element_id);
         AUIK_EXPORT bool tab_scroll_offset(u32 element_id, f32 &offset) const;
-        ScrollData *scroll_data() { return &_scroll; }
-        const ScrollData *scroll_data() const { return &_scroll; }
+        scroll_data *get_scroll_data() { return &_scroll; }
+        const scroll_data *get_scroll_data() const { return &_scroll; }
         AUIK_EXPORT void close_item(u32 element_id);
-        TabbarChangeReason change_reason() const { return _change_reason; }
+        tabbar_change_reason change_reason() const { return _change_reason; }
         u32 change_element_id() const { return _change_element_id; }
-        bool mark_changed(TabbarChangeReason reason, u32 element_id = 0u)
+        bool mark_changed(tabbar_change_reason reason, u32 element_id = 0u)
         {
             _change_reason = reason;
             _change_element_id = element_id;
-            const bool prevented = Widget::mark_changed();
-            if (prevented) _change_reason = TabbarChangeReason::none;
+            const bool prevented = widget::mark_changed();
+            if (prevented) _change_reason = tabbar_change_reason::none;
             return prevented;
         }
-        bool mark_changed() { return mark_changed(TabbarChangeReason::selection); }
+        bool mark_changed() { return mark_changed(tabbar_change_reason::selection); }
         AUIK_EXPORT u32 insertion_index_at(const amal::vec2 &point) const;
         const amal::vec2 &drag_grab_offset() const { return _drag_grab_offset; }
         u32 item_style_tag() const { return _item_style_tag; }
@@ -223,14 +223,14 @@ namespace auik
         f32 scroll_offset() const { return _scroll.content_offset.x; }
         void set_scroll_offset(f32 value) { _scroll.content_offset.x = amal::max(value, 0.0f); }
         virtual u32 signature() const noexcept override { return AUIK_TAG_TABBAR; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     protected:
-        friend class Dockspace;
+        friend class dockspace;
         AUIK_EXPORT u32 drag_element_id() const;
         bool dragging() const { return drag_element_id() != 0u; }
         AUIK_EXPORT void adopt_drag();
-        // Dockspace owns this constraint. Store it relative to the tabbar so translation keeps it aligned.
+        // dockspace owns this constraint. store it relative to the tabbar so translation keeps it aligned.
         void set_drag_bounds(const amal::rect &bounds) { _drag_bounds = {bounds.offset - position(), bounds.size}; }
         amal::rect drag_bounds() const
         {
@@ -239,7 +239,7 @@ namespace auik
         }
         amal::vec2 resolve_drag_visual_position(const amal::vec2 &base, const amal::vec2 &candidate,
                                                 const amal::vec2 &size) const;
-        AUIK_EXPORT bool draw_transition_targets(DrawCtx &ctx);
+        AUIK_EXPORT bool draw_transition_targets(draw_ctx &ctx);
         AUIK_EXPORT void rebuild_items();
         AUIK_EXPORT void update_popup_layout();
         AUIK_EXPORT void open_popup();
@@ -251,7 +251,7 @@ namespace auik
         }
         AUIK_EXPORT void update_overflow_button_style();
         AUIK_EXPORT void clamp_scroll_offset();
-        AUIK_EXPORT static void scroll_to_callback(ScrollData &data, amal::axis axis);
+        AUIK_EXPORT static void scroll_to_callback(scroll_data &data, amal::axis axis);
         AUIK_EXPORT void handle_item_click(u32 element_id);
         AUIK_EXPORT u32 find_index_by_element_id(u32 element_id) const;
         AUIK_EXPORT void reorder_item(u32 from, u32 to);
@@ -262,38 +262,38 @@ namespace auik
         AUIK_EXPORT bool update_drag_realtime_order(f32 delta_x);
         AUIK_EXPORT bool swap_drag_with_neighbor(u32 drag_index, u32 neighbor_index);
         AUIK_EXPORT void update_drag_depth();
-        AUIK_EXPORT virtual StyleState resolve_tab_item_state(u32 index,
-                                                  const detail::WidgetStyleSelectorTransition &transition) const;
+        AUIK_EXPORT virtual auik::style_state
+        resolve_tab_item_state(u32 index, const detail::widget_style_selector_transition &transition) const;
         virtual bool auto_select_first_item() const { return true; }
-        AUIK_EXPORT StyleUpdateFlags update_item_state(u32 index,
-                                                       const detail::WidgetStyleSelectorTransition &transition);
-        AUIK_EXPORT StyleUpdateFlags update_tab_item_style(u32 index,
-                                                           const detail::WidgetStyleSelectorTransition &transition);
-        AUIK_EXPORT StyleUpdateFlags update_close_button_style(u32 index,
-                                                               const detail::WidgetStyleSelectorTransition &transition);
-        AUIK_EXPORT StyleUpdateFlags update_change_icon_style(u32 index,
-                                                              const detail::WidgetStyleSelectorTransition &transition);
-        AUIK_EXPORT StyleUpdateFlags update_popup_item_style(u32 index,
-                                                             const detail::WidgetStyleSelectorTransition &transition);
+        AUIK_EXPORT style_update_flags update_item_state(u32 index,
+                                                         const detail::widget_style_selector_transition &transition);
+        AUIK_EXPORT style_update_flags
+        update_tab_item_style(u32 index, const detail::widget_style_selector_transition &transition);
+        AUIK_EXPORT style_update_flags
+        update_close_button_style(u32 index, const detail::widget_style_selector_transition &transition);
+        AUIK_EXPORT style_update_flags
+        update_change_icon_style(u32 index, const detail::widget_style_selector_transition &transition);
+        AUIK_EXPORT style_update_flags
+        update_popup_item_style(u32 index, const detail::widget_style_selector_transition &transition);
         AUIK_EXPORT void update_layout_from_current_bounds(bool min_size_known);
         AUIK_EXPORT amal::vec2 resolve_tab_required_size(u32 index);
         AUIK_EXPORT void ensure_overflow_icon_resources();
         AUIK_EXPORT amal::vec2 measure_overflow_size();
         AUIK_EXPORT void rebuild_from_model_binding();
-        AUIK_EXPORT void handle_model_records(const ModelRecordsEvent &event);
-        AUIK_EXPORT void update_item_text(u32 index, StringView text);
+        AUIK_EXPORT void handle_model_records(const model_records_event &event);
+        AUIK_EXPORT void update_item_text(u32 index, string_view text);
         AUIK_EXPORT void sync_selection_from_model_binding();
         AUIK_EXPORT void sync_changed_from_model_binding();
-        AUIK_EXPORT virtual Item create_tab_item(u32 element_id, StringView text);
-        AUIK_EXPORT void release_item(Item &item);
+        AUIK_EXPORT virtual item create_tab_item(u32 element_id, string_view text);
+        AUIK_EXPORT void release_item(item &item);
         AUIK_EXPORT void sync_items();
 
-        acul::vector<Item> _items;
+        acul::vector<item> _items;
         mutable acul::vector<value_type> _item_data_cache;
         PFN_on_changed_icon_create _on_changed_icon_create = nullptr;
-        detail::PopupTrigger *_overflow_button = nullptr;
-        Window *_popup = nullptr;
-        const TabbarFlags _tab_flags;
+        detail::popup_trigger *_overflow_button = nullptr;
+        window *_popup = nullptr;
+        const auik::tabbar_flags _tabbar_flags;
         u32 _visible_count = 0u;
         u32 _overflow_start = 0u;
         u32 _next_element_id = 1u;
@@ -303,8 +303,8 @@ namespace auik
         f32 _drag_position_x = 0.0f;
         bool _drag_moved = false;
         bool _open = false;
-        ScrollData _scroll{};
-        TabbarChangeReason _change_reason = TabbarChangeReason::none;
+        scroll_data _scroll{};
+        tabbar_change_reason _change_reason = tabbar_change_reason::none;
         u32 _change_element_id = 0u;
         u32 _item_style_tag = AUIK_STYLE_TAG_TABBAR_ITEM;
         u32 _selected_item_style_tag = AUIK_STYLE_TAG_TABBAR_ITEM_SELECTED;
@@ -312,27 +312,28 @@ namespace auik
         u32 _close_button_style_tag = AUIK_STYLE_TAG_CLOSE_BUTTON;
         u16 _full_clip_id = 0xFFFFu;
         u16 _content_clip_id = 0xFFFFu;
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TABBAR};
-        ModelBinding *_model_binding = nullptr;
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TABBAR};
+        model_binding *_model_binding = nullptr;
     };
 
-    AUIK_EXPORT Widget *create_tab_changed_icon(u32 id);
+    AUIK_EXPORT widget *create_tab_changed_icon(u32 id);
 
-    inline Tabbar *make_tabbar(u32 id, const acul::vector<StringView> &items,
-                               TabbarFlags tab_flags = TabbarFlagBits::none, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
-    {
-        return acul::alloc<Tabbar>(id, items, tab_flags, detail::get_tabbar_widget_flags(), inline_size);
-    }
-
-    inline Tabbar *make_tabbar(u32 id, TabbarFlags tab_flags = TabbarFlagBits::none,
+    inline tabbar *make_tabbar(u32 id, const acul::vector<string_view> &items,
+                               struct tabbar_flags tabbar_flags = tabbar_flags::none,
                                amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        return acul::alloc<Tabbar>(id, tab_flags, detail::get_tabbar_widget_flags(), inline_size);
+        return acul::alloc<tabbar>(id, items, tabbar_flags, detail::get_tabbar_widget_flags(), inline_size);
+    }
+
+    inline tabbar *make_tabbar(u32 id, struct tabbar_flags tabbar_flags = tabbar_flags::none,
+                               amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    {
+        return acul::alloc<tabbar>(id, tabbar_flags, detail::get_tabbar_widget_flags(), inline_size);
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream tabbar;
-        extern AUIK_EXPORT const umbf::registry::BlockStream popup_menu;
+        extern AUIK_EXPORT const umbf::registry::block_stream tabbar;
+        extern AUIK_EXPORT const umbf::registry::block_stream popup_menu;
     } // namespace streams
 } // namespace auik

@@ -4,17 +4,17 @@
 
 void test_text_size()
 {
-    auik::detail::Context ctx{};
-    auik::Viewport viewport{};
+    auik::detail::context ctx{};
+    auik::viewport viewport{};
     ctx.main_viewport = &viewport;
     auik::detail::g_context = &ctx;
 
-    auik::Style style;
+    auik::style style;
     style.width(120.0f).height(18.0f);
 
     auto *inherited = auik::make_text(9500, "label");
-    ACUL_ASSERT(auik::is_size_inherit(inherited->inline_size().x));
-    ACUL_ASSERT(auik::is_size_inherit(inherited->inline_size().y));
+    ACUL_ASSERT(auik::size_inherit(inherited->inline_size().x));
+    ACUL_ASSERT(auik::size_inherit(inherited->inline_size().y));
     inherited->apply_style_layout(style);
     ACUL_ASSERT(inherited->requested_size() == (amal::vec2{120.0f, 18.0f}));
 
@@ -29,7 +29,7 @@ void test_text_size()
     ACUL_ASSERT(explicit_size->requested_size().x == 42.0f);
 
     auto *clone = inherited->clone(9502);
-    ACUL_ASSERT(auik::is_size_inherit(clone->inline_size().x));
+    ACUL_ASSERT(auik::size_inherit(clone->inline_size().x));
     clone->apply_style_layout(style.width(96.0f));
     ACUL_ASSERT(clone->requested_size().x == 96.0f);
 

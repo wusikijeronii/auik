@@ -51,12 +51,12 @@ namespace auik
         if constexpr (acul::is_integral_v<T>) return value;
         if (!amal::isfinite(value)) return value;
 
-        // Values stored in binary floating point often lie a fraction of an ULP away from the decimal value that
-        // produced them (350.65f -> 350.649993...). Recover that decimal before applying drag steps. This is adaptive
+        // values stored in binary floating point often lie a fraction of an ULP away from the decimal value that
+        // produced them (350.65f -> 350.649993...). recover that decimal before applying drag steps. this is adaptive
         // to the magnitude and precision of T; unlike a fixed five-decimal rounding it does not turn 350.65 into
         // 350.64999 or discard meaningful precision from small values.
         // A value may pass through several f32 operations before returning to a control (for example,
-        // degrees -> radians -> degrees). Allow a few ULPs so the accumulated conversion error is still recovered
+        // degrees -> radians -> degrees). allow a few ULPs so the accumulated conversion error is still recovered
         // as the original decimal value, without imposing a fixed number of displayed decimal places.
         constexpr f64 max_accumulated_error_ulps = 4.0;
         const f64 tolerance = max_accumulated_error_ulps * static_cast<f64>(acul::numeric_limits<T>::epsilon()) *
@@ -105,7 +105,7 @@ namespace auik
 
     namespace detail
     {
-        enum DragInteractionFlagBits : u8
+        enum drag_interaction_flag_bits : u8
         {
             drag_interaction_drag_active = 1u << 0u,
             drag_interaction_select_all_on_next_focus = 1u << 1u,
@@ -114,24 +114,26 @@ namespace auik
             drag_interaction_edit_text_on_release = 1u << 4u,
         };
 
-        static inline bool has_drag_interaction_flag(u8 flags, DragInteractionFlagBits bit)
+        static inline bool has_drag_interaction_flag(u8 flags, drag_interaction_flag_bits bit)
         {
             return (flags & bit) != 0u;
         }
 
-        static inline void set_drag_interaction_flag(u8 &flags, DragInteractionFlagBits bit) { flags |= bit; }
+        static inline void set_drag_interaction_flag(u8 &flags, drag_interaction_flag_bits bit) { flags |= bit; }
 
-        static inline void clear_drag_interaction_flag(u8 &flags, DragInteractionFlagBits bit)
+        static inline void clear_drag_interaction_flag(u8 &flags, drag_interaction_flag_bits bit)
         {
             flags &= static_cast<u8>(~bit);
         }
 
         static inline void clear_drag_interaction_flags(u8 &flags, u8 bits) { flags &= static_cast<u8>(~bits); }
 
-        class NumericExpression
+        class numeric_expression
         {
         public:
-            explicit NumericExpression(const acul::string &text) : _cursor(text.c_str()), _end(_cursor + text.size()) {}
+            explicit numeric_expression(const acul::string &text) : _cursor(text.c_str()), _end(_cursor + text.size())
+            {
+            }
 
             bool parse(f64 &value)
             {
@@ -205,9 +207,9 @@ namespace auik
         };
 
         template <typename T>
-        Draggable<T>::Draggable(u32 id, u32 tag_id, T value, T min_value, T max_value, f32 speed,
-                                amal::vec2 inline_size, WidgetFlags flags)
-            : Textbox(id, "", inline_size, flags, AUIK_STYLE_TAG_TEXTBOX, TextFlagBits::chars_ascii),
+        draggable<T>::draggable(u32 id, u32 tag_id, T value, T min_value, T max_value, f32 speed,
+                                amal::vec2 inline_size, struct widget_flags flags)
+            : textbox(id, "", inline_size, flags, AUIK_STYLE_TAG_TEXTBOX, text_flags::chars_ascii),
               _value(value),
               _min_value(min_value),
               _max_value(max_value),
@@ -220,14 +222,14 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::set_value(T value)
+        void draggable<T>::set_value(T value)
         {
             if (!assign_value(value, false)) return;
-            if (is_attached()) mark_host_refresh_request();
+            if (attached()) mark_host_refresh_request();
         }
 
         template <typename T>
-        bool Draggable<T>::assign_value(T value, bool manual_change)
+        bool draggable<T>::assign_value(T value, bool manual_change)
         {
             if constexpr (acul::is_floating_point_v<T>)
                 value = cast_drag_value<T>(normalize_decimal_noise<T>(static_cast<f64>(value)));
@@ -242,7 +244,7 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::set_value_internal(T value, bool manual_change, bool sync_model)
+        void draggable<T>::set_value_internal(T value, bool manual_change, bool sync_model)
         {
             if (!assign_value(value, manual_change)) return;
             if (sync_model && _value_model_binding) set_model_binding_value<T>(*_value_model_binding, _value);
@@ -251,13 +253,13 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::set_model_binding(ModelBinding *binding)
+        void draggable<T>::set_model_binding(struct model_binding *binding)
         {
             if (_value_model_binding) _value_model_binding->on_field_change = nullptr;
             _value_model_binding = binding;
             if (!_value_model_binding) return;
 
-            _value_model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+            _value_model_binding->on_field_change = [this](model_record_id, model_field_id) {
                 T value{};
                 if (!read_model_binding_value(*_value_model_binding, value)) return;
                 if (value == this->value()) return;
@@ -274,7 +276,7 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::set_display_precision(u8 value)
+        void draggable<T>::set_display_precision(u8 value)
         {
             if (_display_precision == value) return;
             _display_precision = value;
@@ -283,7 +285,7 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::set_limits(T min_value, T max_value)
+        void draggable<T>::set_limits(T min_value, T max_value)
         {
             _min_value = min_value;
             _max_value = max_value;
@@ -291,28 +293,28 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::update_layout_min_size_force()
+        void draggable<T>::update_layout_min_size_force()
         {
             if (_value_text_dirty) sync_text_presentation_from_value();
-            Textbox::update_layout_min_size_force();
+            textbox::update_layout_min_size_force();
         }
 
         template <typename T>
-        void Draggable<T>::update_layout(bool min_size_known)
+        void draggable<T>::update_layout(bool min_size_known)
         {
             if (_value_text_dirty) sync_text_presentation_from_value();
-            Textbox::update_layout(min_size_known);
+            textbox::update_layout(min_size_known);
         }
 
         template <typename T>
-        void Draggable<T>::on_focus(bool focused)
+        void draggable<T>::on_focus(bool focused)
         {
             if (!focused && _pending_text_commit)
             {
                 if (!commit_text_value()) sync_text_from_value();
                 _pending_text_commit = false;
             }
-            Textbox::on_focus(focused);
+            textbox::on_focus(focused);
             if (focused && has_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_next_focus))
             {
                 clear_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_next_focus);
@@ -325,28 +327,28 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::on_hover(HoverState state)
+        void draggable<T>::on_hover(hover_state state)
         {
             auto &ctx = detail::get_context();
-            detail::CursorID::enum_type cursor = detail::CursorID::arrow;
-            if (state != HoverState::leave)
+            detail::cursor cursor = detail::cursor::arrow;
+            if (state != hover_state::leave)
                 cursor = has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode)
-                             ? detail::CursorID::ibeam
-                             : detail::CursorID::resize_ew;
+                             ? detail::cursor::ibeam
+                             : detail::cursor::resize_ew;
             detail::set_window_cursor(cursor, ctx.window_ctx);
         }
 
         template <typename T>
-        void Draggable<T>::on_click(MouseKey key, KeyPressState state, u32 click_count)
+        void draggable<T>::on_click(mouse_key key, key_press_state state, u32 click_count)
         {
-            if (key != MouseKey::left)
+            if (key != mouse_key::left)
             {
                 if (has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode))
-                    Textbox::on_click(key, state, click_count);
+                    textbox::on_click(key, state, click_count);
                 return;
             }
 
-            if (key == MouseKey::left && state == KeyPressState::release &&
+            if (key == mouse_key::left && state == key_press_state::release &&
                 has_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_release))
             {
                 clear_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_release);
@@ -354,11 +356,11 @@ namespace auik
                 {
                     set_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode);
                     select_all();
-                    add_render_command<detail::ClickEventTraits>(this, [this]() { apply_render_update(false); });
+                    add_render_command<detail::click_event_traits>(this, [this]() { apply_render_update(false); });
                 }
                 return;
             }
-            if (key == MouseKey::left && state == KeyPressState::press &&
+            if (key == mouse_key::left && state == key_press_state::press &&
                 has_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_release))
             {
                 return;
@@ -366,16 +368,16 @@ namespace auik
 
             if (has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode))
             {
-                Textbox::on_click(key, state, click_count);
+                textbox::on_click(key, state, click_count);
                 return;
             }
 
-            if (state == KeyPressState::press)
+            if (state == key_press_state::press)
             {
                 set_drag_interaction_flag(_interaction_flags, drag_interaction_edit_text_on_release);
                 return;
             }
-            if (state == KeyPressState::release &&
+            if (state == key_press_state::release &&
                 has_drag_interaction_flag(_interaction_flags, drag_interaction_edit_text_on_release))
             {
                 clear_drag_interaction_flag(_interaction_flags, drag_interaction_edit_text_on_release);
@@ -384,35 +386,35 @@ namespace auik
                 set_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode);
                 if (click_count > 1) select_all();
                 else collapse_cursor_at_point(get_mouse_pos());
-                add_render_command<detail::ClickEventTraits>(this, [this]() { apply_render_update(false); });
+                add_render_command<detail::click_event_traits>(this, [this]() { apply_render_update(false); });
             }
         }
 
         template <typename T>
-        bool Draggable<T>::allows_unbounded_drag() const
+        bool draggable<T>::allows_unbounded_drag() const
         {
             return !(has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode) &&
                      !has_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_release));
         }
 
         template <typename T>
-        void Draggable<T>::on_drag(const amal::vec2 &delta, KeyPressState state)
+        void draggable<T>::on_drag(const amal::vec2 &delta, key_press_state state)
         {
             if (has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode) &&
                 !has_drag_interaction_flag(_interaction_flags, drag_interaction_select_all_on_release))
             {
-                Textbox::on_drag(delta, state);
+                textbox::on_drag(delta, state);
                 return;
             }
 
-            if (state == KeyPressState::press)
+            if (state == key_press_state::press)
             {
                 clear_drag_interaction_flag(_interaction_flags, drag_interaction_drag_active);
                 _drag_delta_steps = 0.0;
                 _active_speed = resolve_drag_speed(value(), _speed);
                 return;
             }
-            if (state == KeyPressState::release)
+            if (state == key_press_state::release)
             {
                 if (has_drag_interaction_flag(_interaction_flags, drag_interaction_drag_active))
                     clear_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode);
@@ -439,64 +441,64 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::on_change(ChangeEvent &event)
+        void draggable<T>::on_change(change_event &event)
         {
             if (event.target != id()) return;
             if (_value_text_dirty) sync_text_from_value();
-            if (_style.id == Theme::STYLE_ID_INVALID) return;
+            if (_style.id == theme::STYLE_ID_INVALID) return;
             apply_render_update(true);
         }
 
         template <typename T>
-        void Draggable<T>::on_key(Key key, KeyPressState state, KeyMode mods)
+        void draggable<T>::on_key(key key, key_press_state state, key_mode mods)
         {
-            if (state == KeyPressState::release) return;
-            if (key == Key::escape || key == Key::enter || key == Key::kp_enter)
+            if (state == key_press_state::release) return;
+            if (key == key::escape || key == key::enter || key == key::kp_enter)
             {
-                const bool committed = key != Key::escape && commit_text_value();
+                const bool committed = key != key::escape && commit_text_value();
                 if (!committed) sync_text_from_value();
                 _pending_text_commit = false;
-                if (!committed) add_render_command<KeyEventTraits>(this, [this]() { apply_render_update(true); });
+                if (!committed) add_render_command<key_event_traits>(this, [this]() { apply_render_update(true); });
                 focus_widget(focus_parent() ? focus_parent() : parent());
                 return;
             }
-            if (key == Key::up || key == Key::down)
+            if (key == key::up || key == key::down)
             {
-                step_value(key == Key::up ? 1.0 : -1.0);
+                step_value(key == key::up ? 1.0 : -1.0);
                 return;
             }
-            Textbox::on_key(key, state, mods);
+            textbox::on_key(key, state, mods);
             _pending_text_commit = true;
         }
 
         template <typename T>
-        void Draggable<T>::on_char_input(u32 char_code, u32 count)
+        void draggable<T>::on_char_input(u32 char_code, u32 count)
         {
-            Textbox::on_char_input(char_code, count);
+            textbox::on_char_input(char_code, count);
             _pending_text_commit = true;
         }
 
         template <typename T>
-        void Draggable<T>::sync_text_from_value()
+        void draggable<T>::sync_text_from_value()
         {
             _value_text_dirty = false;
-            Textbox::set_value(format_value(value()));
-            Textbox::sync_value();
+            textbox::set_value(format_value(value()));
+            textbox::sync_value();
             _pending_text_commit = false;
             _manual_change = false;
         }
 
         template <typename T>
-        void Draggable<T>::sync_text_presentation_from_value()
+        void draggable<T>::sync_text_presentation_from_value()
         {
             _value_text_dirty = false;
-            Textbox::_value = format_value(value());
+            textbox::_value = format_value(value());
             sync_text_presentation();
             _pending_text_commit = false;
         }
 
         template <typename T>
-        bool Draggable<T>::commit_text_value()
+        bool draggable<T>::commit_text_value()
         {
             T parsed{};
             if (!parse_text_value(parsed)) return false;
@@ -505,7 +507,7 @@ namespace auik
         }
 
         template <typename T>
-        void Draggable<T>::step_value(f64 delta)
+        void draggable<T>::step_value(f64 delta)
         {
             const T next_value = cast_relative_stepped_drag_value<T>(static_cast<f64>(value()), delta,
                                                                      resolve_drag_speed(value(), _speed));
@@ -513,7 +515,7 @@ namespace auik
         }
 
         template <typename T>
-        acul::string Draggable<T>::format_value(T value) const
+        acul::string draggable<T>::format_value(T value) const
         {
             acul::string out;
             if constexpr (acul::is_integral_v<T>) out = acul::to_string(static_cast<int>(value));
@@ -523,13 +525,13 @@ namespace auik
         }
 
         template <typename T>
-        bool Draggable<T>::parse_text_value(T &out) const
+        bool draggable<T>::parse_text_value(T &out) const
         {
-            const acul::string text = acul::trim(Textbox::value());
+            const acul::string text = acul::trim(textbox::value());
             if (text.empty()) return false;
 
             f64 parsed = 0.0;
-            if (!NumericExpression(text).parse(parsed)) return false;
+            if (!numeric_expression(text).parse(parsed)) return false;
             const f64 lo = static_cast<f64>(amal::min(_min_value, _max_value));
             const f64 hi = static_cast<f64>(amal::max(_min_value, _max_value));
             out = cast_drag_value<T>(amal::clamp(parsed, lo, hi));
@@ -537,51 +539,51 @@ namespace auik
         }
 
         template <typename T>
-        bool Draggable<T>::should_draw_caret() const
+        bool draggable<T>::should_draw_caret() const
         {
             return has_drag_interaction_flag(_interaction_flags, drag_interaction_text_edit_mode);
         }
 
-        template class Draggable<int>;
-        template class Draggable<f32>;
-        template class Draggable<f64>;
+        template class draggable<int>;
+        template class draggable<f32>;
+        template class draggable<f64>;
     } // namespace detail
 
-    DragInt::DragInt(u32 id, int value, int min_value, int max_value, f32 speed, amal::vec2 inline_size,
-                     WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_INT, value, min_value, max_value, speed, inline_size, flags)
+    drag_int::drag_int(u32 id, int value, int min_value, int max_value, f32 speed, amal::vec2 inline_size,
+                       struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_INT, value, min_value, max_value, speed, inline_size, flags)
     {
     }
 
-    DragInt::DragInt(u32 id, ModelBinding *binding, int min_value, int max_value, f32 speed, amal::vec2 inline_size,
-                     WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_INT, 0, min_value, max_value, speed, inline_size, flags)
-    {
-        set_model_binding(binding);
-    }
-
-    DragFloat::DragFloat(u32 id, f32 value, f32 min_value, f32 max_value, f32 speed, amal::vec2 inline_size,
-                         WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_FLOAT, value, min_value, max_value, speed, inline_size, flags)
-    {
-    }
-
-    DragFloat::DragFloat(u32 id, ModelBinding *binding, f32 min_value, f32 max_value, f32 speed, amal::vec2 inline_size,
-                         WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_FLOAT, 0, min_value, max_value, speed, inline_size, flags)
+    drag_int::drag_int(u32 id, struct model_binding *binding, int min_value, int max_value, f32 speed,
+                       amal::vec2 inline_size, struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_INT, 0, min_value, max_value, speed, inline_size, flags)
     {
         set_model_binding(binding);
     }
 
-    DragDouble::DragDouble(u32 id, f64 value, f64 min_value, f64 max_value, f32 speed, amal::vec2 inline_size,
-                           WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_DOUBLE, value, min_value, max_value, speed, inline_size, flags)
+    drag_float::drag_float(u32 id, f32 value, f32 min_value, f32 max_value, f32 speed, amal::vec2 inline_size,
+                           struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_FLOAT, value, min_value, max_value, speed, inline_size, flags)
     {
     }
 
-    DragDouble::DragDouble(u32 id, ModelBinding *binding, f64 min_value, f64 max_value, f32 speed,
-                           amal::vec2 inline_size, WidgetFlags flags)
-        : Draggable(id, AUIK_TAG_DRAG_DOUBLE, 0.0, min_value, max_value, speed, inline_size, flags)
+    drag_float::drag_float(u32 id, struct model_binding *binding, f32 min_value, f32 max_value, f32 speed,
+                           amal::vec2 inline_size, struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_FLOAT, 0, min_value, max_value, speed, inline_size, flags)
+    {
+        set_model_binding(binding);
+    }
+
+    drag_double::drag_double(u32 id, f64 value, f64 min_value, f64 max_value, f32 speed, amal::vec2 inline_size,
+                             struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_DOUBLE, value, min_value, max_value, speed, inline_size, flags)
+    {
+    }
+
+    drag_double::drag_double(u32 id, struct model_binding *binding, f64 min_value, f64 max_value, f32 speed,
+                             amal::vec2 inline_size, struct widget_flags flags)
+        : draggable(id, AUIK_TAG_DRAG_DOUBLE, 0.0, min_value, max_value, speed, inline_size, flags)
     {
         set_model_binding(binding);
     }
@@ -589,17 +591,17 @@ namespace auik
     namespace
     {
         template <typename T>
-        void apply_drag_common_data(detail::Draggable<T> *widget, const detail::WidgetCommonData &common, u32 style_tag,
-                                    u32 rect_tag)
+        void apply_drag_common_data(detail::draggable<T> *widget, const detail::widget_common_data &common,
+                                    u32 style_tag, u32 rect_tag)
         {
             widget->set_style_tag(style_tag);
             widget->set_rect_tag_id(rect_tag);
             detail::apply_widget_common_data(widget, common);
         }
 
-        void write_drag_int(acul::bin_stream &stream, umbf::Block *block)
+        void write_drag_int(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<DragInt *>(block);
+            auto *widget = static_cast<drag_int *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->min_value())
@@ -609,27 +611,27 @@ namespace auik
                 .write(widget->style_tag());
         }
 
-        umbf::Block *read_drag_int(acul::bin_stream &stream)
+        umbf::block *read_drag_int(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             int value = 0;
             int min_value = acul::numeric_limits<int>::lowest();
             int max_value = acul::numeric_limits<int>::max();
             f32 speed = 1.0f;
-            u32 text_flags = 0u;
+            u32 text_flags_mask = 0u;
             u32 style_tag = AUIK_STYLE_TAG_TEXTBOX;
-            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags).read(style_tag);
+            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags_mask).read(style_tag);
 
-            auto *widget = acul::alloc<DragInt>(common.id, value, min_value, max_value, speed, common.inline_size,
-                                                WidgetFlags(common.widget_flags));
-            widget->text_flags = TextFlags(text_flags);
+            auto *widget = acul::alloc<drag_int>(common.id, value, min_value, max_value, speed, common.inline_size,
+                                                 widget_flags(common.widget_flags));
+            widget->text_flags = text_flags(text_flags_mask);
             apply_drag_common_data(widget, common, style_tag, AUIK_TAG_DRAG_INT);
             return widget;
         }
 
-        void write_drag_float(acul::bin_stream &stream, umbf::Block *block)
+        void write_drag_float(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<DragFloat *>(block);
+            auto *widget = static_cast<drag_float *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->min_value())
@@ -639,27 +641,27 @@ namespace auik
                 .write(widget->style_tag());
         }
 
-        umbf::Block *read_drag_float(acul::bin_stream &stream)
+        umbf::block *read_drag_float(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f32 value = 0.0f;
             f32 min_value = acul::numeric_limits<f32>::lowest();
             f32 max_value = acul::numeric_limits<f32>::max();
             f32 speed = 1.0f;
-            u32 text_flags = 0u;
+            u32 text_flags_mask = 0u;
             u32 style_tag = AUIK_STYLE_TAG_TEXTBOX;
-            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags).read(style_tag);
+            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags_mask).read(style_tag);
 
-            auto *widget = acul::alloc<DragFloat>(common.id, value, min_value, max_value, speed, common.inline_size,
-                                                  WidgetFlags(common.widget_flags));
-            widget->text_flags = TextFlags(text_flags);
+            auto *widget = acul::alloc<drag_float>(common.id, value, min_value, max_value, speed, common.inline_size,
+                                                   widget_flags(common.widget_flags));
+            widget->text_flags = text_flags(text_flags_mask);
             apply_drag_common_data(widget, common, style_tag, AUIK_TAG_DRAG_FLOAT);
             return widget;
         }
 
-        void write_drag_double(acul::bin_stream &stream, umbf::Block *block)
+        void write_drag_double(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<DragDouble *>(block);
+            auto *widget = static_cast<drag_double *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->min_value())
@@ -669,20 +671,20 @@ namespace auik
                 .write(widget->style_tag());
         }
 
-        umbf::Block *read_drag_double(acul::bin_stream &stream)
+        umbf::block *read_drag_double(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f64 value = 0.0;
             f64 min_value = acul::numeric_limits<f64>::lowest();
             f64 max_value = acul::numeric_limits<f64>::max();
             f32 speed = 1.0f;
-            u32 text_flags = 0u;
+            u32 text_flags_mask = 0u;
             u32 style_tag = AUIK_STYLE_TAG_TEXTBOX;
-            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags).read(style_tag);
+            stream.read(value).read(min_value).read(max_value).read(speed).read(text_flags_mask).read(style_tag);
 
-            auto *widget = acul::alloc<DragDouble>(common.id, value, min_value, max_value, speed, common.inline_size,
-                                                   WidgetFlags(common.widget_flags));
-            widget->text_flags = TextFlags(text_flags);
+            auto *widget = acul::alloc<drag_double>(common.id, value, min_value, max_value, speed, common.inline_size,
+                                                    widget_flags(common.widget_flags));
+            widget->text_flags = text_flags(text_flags_mask);
             apply_drag_common_data(widget, common, style_tag, AUIK_TAG_DRAG_DOUBLE);
             return widget;
         }
@@ -690,53 +692,53 @@ namespace auik
 
     namespace detail
     {
-        template <class Drag>
-        DragWithAffixes<Drag>::~DragWithAffixes()
+        template <class drag>
+        drag_with_affixes<drag>::~drag_with_affixes()
         {
             acul::release(_prefix);
             acul::release(_suffix);
         }
 
-        template <class Drag>
-        bool DragWithAffixes<Drag>::update_locale()
+        template <class drag>
+        bool drag_with_affixes<drag>::update_locale()
         {
-            bool changed = Drag::update_locale();
+            bool changed = drag::update_locale();
             if (_prefix) changed |= _prefix->update_locale();
             if (_suffix) changed |= _suffix->update_locale();
             return changed;
         }
 
-        template <class Drag>
-        StyleUpdateFlags DragWithAffixes<Drag>::update_style()
+        template <class drag>
+        style_update_flags drag_with_affixes<drag>::update_style()
         {
-            auto flags = Drag::update_style();
+            auto flags = drag::update_style();
             if (_prefix) flags |= _prefix->update_style_invalidated();
             if (_suffix) flags |= _suffix->update_style_invalidated();
             return flags;
         }
 
-        template <class Drag>
-        void DragWithAffixes<Drag>::reset_draw_records()
+        template <class drag>
+        void drag_with_affixes<drag>::reset_draw_records()
         {
-            Drag::reset_draw_records();
+            drag::reset_draw_records();
             if (_prefix) _prefix->reset_draw_records();
             if (_suffix) _suffix->reset_draw_records();
         }
 
-        template <class Drag>
-        void DragWithAffixes<Drag>::update_depth(const amal::vec2 &depth_range)
+        template <class drag>
+        void drag_with_affixes<drag>::update_depth(const amal::vec2 &depth_range)
         {
-            Drag::update_depth(depth_range);
+            drag::update_depth(depth_range);
             if (_prefix) _prefix->update_depth(this->_text.depth_range());
             if (_suffix) _suffix->update_depth(this->_text.depth_range());
         }
 
-        template <class Drag>
-        amal::vec2 DragWithAffixes<Drag>::text_horizontal_insets()
+        template <class drag>
+        amal::vec2 drag_with_affixes<drag>::text_horizontal_insets()
         {
             const auto spacing = get_theme()->get_style(this->_style.id).inline_spacing();
-            const auto width = [spacing](Text *label) -> f32 {
-                if (!label || label->text().empty()) return 0.0f;
+            const auto width = [spacing](text *label) -> f32 {
+                if (!label || label->str().empty()) return 0.0f;
                 label->update_style_invalidated();
                 label->update_layout_min_size();
                 return label->required_size().x + spacing;
@@ -744,56 +746,56 @@ namespace auik
             return {width(_prefix), width(_suffix)};
         }
 
-        template <class Drag>
-        void DragWithAffixes<Drag>::set_affix(Text *&affix, StringView text)
+        template <class drag>
+        void drag_with_affixes<drag>::set_affix(text *&affix, string_view text)
         {
             if (!affix && (!text.str || !text.str[0])) return;
             if (!affix)
             {
-                affix = acul::alloc<Text>(AUIK_TAG_TEXT, text, amal::vec2 AUIK_SIZE_FIT, WidgetFlagBits::visible);
+                affix = acul::alloc<class text>(AUIK_TAG_TEXT, text, amal::vec2 AUIK_SIZE_FIT, widget_flags::visible);
                 affix->set_parent(this);
                 affix->set_style_tag(AUIK_STYLE_TAG_TEXTBOX_AFFIX);
                 affix->invalidate_style();
                 affix->update_depth(this->_text.depth_range());
             }
-            else affix->set_text(text.str ? text : StringView{""});
+            else affix->set_text(text.str ? text : string_view{""});
             this->invalidate_layout_measure();
         }
 
-        template <class Drag>
-        void DragWithAffixes<Drag>::set_prefix(StringView text)
+        template <class drag>
+        void drag_with_affixes<drag>::set_prefix(string_view text)
         {
             set_affix(_prefix, text);
         }
-        template <class Drag>
-        void DragWithAffixes<Drag>::set_suffix(StringView text)
+        template <class drag>
+        void drag_with_affixes<drag>::set_suffix(string_view text)
         {
             set_affix(_suffix, text);
         }
 
-        template <class Drag>
-        void DragWithAffixes<Drag>::draw_text_content(DrawCtx &ctx)
+        template <class drag>
+        void drag_with_affixes<drag>::draw_text_content(draw_ctx &ctx)
         {
             if (!_prefix && !_suffix)
             {
-                Drag::draw_text_content(ctx);
+                drag::draw_text_content(ctx);
                 return;
             }
             const auto &style = get_theme()->get_style(this->_style.id);
             const f32 inner_right = this->position().x + this->size().x - style.padding().z;
             const auto &layout = this->_text.layout_result();
             const f32 baseline = this->text_baseline();
-            auto draw_affix = [&](Text *affix, f32 x) {
-                DrawCtx affix_ctx = ctx;
-                affix_ctx.is_hit_allowed = false;
-                if (ctx.reason & DrawReasonBits::invalidate)
+            auto draw_affix = [&](text *affix, f32 x) {
+                draw_ctx affix_ctx = ctx;
+                affix_ctx.hit_allowed = false;
+                if (ctx.reason & draw_reason_flags::invalidate)
                 {
                     affix->draw_local(affix_ctx);
                     return;
                 }
                 affix->update_layout_min_size();
                 const f32 width = affix->required_size().x;
-                const bool fits = !affix->text().empty() && x + width <= inner_right;
+                const bool fits = !affix->str().empty() && x + width <= inner_right;
                 if (fits)
                 {
                     affix->set_position({x, baseline - affix->layout_result().ascender});
@@ -801,11 +803,11 @@ namespace auik
                     affix->set_clip_id(this->clip_id());
                     affix->update_layout(true);
                 }
-                if (!fits) affix_ctx.reason |= DrawReasonBits::invalidate;
+                if (!fits) affix_ctx.reason |= draw_reason_flags::invalidate;
                 affix->draw_local(affix_ctx);
             };
             if (_prefix) draw_affix(_prefix, this->position().x + style.padding().x);
-            Drag::draw_text_content(ctx);
+            drag::draw_text_content(ctx);
             if (_suffix)
             {
                 const f32 text_width = layout.lines.empty() ? 0.0f : layout.lines.front().width;
@@ -814,15 +816,15 @@ namespace auik
             }
         }
 
-        template class DragWithAffixes<DragInt>;
-        template class DragWithAffixes<DragFloat>;
-        template class DragWithAffixes<DragDouble>;
+        template class drag_with_affixes<drag_int>;
+        template class drag_with_affixes<drag_float>;
+        template class drag_with_affixes<drag_double>;
     } // namespace detail
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream drag_int{read_drag_int, write_drag_int};
-        extern AUIK_EXPORT const umbf::registry::BlockStream drag_float{read_drag_float, write_drag_float};
-        extern AUIK_EXPORT const umbf::registry::BlockStream drag_double{read_drag_double, write_drag_double};
+        extern AUIK_EXPORT const umbf::registry::block_stream drag_int{read_drag_int, write_drag_int};
+        extern AUIK_EXPORT const umbf::registry::block_stream drag_float{read_drag_float, write_drag_float};
+        extern AUIK_EXPORT const umbf::registry::block_stream drag_double{read_drag_double, write_drag_double};
     } // namespace streams
 } // namespace auik

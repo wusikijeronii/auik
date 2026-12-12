@@ -1,6 +1,6 @@
+#include <acul/assert.hpp>
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
-#include <acul/assert.hpp>
 #include <auik/detail/rect.hpp>
 #include <auik/widgets/column.hpp>
 #include <auik/widgets/containers.hpp>
@@ -10,14 +10,14 @@
 
 namespace auik
 {
-    Column::Column(u32 id, ColumnItems columns, amal::vec2 inline_size, WidgetFlags flags)
-        : Widget(id, flags, EventFlagBits::none, {{0.0f, 0.0f}, inline_size}, AUIK_TAG_COLUMN),
-          _style({Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COLUMN})
+    column::column(u32 id, column_list_type columns, amal::vec2 inline_size, struct widget_flags flags)
+        : widget(id, flags, event_flags::none, {{0.0f, 0.0f}, inline_size}, AUIK_TAG_COLUMN),
+          _style({theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COLUMN})
     {
         set_columns(acul::move(columns));
     }
 
-    Column::~Column()
+    column::~column()
     {
         if (_model_binding)
         {
@@ -27,7 +27,7 @@ namespace auik
         clear_columns();
     }
 
-    void Column::clear_columns()
+    void column::clear_columns()
     {
         for (auto *slot : _columns)
         {
@@ -38,7 +38,7 @@ namespace auik
         _column_widths.clear();
     }
 
-    void Column::set_model_binding(ModelBinding *binding, acul::vector<ModelFieldID> field_ids)
+    void column::set_model_binding(model_binding *binding, acul::vector<model_field_id> field_ids)
     {
         if (_model_binding)
         {
@@ -56,20 +56,20 @@ namespace auik
             _model_binding->presenter.data = nullptr;
             _model_binding->presenter.present_record = present_model_text_record;
         }
-        _model_binding->on_records = [this](const ModelRecordsEvent &) { rebuild_from_model_binding(); };
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) { rebuild_from_model_binding(); };
+        _model_binding->on_records = [this](const model_records_event &) { rebuild_from_model_binding(); };
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) { rebuild_from_model_binding(); };
         attach_model_binding(*_model_binding);
         rebuild_model_binding_records(*_model_binding);
         rebuild_from_model_binding();
     }
 
-    void Column::set_columns(ColumnItems columns)
+    void column::set_columns(column_list_type columns)
     {
         clear_columns();
         for (auto &column : columns) add_slot(acul::move(column));
     }
 
-    void Column::rebuild_from_model_binding()
+    void column::rebuild_from_model_binding()
     {
         if (!_model_binding || !is_model_binding_valid(*_model_binding))
         {
@@ -82,14 +82,14 @@ namespace auik
         if (model)
         {
             u32 record_index = 0u;
-            for (ModelRecordID record_id : _model_binding->records)
+            for (model_record_id record_id : _model_binding->records)
             {
                 auto *record = model->find_record(record_id);
-                ColumnChildren children;
+                column_type children;
                 if (record)
                 {
                     const auto &field_ids = _model_binding->presenter.field_ids;
-                    acul::vector<Widget *> widgets(field_ids.size(), nullptr);
+                    acul::vector<class widget *> widgets(field_ids.size(), nullptr);
                     _model_binding->presenter.present_record(_model_binding, *record, record_index, widgets.data(),
                                                              static_cast<u32>(widgets.size()),
                                                              _model_binding->presenter.data);
@@ -104,72 +104,72 @@ namespace auik
         mark_changed();
     }
 
-    void Column::add_column(ColumnChildren children) { add_slot(acul::move(children)); }
+    void column::add_column(column_type children) { add_slot(acul::move(children)); }
 
-    void Column::add_child(size_t column_index, Widget *child, ChildLayoutFlags layout)
+    void column::add_child(size_t column_index, widget *child, child_layout_flags layout)
     {
         ACUL_ENSURE(column_index < _columns.size() && "column index out of range");
         _columns[column_index]->add_child(child, layout);
     }
 
-    void Column::set_child_layout(size_t column_index, size_t row_index, ChildLayoutFlags layout)
+    void column::set_child_layout(size_t column_index, size_t row_index, child_layout_flags layout)
     {
         ACUL_ENSURE(column_index < _columns.size() && "column index out of range");
         _columns[column_index]->set_child_layout(row_index, layout);
     }
 
-    const Column::ColumnChildren &Column::column_children(size_t index) const
+    const column::column_type &column::column_children(size_t index) const
     {
-        static const ColumnChildren empty;
+        static const column_type empty;
         ACUL_ENSURE(index < _columns.size() && "column index out of range", empty);
         return _columns[index]->children;
     }
 
-    Column::ColumnChildren &Column::column_children(size_t index)
+    column::column_type &column::column_children(size_t index)
     {
         ACUL_REQUIRE(index < _columns.size() && "column index out of range");
         return _columns[index]->children;
     }
 
-    const acul::vector<ChildLayoutFlags> &Column::column_layouts(size_t index) const
+    const acul::vector<child_layout_flags> &column::column_layouts(size_t index) const
     {
-        static const acul::vector<ChildLayoutFlags> empty;
+        static const acul::vector<child_layout_flags> empty;
         ACUL_ENSURE(index < _columns.size() && "column index out of range", empty);
         return _columns[index]->child_layouts();
     }
 
-    ::auik::Block *&Column::operator[](size_t index)
+    ::auik::block *&column::operator[](size_t index)
     {
         ACUL_REQUIRE(index < _columns.size() && "column index out of range");
         return _columns[index];
     }
 
-    const ::auik::Block *Column::operator[](size_t index) const
+    const ::auik::block *column::operator[](size_t index) const
     {
         ACUL_ENSURE(index < _columns.size() && "column index out of range", nullptr);
         return _columns[index];
     }
 
-    void Column::set_style_tag(u32 tag_id)
+    void column::set_style_tag(u32 tag_id)
     {
         if (_style.tag_id == tag_id) return;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
         set_rect_tag_id(tag_id);
     }
 
-    StyleUpdateFlags Column::update_style()
+    style_update_flags column::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        StyleUpdateFlags out = resolve_style_selector(_style, id(), parent_id, style_state());
+        style_update_flags out = resolve_style_selector(_style, id(), parent_id, style_state());
         for (auto *slot : _columns)
         {
-            if (!slot || !slot->is_visible()) continue;
+            if (!slot || !slot->visible()) continue;
             out |= slot->update_style_invalidated();
         }
         return out;
     }
 
-    void Column::update_layout_min_size_force()
+    void column::update_layout_min_size_force()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = style.margin();
@@ -184,7 +184,7 @@ namespace auik
         bool has_column = false;
         for (auto *slot : _columns)
         {
-            if (!slot || !slot->is_visible()) continue;
+            if (!slot || !slot->visible()) continue;
             if (slot->inline_spacing() != spacing)
             {
                 slot->set_inline_spacing(spacing);
@@ -200,24 +200,24 @@ namespace auik
             has_column = true;
             ++column_count;
         }
-        if (!is_width_fixed() && column_count > 0u)
+        if (!width_fixed() && column_count > 0u)
             content_required.x =
                 max_column_width * static_cast<f32>(column_count) + spacing * static_cast<f32>(column_count - 1u);
 
         f32 required_width = 0.0f;
-        if (is_size_concrete(style_size().x)) required_width = amal::max(style_size().x, 0.0f);
-        else if (!fill_width()) required_width = content_required.x + padding.x + padding.z;
+        if (size_concrete(style_size().x)) required_width = amal::max(style_size().x, 0.0f);
+        else if (!width_fill()) required_width = content_required.x + padding.x + padding.z;
         if (required_width > 0.0f)
             required_width = amal::max(required_width, content_required.x + padding.x + padding.z);
 
         f32 required_height = 0.0f;
-        if (is_size_concrete(style_size().y)) required_height = amal::max(style_size().y, 0.0f);
+        if (size_concrete(style_size().y)) required_height = amal::max(style_size().y, 0.0f);
         else required_height = content_required.y + padding.y + padding.w;
 
         set_required_size({required_width + margin.x + margin.z, required_height + margin.y + margin.w});
     }
 
-    void Column::update_layout(bool min_size_known)
+    void column::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -233,9 +233,9 @@ namespace auik
 
         amal::vec2 outer_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (!is_width_fixed())
+        if (!width_fixed())
         {
-            if (fill_width())
+            if (width_fill())
             {
                 if (outer_size.x <= 0.0f) outer_size.x = required_inner.x;
             }
@@ -243,15 +243,15 @@ namespace auik
         }
         else if (outer_size.x <= 0.0f) outer_size.x = required_inner.x;
         if (outer_size.y <= 0.0f) outer_size.y = required_inner.y;
-        if (!is_height_fixed())
+        if (!height_fixed())
         {
             outer_size.y = amal::max(outer_size.y, required_inner.y);
         }
 
         set_position(outer_pos);
         set_layout_size(outer_size);
-        Widget::update_layout(true);
-        const amal::vec4 parent_clip = parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
+        widget::update_layout(true);
+        const amal::vec4 parent_clip = parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
         const amal::vec4 own_rect = {position().x, position().y, size().x, size().y};
         if (parent() && clip_id() == parent()->content_clip_id()) set_clip_id(0xFFFFu);
         ensure_own_clip_rect(detail::intersect_rects(parent_clip, own_rect));
@@ -262,7 +262,7 @@ namespace auik
         size_t visible_column_count = 0;
         for (auto *slot : _columns)
         {
-            if (!slot || !slot->is_visible()) continue;
+            if (!slot || !slot->visible()) continue;
             ++visible_column_count;
         }
         const f32 total_spacing =
@@ -275,14 +275,14 @@ namespace auik
         size_t width_index = 0;
         for (auto *slot : _columns)
         {
-            if (!slot || !slot->is_visible()) continue;
-            const f32 column_width = is_width_fixed()
+            if (!slot || !slot->visible()) continue;
+            const f32 column_width = width_fixed()
                                          ? (width_index < _column_widths.size() ? _column_widths[width_index] : 0.0f)
                                          : stretch_column_width;
             slot->set_inline_spacing(spacing);
             slot->set_position({cursor_x, inner_pos.y});
             slot->set_layout_size({column_width, inner_size.y});
-            const amal::vec4 own_clip = get_clip_rect(clip_id());
+            const amal::vec4 own_clip = clip_rect(clip_id());
             const amal::vec4 slot_rect = {slot->position().x, slot->position().y, slot->size().x, slot->size().y};
             if (slot->clip_id() == content_clip_id()) slot->set_clip_id(0xFFFFu);
             slot->ensure_own_clip_rect(detail::intersect_rects(own_clip, slot_rect));
@@ -299,10 +299,10 @@ namespace auik
         update_column_clip_rects();
     }
 
-    void Column::translate(const amal::vec2 &delta)
+    void column::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto *slot : _columns)
         {
             if (!slot) continue;
@@ -311,16 +311,16 @@ namespace auik
         update_column_clip_rects();
     }
 
-    void Column::reset_clip_rect_records()
+    void column::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         for (auto *slot : _columns)
             if (slot) slot->reset_clip_rect_records();
     }
 
-    void Column::rebuild_clip_rects() { update_column_clip_rects(); }
+    void column::rebuild_clip_rects() { update_column_clip_rects(); }
 
-    void Column::reset_draw_records()
+    void column::reset_draw_records()
     {
         for (auto *slot : _columns)
         {
@@ -329,111 +329,111 @@ namespace auik
         }
     }
 
-    void Column::invalidate_style()
+    void column::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto *slot : _columns)
             if (slot) slot->invalidate_style();
     }
 
-    bool Column::update_locale()
+    bool column::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto *slot : _columns)
             if (slot) changed |= slot->update_locale();
         return changed;
     }
 
-    void Column::add_state_flags_inherit(WidgetStateFlags flags)
+    void column::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto *column : _columns)
             if (column) column->add_state_flags_inherit(flags);
     }
 
-    void Column::remove_state_flags_inherit(WidgetStateFlags flags)
+    void column::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto *column : _columns)
             if (column) column->remove_state_flags_inherit(flags);
     }
 
-    void Column::update_depth(const amal::vec2 &depth_range)
+    void column::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         for (auto *slot : _columns)
         {
-            if (!slot || !slot->is_visible()) continue;
+            if (!slot || !slot->visible()) continue;
             slot->update_depth(this->depth_range());
         }
     }
 
-    void Column::back_hit_depth()
+    void column::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         for (auto *slot : _columns)
             if (slot) slot->back_hit_depth();
     }
 
-    void Column::restore_hit_depth()
+    void column::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         for (auto *slot : _columns)
             if (slot) slot->restore_hit_depth();
     }
 
-    void Column::draw(DrawCtx &ctx)
+    void column::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         const amal::vec4 content_clip = detail::child_culling_rect(*this, ctx);
         for (auto *slot : _columns)
         {
-            if (!slot || (!slot->is_visible() && !(ctx.reason & DrawReasonBits::invalidate))) continue;
-            DrawCtx slot_ctx = ctx;
+            if (!slot || (!slot->visible() && !(ctx.reason & draw_reason_flags::invalidate))) continue;
+            draw_ctx slot_ctx = ctx;
             detail::draw_child_in_clip(slot, slot_ctx, content_clip);
         }
     }
 
-    amal::vec4 Column::get_content_clip_rect() const
+    amal::vec4 column::content_clip_rect() const
     {
-        if (clip_id() == 0xFFFFu) return parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
-        return get_clip_rect(content_clip_id());
+        if (clip_id() == 0xFFFFu) return parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
+        return clip_rect(content_clip_id());
     }
 
-    void Column::on_attach()
+    void column::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         for (auto *slot : _columns)
         {
             if (!slot) continue;
-            if (slot->widget_flags & WidgetFlagBits::attachable)
+            if (slot->widget_flags & widget_flags::attachable)
             {
                 slot->on_attach();
                 continue;
             }
             for (auto *child : slot->children)
-                if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_attach();
+                if (child && (child->widget_flags & widget_flags::attachable)) child->on_attach();
         }
     }
 
-    void Column::on_detach()
+    void column::on_detach()
     {
         for (auto *slot : _columns)
         {
             if (!slot) continue;
-            if (slot->widget_flags & WidgetFlagBits::attachable)
+            if (slot->widget_flags & widget_flags::attachable)
             {
                 slot->on_detach();
                 continue;
             }
             for (auto *child : slot->children)
-                if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_detach();
+                if (child && (child->widget_flags & widget_flags::attachable)) child->on_detach();
         }
-        Widget::on_detach();
+        widget::on_detach();
     }
 
-    void Column::add_slot(ColumnChildren children)
+    void column::add_slot(column_type children)
     {
         auto *slot = make_column_block(id());
         slot->set_parent(this);
@@ -444,14 +444,14 @@ namespace auik
         invalidate_layout_measure();
     }
 
-    void Column::update_column_clip_rects()
+    void column::update_column_clip_rects()
     {
-        const amal::vec4 parent_clip = parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect();
+        const amal::vec4 parent_clip = parent() ? parent()->content_clip_rect() : get_main_viewport_rect();
         const amal::vec4 own_rect = {position().x, position().y, size().x, size().y};
         if (parent() && clip_id() == parent()->content_clip_id()) set_clip_id(0xFFFFu);
         ensure_own_clip_rect(detail::intersect_rects(parent_clip, own_rect));
 
-        const amal::vec4 own_clip = get_clip_rect(clip_id());
+        const amal::vec4 own_clip = clip_rect(clip_id());
         for (auto *slot : _columns)
         {
             if (!slot) continue;
@@ -469,28 +469,28 @@ namespace auik
 
     namespace
     {
-        struct ColumnChildData
+        struct column_child_data
         {
-            Widget *block = nullptr;
-            ChildLayoutFlags layout = default_child_layout_flags();
+            widget *block = nullptr;
+            child_layout_flags layout = default_child_layout_flags();
         };
 
-        using ColumnData = acul::vector<acul::vector<ColumnChildData>>;
+        using column_data = acul::vector<acul::vector<column_child_data>>;
 
-        ColumnData collect_column_data(const Column &column)
+        column_data collect_column_data(const column &column)
         {
-            ColumnData out;
+            column_data out;
             for (size_t column_i = 0; column_i < column.column_count(); ++column_i)
             {
                 const auto &children = column.column_children(column_i);
                 const auto &layouts = column.column_layouts(column_i);
 
-                acul::vector<ColumnChildData> items;
+                acul::vector<column_child_data> items;
                 for (size_t child_i = 0; child_i < children.size(); ++child_i)
                 {
                     auto *child = children[child_i];
-                    if (!(child->widget_flags & WidgetFlagBits::cache_snapshot)) continue;
-                    const ChildLayoutFlags layout =
+                    if (!(child->widget_flags & widget_flags::cache_snapshot)) continue;
+                    const child_layout_flags layout =
                         child_i < layouts.size() ? layouts[child_i] : default_child_layout_flags();
                     items.push_back({child, layout});
                 }
@@ -499,18 +499,18 @@ namespace auik
             return out;
         }
 
-        void write_column(acul::bin_stream &stream, umbf::Block *block)
+        void write_column(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *column = static_cast<Column *>(block);
+            auto *column = static_cast<class column *>(block);
             detail::write_widget_common_data(stream, *column);
             stream.write(column->style_tag());
 
-            ColumnData columns = collect_column_data(*column);
+            column_data columns = collect_column_data(*column);
             stream.write(static_cast<u32>(columns.size()));
             for (auto &children : columns)
             {
                 stream.write(static_cast<u32>(children.size()));
-                acul::vector<Widget *> blocks;
+                acul::vector<class widget *> blocks;
                 blocks.reserve(children.size());
                 for (auto &child : children)
                 {
@@ -521,14 +521,14 @@ namespace auik
             }
         }
 
-        umbf::Block *read_column(acul::bin_stream &stream)
+        umbf::block *read_column(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 style_tag = AUIK_STYLE_TAG_COLUMN;
             stream.read(style_tag);
 
-            auto *column = acul::alloc<Column>(common.id, Column::ColumnItems{}, common.inline_size,
-                                               WidgetFlags(common.widget_flags));
+            auto *column = acul::alloc<class column>(common.id, column::column_list_type{}, common.inline_size,
+                                                     widget_flags(common.widget_flags));
             column->set_style_tag(style_tag);
             detail::apply_widget_common_data(column, common);
 
@@ -540,32 +540,28 @@ namespace auik
 
                 u32 child_count = 0u;
                 stream.read(child_count);
-                acul::vector<ChildLayoutFlags> layouts;
+                acul::vector<child_layout_flags> layouts;
                 layouts.reserve(child_count);
                 for (u32 child_i = 0u; child_i < child_count; ++child_i)
                 {
                     u32 layout = 0u;
                     stream.read(layout);
-                    layouts.push_back(ChildLayoutFlags(layout));
+                    layouts.push_back(child_layout_flags(layout));
                 }
 
-                acul::vector<Widget *> children;
+                acul::vector<class widget *> children;
                 stream.read(children);
                 if (children.size() != layouts.size())
                 {
                     for (auto *child : children)
                         if (child) acul::release(child);
                     acul::release(column);
-                    throw acul::runtime_error("Invalid column child count");
+                    throw acul::runtime_error("invalid column child count");
                 }
                 for (u32 child_i = 0u; child_i < child_count; ++child_i)
                 {
-                    auto *child = dynamic_cast<Widget *>(children[child_i]);
-                    if (!child)
-                    {
-                        if (children[child_i]) acul::release(children[child_i]);
-                        continue;
-                    }
+                    auto *child = children[child_i];
+                    if (!child) continue;
                     column->add_child(column_i, child, layouts[child_i]);
                 }
             }
@@ -575,7 +571,7 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream column{read_column, write_column};
+        extern AUIK_EXPORT const umbf::registry::block_stream column{read_column, write_column};
     } // namespace streams
 
 } // namespace auik

@@ -4,61 +4,61 @@
 namespace auik
 {
     using namespace detail;
-    constexpr StylePropertyFlags g_style_inheritable_mask = StylePropertiesBits::text_color |
-                                                            StylePropertiesBits::text_size | StylePropertiesBits::font |
-                                                            StylePropertiesBits::inline_spacing;
-    constexpr StylePropertyFlags g_style_all_mask = acul::flag_traits<StylePropertiesBits>::all_flags;
-    constexpr StylePropertyFlags g_style_non_inheritable_mask = g_style_all_mask & ~g_style_inheritable_mask;
+    constexpr style_property_flags g_style_inheritable_mask =
+        style_property_flags::text_color | style_property_flags::text_size | style_property_flags::font |
+        style_property_flags::inline_spacing;
+    constexpr style_property_flags g_style_all_mask = acul::flag_traits<style_property_flags>::all_flags;
+    constexpr style_property_flags g_style_non_inheritable_mask = g_style_all_mask & ~g_style_inheritable_mask;
 
-    struct ResolvedStyleDesc
+    struct resolved_style_desc
     {
-        const Style *style = nullptr;
-        StylePropertyFlags take = StylePropertiesBits::none;
+        const style *style = nullptr;
+        style_property_flags take = style_property_flags::none;
     };
 
-    static inline void apply_desc_masked(Style &out, const Style &d, StylePropertyFlags take)
+    static inline void apply_desc_masked(style &out, const style &d, style_property_flags take)
     {
-        if (take & StylePropertiesBits::padding) out.padding(d.padding());
-        if (take & StylePropertiesBits::margin) out.margin(d.margin());
-        if (take & StylePropertiesBits::background_color) out.background_color(d.background_color());
-        if (take & StylePropertiesBits::text_color) out.text_color(d.text_color());
-        if (take & StylePropertiesBits::border_color) out.border_color(d.border_color());
-        if (take & StylePropertiesBits::border_radius) out.border_radius(d.border_radius());
-        if (take & StylePropertiesBits::border_thickness) out.border_thickness(d.border_thickness());
-        if (take & StylePropertiesBits::border_mask) out.border_mask(d.border_mask());
-        if (take & StylePropertiesBits::corner_mask) out.corner_mask(d.corner_mask());
-        if (take & StylePropertiesBits::text_size) out.text_size(d.text_size());
-        if (take & StylePropertiesBits::font) out.font(d.font());
-        if (take & StylePropertiesBits::inline_spacing) out.inline_spacing(d.inline_spacing());
-        if (take & StylePropertiesBits::width) out.width(d.width());
-        if (take & StylePropertiesBits::height) out.height(d.height());
-        if (take & StylePropertiesBits::min_width) out.min_width(d.min_width());
-        if (take & StylePropertiesBits::min_height) out.min_height(d.min_height());
-        if (take & StylePropertiesBits::max_width) out.max_width(d.max_width());
-        if (take & StylePropertiesBits::max_height) out.max_height(d.max_height());
-        if (take & StylePropertiesBits::extra)
+        if (take & style_property_flags::padding) out.padding(d.padding());
+        if (take & style_property_flags::margin) out.margin(d.margin());
+        if (take & style_property_flags::background_color) out.background_color(d.background_color());
+        if (take & style_property_flags::text_color) out.text_color(d.text_color());
+        if (take & style_property_flags::border_color) out.border_color(d.border_color());
+        if (take & style_property_flags::border_radius) out.border_radius(d.border_radius());
+        if (take & style_property_flags::border_thickness) out.border_thickness(d.border_thickness());
+        if (take & style_property_flags::border_mask) out.border_mask(d.border_mask());
+        if (take & style_property_flags::corner_mask) out.corner_mask(d.corner_mask());
+        if (take & style_property_flags::text_size) out.text_size(d.text_size());
+        if (take & style_property_flags::font) out.font(d.font());
+        if (take & style_property_flags::inline_spacing) out.inline_spacing(d.inline_spacing());
+        if (take & style_property_flags::width) out.width(d.width());
+        if (take & style_property_flags::height) out.height(d.height());
+        if (take & style_property_flags::min_width) out.min_width(d.min_width());
+        if (take & style_property_flags::min_height) out.min_height(d.min_height());
+        if (take & style_property_flags::max_width) out.max_width(d.max_width());
+        if (take & style_property_flags::max_height) out.max_height(d.max_height());
+        if (take & style_property_flags::extra)
         {
-            for (const StyleExtra *extra = d.extra(); extra; extra = extra->next)
-                out.copy_extra(*extra, Style::extra_data(extra));
+            for (const style_extra *extra = d.extra(); extra; extra = extra->next)
+                out.copy_extra(*extra, style::extra_data(extra));
         }
     }
 
-    StyleID Theme::get_resolved_style(u32 type, u32 id, u32 parent, StyleState state)
+    style_id theme::get_resolved_style(u32 type, u32 id, u32 parent, enum style_state state)
     {
-        detail::StylePropertyFlags need_inh = g_style_inheritable_mask;
-        detail::StylePropertyFlags need_non_inh = g_style_non_inheritable_mask;
-        const bool use_normal_fallback = state != StyleState::normal;
+        detail::style_property_flags need_inh = g_style_inheritable_mask;
+        detail::style_property_flags need_non_inh = g_style_non_inheritable_mask;
+        const bool use_normal_fallback = state != style_state::normal;
         size_t resolve_seed = 0;
-        ResolvedStyleDesc chain[8u]{};
+        resolved_style_desc chain[8u]{};
         u32 chain_count = 0u;
 
-        const auto push_chain = [&](const Style *desc, StylePropertyFlags take) {
+        const auto push_chain = [&](const style *desc, style_property_flags take) {
             if (!desc || static_cast<u32>(take) == 0u) return;
             ACUL_ASSERT(chain_count < 8u && "resolved style chain overflow");
             chain[chain_count++] = {desc, take};
         };
 
-        const auto collect_from_desc = [&](const Style *desc) {
+        const auto collect_from_desc = [&](const style *desc) {
             if (!desc) return;
 
             const auto take_non_inh = desc->mask() & need_non_inh;
@@ -70,7 +70,7 @@ namespace auik
             need_inh &= ~(take_inh | disable_inh);
         };
 
-        const auto collect_inheritable_only_desc = [&](const Style *desc) {
+        const auto collect_inheritable_only_desc = [&](const style *desc) {
             if (!desc) return;
             const auto take_inh = desc->mask() & need_inh;
             const auto disable_inh = desc->disabled_mask() & need_inh;
@@ -79,7 +79,7 @@ namespace auik
         };
 
         const auto apply_from_key = [&](u32 key, bool inheritable_only, u8 source_id) {
-            auto consume_cache_key = [&](const Style *desc, StyleState source_state) {
+            auto consume_cache_key = [&](const style *desc, style_state source_state) {
                 if (!desc) return;
                 const auto prev_non_inh = need_non_inh;
                 const auto prev_inh = need_inh;
@@ -88,7 +88,7 @@ namespace auik
 
                 const auto used_non_inh = prev_non_inh & ~need_non_inh;
                 const auto used_inh = prev_inh & ~need_inh;
-                const StylePropertyFlags used = used_non_inh | used_inh;
+                const style_property_flags used = used_non_inh | used_inh;
                 if (static_cast<u32>(used) == 0) return;
 
                 acul::hash_combine(resolve_seed, source_id);
@@ -97,16 +97,16 @@ namespace auik
                 acul::hash_combine(resolve_seed, static_cast<u32>(used));
             };
 
-            const Style *desc_state = get_desc_style(key, state);
+            const style *desc_state = get_desc_style(key, state);
             consume_cache_key(desc_state, state);
 
             if (!use_normal_fallback) return;
-            const Style *desc_normal = get_desc_style(key, StyleState::normal);
-            consume_cache_key(desc_normal, StyleState::normal);
+            const style *desc_normal = get_desc_style(key, style_state::normal);
+            consume_cache_key(desc_normal, style_state::normal);
         };
 
-        // Non-inheritable: id -> type -> global
-        // Inheritable: id -> type -> parent -> global
+        // non-inheritable: id -> type -> global
+        // inheritable: id -> type -> parent -> global
         if (id != 0u) apply_from_key(id, false, 1);
         if (type != 0u) apply_from_key(type, false, 2);
         if (parent != 0u) apply_from_key(parent, true, 3);
@@ -119,25 +119,20 @@ namespace auik
         size_t extra_storage_size = 0u;
         for (u32 i = 0u; i < chain_count; ++i)
         {
-            if (!(chain[i].take & StylePropertiesBits::extra)) continue;
-            for (const StyleExtra *extra = chain[i].style->extra(); extra; extra = extra->next)
-                extra_storage_size += Style::extra_storage_size(extra->size);
+            if (!(chain[i].take & style_property_flags::extra)) continue;
+            for (const style_extra *extra = chain[i].style->extra(); extra; extra = extra->next)
+                extra_storage_size += style::extra_storage_size(extra->size);
         }
 
-        const StyleID resolved_id = static_cast<StyleID>(_resolved_pool.size());
-        auto *resolved = acul::alloc<Style>(extra_storage_size);
+        const style_id resolved_id = static_cast<style_id>(_resolved_pool.size());
+        auto *resolved = acul::alloc<style>(extra_storage_size);
         for (u32 i = 0u; i < chain_count; ++i) apply_desc_masked(*resolved, *chain[i].style, chain[i].take);
         _resolved_pool.push_back(resolved);
         _resolved.emplace(cache_key, resolved_id);
         return resolved_id;
     }
 
-    StyleID Theme::add_desc(u32 key, const Style &style, StyleState state)
-    {
-        return add_desc(key, Style(style), state);
-    }
-
-    StyleID Theme::add_desc(u32 key, Style &&style, StyleState state)
+    style_id theme::add_desc(u32 key, style &&style, enum style_state state)
     {
         const u64 full_key = make_theme_key(key, state);
         auto it = _style_options.find(full_key);
@@ -147,8 +142,8 @@ namespace auik
             clear_resolved_cache();
             return it->second;
         }
-        const StyleID id = static_cast<StyleID>(_style_options_pool.size());
-        _style_options_pool.push_back(acul::alloc<Style>(acul::move(style)));
+        const style_id id = static_cast<style_id>(_style_options_pool.size());
+        _style_options_pool.push_back(acul::alloc<class style>(acul::move(style)));
         _style_options.emplace(full_key, id);
         clear_resolved_cache();
         return id;

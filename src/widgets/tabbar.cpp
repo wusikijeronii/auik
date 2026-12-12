@@ -18,7 +18,7 @@
 
 namespace auik
 {
-    struct DropdownPopupPlacement
+    struct dropdown_popup_placement
     {
         bool place_above = false;
         bool need_scroll = false;
@@ -26,9 +26,9 @@ namespace auik
         f32 y = 0.0f;
     };
 
-    static inline DropdownPopupPlacement resolve_dropdown_popup_placement(f32 control_y, f32 control_h, f32 desired_h,
-                                                                          f32 min_h, f32 max_h,
-                                                                          const amal::vec4 &viewport)
+    static inline dropdown_popup_placement resolve_dropdown_popup_placement(f32 control_y, f32 control_h, f32 desired_h,
+                                                                            f32 min_h, f32 max_h,
+                                                                            const amal::vec4 &viewport)
     {
         const f32 gap = 0.0f;
         const f32 below_space = amal::max(viewport.y + viewport.w - (control_y + control_h + gap), 0.0f);
@@ -43,16 +43,16 @@ namespace auik
         return {place_above, need_scroll, popup_h, popup_y};
     }
 
-    static inline bool should_own_full_clip_rect(const Tabbar &tabbar) { return tabbar.is_fixed() || !tabbar.parent(); }
+    static inline bool should_own_full_clip_rect(const tabbar &tabbar) { return tabbar.fixed() || !tabbar.parent(); }
 
-    static inline bool is_content_width_constrained(const Tabbar &tabbar)
+    static inline bool is_content_width_constrained(const tabbar &tabbar)
     {
         return tabbar.required_size().x > 0.0f && tabbar.size().x + 0.5f < tabbar.required_size().x;
     }
 
-    static inline bool should_own_content_clip_rect(const Tabbar &tabbar)
+    static inline bool should_own_content_clip_rect(const tabbar &tabbar)
     {
-        return tabbar.scroll() || tabbar.clipped() || tabbar.is_fixed() || !tabbar.parent() ||
+        return tabbar.scrollable() || tabbar.clipped() || tabbar.fixed() || !tabbar.parent() ||
                is_content_width_constrained(tabbar);
     }
 
@@ -61,7 +61,7 @@ namespace auik
         return {amal::round(position.x), amal::round(position.y)};
     }
 
-    amal::vec2 Tabbar::resolve_drag_visual_position(const amal::vec2 &base, const amal::vec2 &candidate,
+    amal::vec2 tabbar::resolve_drag_visual_position(const amal::vec2 &base, const amal::vec2 &candidate,
                                                     const amal::vec2 &size) const
     {
         const amal::vec2 snapped = base + snap_drag_visual_position(candidate - base);
@@ -86,111 +86,113 @@ namespace auik
                hover_id.tag_id == AUIK_TAG_TABBAR_CHANGE_ICON;
     }
 
-    static bool read_tabbar_model_selected(ModelBinding &binding, ModelRecordID record_id)
+    static bool read_tabbar_model_selected(model_binding &binding, model_record_id record_id)
     {
         bool selected = false;
         read_model_binding_value(binding, record_id, TABBAR_MODEL_SELECTED_FIELD_ID, selected);
         return selected;
     }
 
-    static bool read_tabbar_model_changed(ModelBinding &binding, ModelRecordID record_id)
+    static bool read_tabbar_model_changed(model_binding &binding, model_record_id record_id)
     {
         bool changed = false;
         read_model_binding_value(binding, record_id, TABBAR_MODEL_CHANGED_FIELD_ID, changed);
         return changed;
     }
 
-    static inline TabbarFlags normalize_tab_bar_flags(TabbarFlags flags)
+    static inline tabbar_flags normalize_tab_bar_flags(tabbar_flags flags)
     {
-        if (flags & TabbarFlagBits::scroll) flags &= ~TabbarFlagBits::popup;
+        if (flags & tabbar_flags::scroll) flags &= ~tabbar_flags::popup;
         return flags;
     }
 
-    static inline EventFlags make_tab_bar_event_flags(TabbarFlags flags)
+    static inline event_flags make_tab_bar_event_flags(tabbar_flags flags)
     {
         flags = normalize_tab_bar_flags(flags);
-        EventFlags out = EventFlagBits::click | EventFlagBits::hover;
-        if (flags & TabbarFlagBits::popup) out |= EventFlagBits::focus;
-        if (flags & TabbarFlagBits::scroll) out |= EventFlagBits::scroll;
-        if (flags & TabbarFlagBits::movable) out |= EventFlagBits::drag;
+        event_flags out = event_flags::click | event_flags::hover;
+        if (flags & tabbar_flags::popup) out |= event_flags::focus;
+        if (flags & tabbar_flags::scroll) out |= event_flags::scroll;
+        if (flags & tabbar_flags::movable) out |= event_flags::drag;
         return out;
     }
 
-    static inline void refresh_selection_owner(Tabbar &tabbar, StyleUpdateFlags flags)
+    static inline void refresh_selection_owner(tabbar &tabbar, style_update_flags flags)
     {
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
 
-        if (flags & (StyleUpdateFlagBits::layout | StyleUpdateFlagBits::parent_layout))
+        if (flags & (style_update_flags::layout | style_update_flags::parent_layout))
         {
-            if (Widget *target = resolve_parent_layout_update_target(&tabbar)) target->update_layout(false);
+            if (widget *target = resolve_parent_layout_update_target(&tabbar)) target->update_layout(false);
         }
 
-        DrawReasonFlags reason = get_draw_reason_from_style_update(flags);
-        if ((flags & StyleUpdateFlagBits::redraw) && reason == DrawReasonBits::none) reason = DrawReasonBits::external;
+        draw_reason_flags reason = get_draw_reason_from_style_update(flags);
+        if ((flags & style_update_flags::redraw) && reason == draw_reason_flags::none)
+            reason = draw_reason_flags::external;
         tabbar.update_draw_commands(reason);
         mark_host_refresh_request();
     }
 
-    static inline void refresh_layout_owner(Tabbar &tabbar)
+    static inline void refresh_layout_owner(tabbar &tabbar)
     {
         auto &ctx = detail::get_context();
-        Widget *target = resolve_parent_layout_update_target(&tabbar);
+        widget *target = resolve_parent_layout_update_target(&tabbar);
         if (!target) target = &tabbar;
         if (target->clip_id() == 0xFFFFu)
         {
-            ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             mark_host_refresh_request();
             return;
         }
         target->update_layout(false);
-        target->update_draw_commands(DrawReasonBits::layout);
-        ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        target->update_draw_commands(draw_reason_flags::layout);
+        ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    static inline void invalidate_item_draw_records(Tabbar::Item &item)
+    static inline void invalidate_item_draw_records(tabbar::item &item)
     {
-        if (item.tab) item.tab->invalidate_draw_commands(DrawReasonBits::layout);
-        if (item.change_icon) item.change_icon->invalidate_draw_commands(DrawReasonBits::layout);
-        if (item.close_button) item.close_button->invalidate_draw_commands(DrawReasonBits::layout);
+        if (item.tab) item.tab->invalidate_draw_commands(draw_reason_flags::layout);
+        if (item.change_icon) item.change_icon->invalidate_draw_commands(draw_reason_flags::layout);
+        if (item.close_button) item.close_button->invalidate_draw_commands(draw_reason_flags::layout);
     }
 
-    Tabbar::Tabbar(u32 id, acul::vector<acul::string> items, TabbarFlags tab_flags, WidgetFlags widget_flags,
-                   amal::vec2 inline_size)
-        : Tabbar(id, tab_flags, widget_flags, inline_size)
+    tabbar::tabbar(u32 id, acul::vector<acul::string> items, struct tabbar_flags tabbar_flags,
+                   struct widget_flags widget_flags, amal::vec2 inline_size)
+        : tabbar(id, tabbar_flags, widget_flags, inline_size)
     {
-        acul::vector<StringView> views;
+        acul::vector<string_view> views;
         views.reserve(items.size());
-        for (const auto &item : items) views.push_back(StringView{item});
+        for (const auto &item : items) views.push_back(string_view{item});
         set_items(views);
     }
 
-    Tabbar::Tabbar(u32 id, const acul::vector<StringView> &items, TabbarFlags tab_flags, WidgetFlags widget_flags,
-                   amal::vec2 inline_size)
-        : Tabbar(id, tab_flags, widget_flags, inline_size)
+    tabbar::tabbar(u32 id, const acul::vector<string_view> &items, struct tabbar_flags tabbar_flags,
+                   struct widget_flags widget_flags, amal::vec2 inline_size)
+        : tabbar(id, tabbar_flags, widget_flags, inline_size)
     {
         set_items(items);
     }
 
-    Tabbar::Tabbar(u32 id, TabbarFlags tab_flags, WidgetFlags widget_flags, amal::vec2 inline_size)
-        : Widget(id, widget_flags, make_tab_bar_event_flags(tab_flags), {{0.0f, 0.0f}, inline_size}, AUIK_TAG_TABBAR),
-          _tab_flags(normalize_tab_bar_flags(tab_flags))
+    tabbar::tabbar(u32 id, struct tabbar_flags tabbar_flags, struct widget_flags widget_flags, amal::vec2 inline_size)
+        : widget(id, widget_flags, make_tab_bar_event_flags(tabbar_flags), {{0.0f, 0.0f}, inline_size},
+                 AUIK_TAG_TABBAR),
+          _tabbar_flags(normalize_tab_bar_flags(tabbar_flags))
     {
         _scroll.widget = this;
         _scroll.on_scroll_to = scroll_to_callback;
         if (popup())
         {
             _overflow_button =
-                acul::alloc<detail::PopupTrigger>(AUIK_STYLE_TAG_TABBAR_POPUP_BUTTON, AUIK_TAG_TABBAR_POPUP_BTN,
-                                                  AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP, true);
+                acul::alloc<detail::popup_trigger>(AUIK_STYLE_TAG_TABBAR_POPUP_BUTTON, AUIK_TAG_TABBAR_POPUP_BTN,
+                                                   AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP, true);
             _overflow_button->set_update_target(this);
             _overflow_button->set_hit_id(make_element_id(id, AUIK_TAG_TABBAR_POPUP_BTN, 0u));
             ensure_overflow_icon_resources();
 
-            _popup = acul::alloc<Window>(AUIK_TAG_TABBAR_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
-                                         WindowFlagBits::none, WidgetFlagBits::hittable);
-            _popup->get_rect().id.widget_id = id;
+            _popup = acul::alloc<window>(AUIK_TAG_TABBAR_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
+                                         window_flags::none, widget_flags::hittable);
+            _popup->rect().id.widget_id = id;
             _popup->set_window_style_tag(AUIK_STYLE_TAG_TABBAR_POPUP);
             _popup->set_dock_style_tag(0u);
             _popup->set_auto_size(false, false);
@@ -198,7 +200,7 @@ namespace auik
         }
     }
 
-    Tabbar::~Tabbar()
+    tabbar::~tabbar()
     {
         if (_model_binding)
         {
@@ -213,19 +215,19 @@ namespace auik
         _items.clear();
     }
 
-    Widget *Tabbar::change_icon(u32 element_id)
+    widget *tabbar::change_icon(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         return index < _items.size() ? _items[index].change_icon : nullptr;
     }
 
-    const Widget *Tabbar::change_icon(u32 element_id) const
+    const widget *tabbar::change_icon(u32 element_id) const
     {
         const u32 index = find_index_by_element_id(element_id);
         return index < _items.size() ? _items[index].change_icon : nullptr;
     }
 
-    Tabbar::value_type *Tabbar::data()
+    tabbar::value_type *tabbar::data()
     {
         _item_data_cache.clear();
         _item_data_cache.reserve(_items.size());
@@ -233,7 +235,7 @@ namespace auik
         return _item_data_cache.empty() ? nullptr : _item_data_cache.data();
     }
 
-    const Tabbar::value_type *Tabbar::data() const
+    const tabbar::value_type *tabbar::data() const
     {
         _item_data_cache.clear();
         _item_data_cache.reserve(_items.size());
@@ -241,54 +243,54 @@ namespace auik
         return _item_data_cache.empty() ? nullptr : _item_data_cache.data();
     }
 
-    void *Tabbar::item_user_data_by_element_id(u32 element_id) const
+    void *tabbar::item_user_data_by_element_id(u32 element_id) const
     {
         const u32 index = find_index_by_element_id(element_id);
         return index < _items.size() ? _items[index].user_data : nullptr;
     }
 
-    void Tabbar::set_tab_changed(u32 element_id)
+    void tabbar::set_tab_changed(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size() || _items[index].changed) return;
         _items[index].changed = true;
         refresh_layout_owner(*this);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    void Tabbar::set_tab_unchanged(u32 element_id)
+    void tabbar::set_tab_unchanged(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size() || !_items[index].changed) return;
         _items[index].changed = false;
         refresh_layout_owner(*this);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    bool Tabbar::is_changed(u32 element_id) const
+    bool tabbar::is_changed(u32 element_id) const
     {
         const u32 index = find_index_by_element_id(element_id);
         return index < _items.size() && _items[index].changed;
     }
 
-    Widget *create_tab_changed_icon(u32 id)
+    widget *create_tab_changed_icon(u32 id)
     {
-        auto *icon = acul::alloc<WRect>(id, amal::rect{{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
-                                        WidgetFlagBits::attachable | WidgetFlagBits::hittable);
+        auto *icon = acul::alloc<rect_widget>(id, amal::rect{{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
+                                              widget_flags::attachable | widget_flags::hittable);
         icon->set_style_tag(AUIK_STYLE_TAG_TABBAR_CHANGE_ICON);
         return icon;
     }
 
-    void Tabbar::set_changed_icon_create_cb(PFN_on_changed_icon_create cb)
+    void tabbar::set_changed_icon_create_cb(PFN_on_changed_icon_create cb)
     {
         if (_on_changed_icon_create == cb) return;
         for (auto &item : _items)
         {
             if (item.change_icon)
             {
-                item.change_icon->invalidate_draw_commands(DrawReasonBits::layout);
+                item.change_icon->invalidate_draw_commands(draw_reason_flags::layout);
                 acul::release(item.change_icon);
                 item.change_icon = nullptr;
             }
@@ -303,7 +305,7 @@ namespace auik
                 if (!item.change_icon) continue;
                 item.change_icon->set_parent(this);
                 item.change_icon->set_focus_parent(this);
-                item.change_icon->get_rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, item.element_id);
+                item.change_icon->rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, item.element_id);
                 item.change_icon->set_rect_tag_id(AUIK_TAG_TABBAR_CHANGE_ICON);
                 item.change_icon->update_style_invalidated();
             }
@@ -314,11 +316,11 @@ namespace auik
         refresh_layout_owner(*this);
     }
 
-    Tabbar::Item Tabbar::create_tab_item(u32 element_id, StringView text)
+    tabbar::item tabbar::create_tab_item(u32 element_id, string_view text)
     {
-        Item item{};
+        item item{};
         item.element_id = element_id;
-        item.tab = acul::alloc<detail::Selectable>(make_element_id(id(), _item_style_tag, element_id), text, false,
+        item.tab = acul::alloc<detail::selectable>(make_element_id(id(), _item_style_tag, element_id), text, false,
                                                    amal::vec2{AUIK_SIZE_X_INHERIT, AUIK_SIZE_Y_INHERIT}, this,
                                                    detail::get_selectable_item_flags());
         item.tab->set_style_tag(_item_style_tag);
@@ -333,7 +335,7 @@ namespace auik
             {
                 item.change_icon->set_parent(this);
                 item.change_icon->set_focus_parent(this);
-                item.change_icon->get_rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
+                item.change_icon->rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
                 item.change_icon->set_rect_tag_id(AUIK_TAG_TABBAR_CHANGE_ICON);
                 item.change_icon->update_style_invalidated();
             }
@@ -343,14 +345,14 @@ namespace auik
         {
             item.close_button = make_close_button(AUIK_TAG_CLOSE_BUTTON, _close_button_style_tag);
             item.close_button->set_parent(this);
-            item.close_button->get_rect().id = make_element_id(id(), AUIK_TAG_CLOSE_BUTTON, element_id);
+            item.close_button->rect().id = make_element_id(id(), AUIK_TAG_CLOSE_BUTTON, element_id);
             item.close_button->set_focus_parent(this);
             item.close_button->update_style_invalidated();
         }
         return item;
     }
 
-    void Tabbar::release_item(Item &item)
+    void tabbar::release_item(item &item)
     {
         acul::release(item.tab);
         acul::release(item.change_icon);
@@ -358,7 +360,7 @@ namespace auik
         item = {};
     }
 
-    void Tabbar::sync_items()
+    void tabbar::sync_items()
     {
         if (_items.empty()) return;
         u32 first_selected_index = static_cast<u32>(-1);
@@ -370,32 +372,27 @@ namespace auik
             else if (!multiple()) tab->set_selected(false);
         }
         if (first_selected_index == static_cast<u32>(-1))
-        {
-            if (auto_select_first_item() && _items[0].tab)
-            {
-                _items[0].tab->set_selected(true);
-            }
-        }
+            if (auto_select_first_item() && _items[0].tab) _items[0].tab->set_selected(true);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         for (u32 i = 0; i < _items.size(); ++i)
         {
             auto &item = _items[i];
             const u32 element_id = item.element_id;
-            if (item.tab) item.tab->get_rect().id.element_id = element_id;
+            if (item.tab) item.tab->rect().id.element_id = element_id;
             if (item.change_icon)
             {
-                item.change_icon->get_rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
+                item.change_icon->rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
                 item.change_icon->set_rect_tag_id(AUIK_TAG_TABBAR_CHANGE_ICON);
             }
             if (item.close_button)
-                item.close_button->get_rect().id = make_element_id(id(), AUIK_TAG_CLOSE_BUTTON, element_id);
+                item.close_button->rect().id = make_element_id(id(), AUIK_TAG_CLOSE_BUTTON, element_id);
 
             if (_popup)
             {
-                auto *popup_item = acul::alloc<detail::Selectable>(
+                auto *popup_item = acul::alloc<detail::selectable>(
                     make_element_id(id(), _popup_item_style_tag, element_id),
-                    item.tab ? item.tab->source_text() : StringView{}, false,
+                    item.tab ? item.tab->source_text() : string_view{}, false,
                     amal::vec2{AUIK_SIZE_X_INHERIT, AUIK_SIZE_Y_INHERIT}, _popup, detail::get_selectable_item_flags());
                 popup_item->set_style_tag(_popup_item_style_tag);
                 popup_item->set_selected_style_tag(_selected_item_style_tag);
@@ -406,21 +403,21 @@ namespace auik
         }
     }
 
-    void Tabbar::rebuild_items()
+    void tabbar::rebuild_items()
     {
         if (_popup) _popup->clear_children();
         sync_items();
     }
 
-    void Tabbar::set_items(acul::vector<acul::string> items)
+    void tabbar::set_items(acul::vector<acul::string> items)
     {
-        acul::vector<StringView> views;
+        acul::vector<string_view> views;
         views.reserve(items.size());
-        for (const auto &item : items) views.push_back(StringView{item});
+        for (const auto &item : items) views.push_back(string_view{item});
         set_items(views);
     }
 
-    void Tabbar::set_model_binding(ModelBinding *binding)
+    void tabbar::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding)
         {
@@ -431,8 +428,8 @@ namespace auik
         _model_binding = binding;
         if (!_model_binding) return;
 
-        _model_binding->on_records = [this](const ModelRecordsEvent &event) { handle_model_records(event); };
-        _model_binding->on_field_change = [this](ModelRecordID record_id, ModelFieldID field_id) {
+        _model_binding->on_records = [this](const model_records_event &event) { handle_model_records(event); };
+        _model_binding->on_field_change = [this](model_record_id record_id, model_field_id field_id) {
             if (!_model_binding) return;
             u32 index = static_cast<u32>(-1);
             for (u32 i = 0u; i < _model_binding->records.size(); ++i)
@@ -475,11 +472,11 @@ namespace auik
         rebuild_from_model_binding();
     }
 
-    void Tabbar::rebuild_from_model_binding()
+    void tabbar::rebuild_from_model_binding()
     {
         if (!_model_binding || !is_model_binding_valid(*_model_binding))
         {
-            set_items(acul::vector<StringView>{});
+            set_items(acul::vector<string_view>{});
             return;
         }
 
@@ -488,7 +485,7 @@ namespace auik
         if (model) items.reserve(_model_binding->records.size());
         if (model)
         {
-            for (ModelRecordID record_id : _model_binding->records)
+            for (model_record_id record_id : _model_binding->records)
             {
                 acul::string text{};
                 read_model_binding_value(*_model_binding, record_id, TABBAR_MODEL_TEXT_FIELD_ID, text);
@@ -501,7 +498,7 @@ namespace auik
         update_depth(depth_range());
     }
 
-    void Tabbar::handle_model_records(const ModelRecordsEvent &event)
+    void tabbar::handle_model_records(const model_records_event &event)
     {
         if (!_model_binding || !is_model_binding_valid(*_model_binding))
         {
@@ -512,7 +509,7 @@ namespace auik
 
         switch (event.op)
         {
-            case ModelRecordsOp::create:
+            case model_records_op::create:
             {
                 acul::string text{};
                 read_model_binding_value(*_model_binding, event.record_id, TABBAR_MODEL_TEXT_FIELD_ID, text);
@@ -536,29 +533,29 @@ namespace auik
                 update_depth(depth_range());
                 break;
             }
-            case ModelRecordsOp::destroy:
+            case model_records_op::destroy:
             {
                 remove_item(event.from_index);
                 update_depth(depth_range());
                 break;
             }
-            case ModelRecordsOp::move:
-            case ModelRecordsOp::order:
-            case ModelRecordsOp::reset:
+            case model_records_op::move:
+            case model_records_op::order:
+            case model_records_op::reset:
                 rebuild_from_model_binding();
                 break;
         }
         refresh_layout_owner(*this);
     }
 
-    void Tabbar::sync_selection_from_model_binding()
+    void tabbar::sync_selection_from_model_binding()
     {
         if (!_model_binding || !is_model_binding_valid(*_model_binding)) return;
         bool changed = false;
         bool has_selected = false;
         for (u32 index = 0u; index < _items.size() && index < _model_binding->records.size(); ++index)
         {
-            const ModelRecordID record_id = _model_binding->records[index];
+            const model_record_id record_id = _model_binding->records[index];
             bool selected = read_tabbar_model_selected(*_model_binding, record_id);
             if (selected && !multiple() && has_selected) selected = false;
             if (selected) has_selected = true;
@@ -570,37 +567,37 @@ namespace auik
         }
 
         const auto transition = detail::get_widget_style_selector_transition(id());
-        StyleUpdateFlags flags = StyleUpdateFlagBits::none;
+        style_update_flags flags = style_update_flags::none;
         for (u32 index = 0u; index < _items.size(); ++index) flags |= update_item_state(index, transition);
         if (changed ||
-            (flags & (StyleUpdateFlagBits::layout | StyleUpdateFlagBits::parent_layout | StyleUpdateFlagBits::redraw)))
+            (flags & (style_update_flags::layout | style_update_flags::parent_layout | style_update_flags::redraw)))
             refresh_selection_owner(*this, flags);
     }
 
-    void Tabbar::sync_changed_from_model_binding()
+    void tabbar::sync_changed_from_model_binding()
     {
         if (!_model_binding || !is_model_binding_valid(*_model_binding)) return;
         bool changed = false;
         for (u32 index = 0u; index < _items.size() && index < _model_binding->records.size(); ++index)
         {
-            const ModelRecordID record_id = _model_binding->records[index];
+            const model_record_id record_id = _model_binding->records[index];
             const bool next_changed = read_tabbar_model_changed(*_model_binding, record_id);
             if (index >= _items.size() || _items[index].changed == next_changed) continue;
             _items[index].changed = next_changed;
             changed = true;
         }
         if (!changed) return;
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         refresh_layout_owner(*this);
         mark_host_refresh_request();
     }
 
-    void Tabbar::set_items(const acul::vector<StringView> &items)
+    void tabbar::set_items(const acul::vector<string_view> &items)
     {
         const bool had_items = !_items.empty() || (_popup && !_popup->children.empty());
         if (had_items)
         {
-            invalidate_draw_commands(DrawReasonBits::layout);
+            invalidate_draw_commands(draw_reason_flags::layout);
         }
         if (_popup) _popup->clear_children();
         for (auto &item : _items) release_item(item);
@@ -617,7 +614,7 @@ namespace auik
         rebuild_items();
     }
 
-    void Tabbar::insert_item(u32 index, StringView item)
+    void tabbar::insert_item(u32 index, string_view item)
     {
         index = amal::min(index, static_cast<u32>(_items.size()));
         const u32 element_id = _next_element_id++;
@@ -629,7 +626,7 @@ namespace auik
         rebuild_items();
     }
 
-    void Tabbar::remove_item(u32 index)
+    void tabbar::remove_item(u32 index)
     {
         if (index >= _items.size()) return;
 
@@ -647,7 +644,7 @@ namespace auik
         rebuild_items();
     }
 
-    void Tabbar::update_item_text(u32 index, StringView text)
+    void tabbar::update_item_text(u32 index, string_view text)
     {
         if (index >= _items.size() || !_items[index].tab) return;
         _items[index].tab->set_text(text);
@@ -655,36 +652,36 @@ namespace auik
         refresh_layout_owner(*this);
     }
 
-    void Tabbar::set_style_tag(u32 tag_id)
+    void tabbar::set_style_tag(u32 tag_id)
     {
         if (tag_id == 0u) tag_id = AUIK_STYLE_TAG_GLOBAL;
         if (_style.tag_id == tag_id) return;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
         if (tag_id != AUIK_STYLE_TAG_GLOBAL) set_rect_tag_id(tag_id);
     }
 
-    void Tabbar::update_item_tags()
+    void tabbar::update_item_tags()
     {
         for (u32 i = 0; i < _items.size(); ++i)
         {
             const u32 element_id = _items[i].element_id;
             if (auto *tab = _items[i].tab)
             {
-                tab->get_rect().id.tag_id = _item_style_tag;
+                tab->rect().id.tag_id = _item_style_tag;
                 tab->set_style_tag(_item_style_tag);
                 tab->set_selected_style_tag(_selected_item_style_tag);
             }
             if (i < _items.size() && _items[i].change_icon)
             {
-                _items[i].change_icon->get_rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
+                _items[i].change_icon->rect().id = make_element_id(id(), AUIK_TAG_TABBAR_CHANGE_ICON, element_id);
                 _items[i].change_icon->set_rect_tag_id(AUIK_TAG_TABBAR_CHANGE_ICON);
             }
             if (_popup && i < _popup->children.size())
             {
-                auto *popup_item = static_cast<detail::Selectable *>(_popup->children[i]);
+                auto *popup_item = static_cast<detail::selectable *>(_popup->children[i]);
                 if (popup_item)
                 {
-                    popup_item->get_rect().id = make_element_id(id(), _popup_item_style_tag, element_id);
+                    popup_item->rect().id = make_element_id(id(), _popup_item_style_tag, element_id);
                     popup_item->set_style_tag(_popup_item_style_tag);
                     popup_item->set_selected_style_tag(_selected_item_style_tag);
                 }
@@ -696,13 +693,13 @@ namespace auik
         }
     }
 
-    void Tabbar::sync_tags()
+    void tabbar::sync_tags()
     {
         reset_draw_records();
-        if (_style.id != Theme::STYLE_ID_INVALID) refresh_layout_owner(*this);
+        if (_style.id != theme::STYLE_ID_INVALID) refresh_layout_owner(*this);
     }
 
-    acul::vector<u32> Tabbar::selected_ids() const
+    acul::vector<u32> tabbar::selected_ids() const
     {
         acul::vector<u32> out;
         for (const auto &item : _items)
@@ -710,13 +707,13 @@ namespace auik
         return out;
     }
 
-    bool Tabbar::is_selected(u32 element_id) const
+    bool tabbar::is_selected(u32 element_id) const
     {
         const u32 index = find_index_by_element_id(element_id);
         return index < _items.size() && _items[index].tab && _items[index].tab->selected();
     }
 
-    void Tabbar::set_selected(u32 element_id)
+    void tabbar::set_selected(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size()) return;
@@ -729,7 +726,7 @@ namespace auik
             if (_items[item_index].tab) _items[item_index].tab->set_selected(item_index == index);
     }
 
-    void Tabbar::set_selected(const acul::vector<u32> &element_ids)
+    void tabbar::set_selected(const acul::vector<u32> &element_ids)
     {
         for (auto &item : _items)
             if (item.tab) item.tab->set_selected(false);
@@ -742,86 +739,89 @@ namespace auik
         }
     }
 
-    StyleState Tabbar::resolve_tab_item_state(u32 index, const detail::WidgetStyleSelectorTransition &transition) const
+    style_state tabbar::resolve_tab_item_state(u32 index,
+                                               const detail::widget_style_selector_transition &transition) const
     {
-        if (index >= _items.size()) return StyleState::normal;
+        if (index >= _items.size()) return style_state::normal;
         if (transition.current_id.widget_id == id() && transition.current_id.tag_id == _item_style_tag &&
             transition.current_id.element_id == _items[index].element_id)
             return transition.current_state;
-        return StyleState::normal;
+        return style_state::normal;
     }
 
-    StyleUpdateFlags Tabbar::update_item_state(u32 index, const detail::WidgetStyleSelectorTransition &transition)
+    style_update_flags tabbar::update_item_state(u32 index, const detail::widget_style_selector_transition &transition)
     {
-        StyleUpdateFlags out = update_tab_item_style(index, transition);
+        style_update_flags out = update_tab_item_style(index, transition);
         if (_popup && index < _popup->children.size()) out |= update_popup_item_style(index, transition);
         return out;
     }
 
-    StyleUpdateFlags Tabbar::update_tab_item_style(u32 index, const detail::WidgetStyleSelectorTransition &transition)
+    style_update_flags tabbar::update_tab_item_style(u32 index,
+                                                     const detail::widget_style_selector_transition &transition)
     {
-        if (index >= _items.size()) return StyleUpdateFlagBits::none;
+        if (index >= _items.size()) return style_update_flags::none;
         auto *tab = _items[index].tab;
-        if (!tab) return StyleUpdateFlagBits::none;
+        if (!tab) return style_update_flags::none;
         const bool selected = is_selected(_items[index].element_id);
         const bool selected_changed = tab->selected() != selected;
         const bool state_changed = tab->set_style_state(resolve_tab_item_state(index, transition));
         tab->set_selected(selected);
-        StyleUpdateFlags out = tab->update_style_invalidated();
-        if (state_changed || selected_changed) out |= StyleUpdateFlagBits::redraw;
+        style_update_flags out = tab->update_style_invalidated();
+        if (state_changed || selected_changed) out |= style_update_flags::redraw;
         return out;
     }
 
-    StyleUpdateFlags Tabbar::update_close_button_style(u32 index,
-                                                       const detail::WidgetStyleSelectorTransition &transition)
+    style_update_flags tabbar::update_close_button_style(u32 index,
+                                                         const detail::widget_style_selector_transition &transition)
     {
-        if (index >= _items.size() || !_items[index].close_button) return StyleUpdateFlagBits::none;
-        StyleState close_state = StyleState::normal;
+        if (index >= _items.size() || !_items[index].close_button) return style_update_flags::none;
+        enum style_state close_state = style_state::normal;
         if (transition.current_id.tag_id == AUIK_TAG_CLOSE_BUTTON &&
             transition.current_id.element_id == _items[index].element_id)
             close_state = transition.current_state;
         const bool state_changed = _items[index].close_button->set_style_state(close_state);
-        StyleUpdateFlags out = _items[index].close_button->update_style_invalidated();
-        if (state_changed) out |= StyleUpdateFlagBits::redraw;
+        style_update_flags out = _items[index].close_button->update_style_invalidated();
+        if (state_changed) out |= style_update_flags::redraw;
         return out;
     }
 
-    StyleUpdateFlags Tabbar::update_change_icon_style(u32 index,
-                                                      const detail::WidgetStyleSelectorTransition &transition)
+    style_update_flags tabbar::update_change_icon_style(u32 index,
+                                                        const detail::widget_style_selector_transition &transition)
     {
-        if (index >= _items.size() || !_items[index].change_icon) return StyleUpdateFlagBits::none;
-        StyleState icon_state = StyleState::normal;
+        if (index >= _items.size() || !_items[index].change_icon) return style_update_flags::none;
+        enum style_state icon_state = style_state::normal;
         if (transition.current_id.tag_id == AUIK_TAG_TABBAR_CHANGE_ICON &&
             transition.current_id.element_id == _items[index].element_id)
             icon_state = transition.current_state;
         const bool state_changed = _items[index].change_icon->set_style_state(icon_state);
-        StyleUpdateFlags out = _items[index].change_icon->update_style_invalidated();
-        if (state_changed) out |= StyleUpdateFlagBits::redraw;
+        style_update_flags out = _items[index].change_icon->update_style_invalidated();
+        if (state_changed) out |= style_update_flags::redraw;
         return out;
     }
 
-    StyleUpdateFlags Tabbar::update_popup_item_style(u32 index, const detail::WidgetStyleSelectorTransition &transition)
+    style_update_flags tabbar::update_popup_item_style(u32 index,
+                                                       const detail::widget_style_selector_transition &transition)
     {
-        if (!_popup || index >= _popup->children.size()) return StyleUpdateFlagBits::none;
-        auto *child = static_cast<detail::Selectable *>(_popup->children[index]);
-        if (!child) return StyleUpdateFlagBits::none;
+        if (!_popup || index >= _popup->children.size()) return style_update_flags::none;
+        auto *child = static_cast<detail::selectable *>(_popup->children[index]);
+        if (!child) return style_update_flags::none;
         const bool selected = index < _items.size() && is_selected(_items[index].element_id);
         const bool selected_changed = child->selected() != selected;
-        StyleState state = StyleState::normal;
+        enum style_state state = style_state::normal;
         if (index < _items.size() && transition.current_id.tag_id == _popup_item_style_tag &&
             transition.current_id.element_id == _items[index].element_id)
             state = transition.current_state;
         const bool state_changed = child->set_style_state(state);
         child->set_selected(selected);
-        StyleUpdateFlags out = child->update_style_invalidated();
-        if (state_changed || selected_changed) out |= StyleUpdateFlagBits::redraw;
+        style_update_flags out = child->update_style_invalidated();
+        if (state_changed || selected_changed) out |= style_update_flags::redraw;
         return out;
     }
 
-    StyleUpdateFlags Tabbar::update_style()
+    style_update_flags tabbar::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        StyleUpdateFlags out = resolve_style_selector(_style, id(), parent_id, style_state());
+        style_update_flags out = resolve_style_selector(_style, id(), parent_id, style_state());
         apply_style_layout(get_theme()->get_style(_style.id));
         const auto transition = detail::get_widget_style_selector_transition(id());
         const bool transition_targets_self =
@@ -843,9 +843,9 @@ namespace auik
 
         if (_overflow_button)
         {
-            StyleState overflow_state = _open ? StyleState::focus : StyleState::normal;
+            enum style_state overflow_state = _open ? style_state::focus : style_state::normal;
             if (transition.current_id.tag_id == AUIK_TAG_TABBAR_POPUP_BTN)
-                overflow_state = _open ? StyleState::focus : transition.current_state;
+                overflow_state = _open ? style_state::focus : transition.current_state;
             _overflow_button->set_style_state(overflow_state);
             out |= _overflow_button->update_style(AUIK_TAG_TABBAR_POPUP_BTN, id(), overflow_state);
         }
@@ -904,7 +904,7 @@ namespace auik
         return out;
     }
 
-    amal::vec2 Tabbar::measure_overflow_size()
+    amal::vec2 tabbar::measure_overflow_size()
     {
         if (!_overflow_button) return {0.0f, 0.0f};
         ensure_overflow_icon_resources();
@@ -912,21 +912,21 @@ namespace auik
         return _overflow_button->required_size();
     }
 
-    void Tabbar::ensure_overflow_icon_resources()
+    void tabbar::ensure_overflow_icon_resources()
     {
         if (!_overflow_button) return;
         _overflow_button->set_icons(AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP);
     }
 
-    void Tabbar::update_overflow_button_style()
+    void tabbar::update_overflow_button_style()
     {
         if (!_overflow_button) return;
-        const StyleState state = _open ? StyleState::focus : StyleState::normal;
+        const enum style_state state = _open ? style_state::focus : style_state::normal;
         _overflow_button->set_style_state(state);
         _overflow_button->update_style(AUIK_TAG_TABBAR_POPUP_BTN, id(), state);
     }
 
-    amal::vec2 Tabbar::resolve_tab_required_size(u32 index)
+    amal::vec2 tabbar::resolve_tab_required_size(u32 index)
     {
         if (index >= _items.size() || !_items[index].tab) return {0.0f, 0.0f};
         auto *tab = _items[index].tab;
@@ -962,7 +962,7 @@ namespace auik
         return required;
     }
 
-    void Tabbar::update_layout_min_size_force()
+    void tabbar::update_layout_min_size_force()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = style.margin();
@@ -984,7 +984,7 @@ namespace auik
             tabs_size.y = amal::max(tabs_size.y, overflow_size.y);
         }
 
-        amal::vec2 min_size = {is_width_fixed() ? size().x : 0.0f, is_height_fixed() ? size().y : 0.0f};
+        amal::vec2 min_size = {width_fixed() ? size().x : 0.0f, height_fixed() ? size().y : 0.0f};
         if (min_size.x <= 0.0f)
         {
             const f32 visual_min_width =
@@ -995,7 +995,7 @@ namespace auik
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
 
-    void Tabbar::update_layout(bool min_size_known)
+    void tabbar::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -1005,23 +1005,23 @@ namespace auik
         const f32 inline_spacing = amal::max(style.inline_spacing(), 0.0f);
         const amal::vec2 layout_origin = position();
         const amal::vec2 min_required = required_size();
-        amal::vec2 widget_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
-                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
+        amal::vec2 widsize = {amal::max(size().x - margin.x - margin.z, 0.0f),
+                              amal::max(size().y - margin.y - margin.w, 0.0f)};
         const amal::vec2 min_inner = {amal::max(min_required.x - margin.x - margin.z, 0.0f),
                                       amal::max(min_required.y - margin.y - margin.w, 0.0f)};
         const bool width_constrained_by_layout = parent() && size().x > 0.0f && size().x + 0.5f < min_required.x;
-        if (!is_width_fixed())
+        if (!width_fixed())
         {
-            if (!width_constrained_by_layout) widget_size.x = amal::max(widget_size.x, min_inner.x);
+            if (!width_constrained_by_layout) widsize.x = amal::max(widsize.x, min_inner.x);
         }
-        else widget_size.x = amal::max(widget_size.x, min_inner.x);
-        widget_size.y = amal::max(widget_size.y, min_inner.y);
+        else widsize.x = amal::max(widsize.x, min_inner.x);
+        widsize.y = amal::max(widsize.y, min_inner.y);
 
         set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-        set_layout_size(widget_size);
-        Widget::update_layout(true);
+        set_layout_size(widsize);
+        widget::update_layout(true);
 
-        if (detail::is_fast_layout_update() && !popup() && !scroll() && !movable() && !_on_changed_icon_create &&
+        if (detail::is_fast_layout_update() && !popup() && !scrollable() && !movable() && !_on_changed_icon_create &&
             acul::none_of(_items.begin(), _items.end(), [](const auto &item) { return item.close_button != nullptr; }))
         {
             const f32 content_x = position().x + padding.x;
@@ -1065,7 +1065,7 @@ namespace auik
                 const amal::vec2 required = resolve_tab_required_size(i);
                 tab->set_visible();
                 tab->sync_widget_flags();
-                const bool fill_tab_height = tab->fill_height();
+                const bool fill_tab_height = tab->height_fill();
                 const f32 tab_h = fill_tab_height ? content_h : required.y;
                 const f32 tab_y =
                     fill_tab_height ? content_y : content_y + amal::max((content_h - required.y) * 0.5f, 0.0f);
@@ -1119,7 +1119,7 @@ namespace auik
             else update_clip_rect(_content_clip_id, tabs_clip);
         }
         else _content_clip_id = 0xFFFFu;
-        f32 cursor_x = content_x - (scroll() ? _scroll.content_offset.x : 0.0f);
+        f32 cursor_x = content_x - (scrollable() ? _scroll.content_offset.x : 0.0f);
         f32 total_w = 0.0f;
         _visible_count = 0u;
         _overflow_start = static_cast<u32>(_items.size());
@@ -1164,7 +1164,7 @@ namespace auik
                 else change_icon->unset_visible();
                 change_icon->sync_widget_flags();
             }
-            const bool fill_tab_height = tab->fill_height();
+            const bool fill_tab_height = tab->height_fill();
             const f32 tab_h = fill_tab_height ? content_h : required.y;
             const f32 tab_y =
                 fill_tab_height ? content_y : content_y + amal::max((content_h - required.y) * 0.5f, 0.0f);
@@ -1208,7 +1208,7 @@ namespace auik
         _scroll.view_size.x = amal::max(content_w - popup_reserved, 0.0f);
         const f32 old_scroll_offset = _scroll.content_offset.x;
         clamp_scroll_offset();
-        if (scroll() && old_scroll_offset != _scroll.content_offset.x)
+        if (scrollable() && old_scroll_offset != _scroll.content_offset.x)
         {
             const f32 dx = old_scroll_offset - _scroll.content_offset.x;
             for (auto &item : _items)
@@ -1218,7 +1218,7 @@ namespace auik
                 if (item.close_button) item.close_button->translate({dx, 0.0f});
             }
             if (movable() && drag_index < _items.size()) _drag_position_x += dx;
-            detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+            detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         }
 
         if (popup() && _overflow_button && _overflow_start < _items.size())
@@ -1242,10 +1242,10 @@ namespace auik
         }
     }
 
-    void Tabbar::translate(const amal::vec2 &delta)
+    void tabbar::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         if (dragging()) _drag_position_x += delta.x;
         if (_full_clip_id != 0xFFFFu || _content_clip_id != 0xFFFFu)
         {
@@ -1271,12 +1271,12 @@ namespace auik
             if (item.close_button) item.close_button->translate(delta);
         }
         if (_overflow_button) _overflow_button->translate(delta);
-        if (_open && _popup) static_cast<Widget *>(_popup)->translate(delta);
+        if (_open && _popup) static_cast<class widget *>(_popup)->translate(delta);
     }
 
-    void Tabbar::reset_clip_rect_records()
+    void tabbar::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         _full_clip_id = 0xFFFFu;
         _content_clip_id = 0xFFFFu;
         for (auto &item : _items)
@@ -1288,7 +1288,7 @@ namespace auik
         if (_popup) _popup->reset_clip_rect_records();
     }
 
-    void Tabbar::rebuild_clip_rects()
+    void tabbar::rebuild_clip_rects()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 padding = style.padding();
@@ -1328,9 +1328,9 @@ namespace auik
         if (_popup) _popup->rebuild_clip_rects();
     }
 
-    void Tabbar::reset_draw_records()
+    void tabbar::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         for (auto &item : _items)
         {
             if (item.tab) item.tab->reset_draw_records();
@@ -1341,9 +1341,9 @@ namespace auik
         if (_popup) _popup->reset_draw_records();
     }
 
-    void Tabbar::invalidate_style()
+    void tabbar::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto &item : _items)
         {
             if (item.tab) item.tab->invalidate_style();
@@ -1354,9 +1354,9 @@ namespace auik
         if (_popup) _popup->invalidate_style();
     }
 
-    bool Tabbar::update_locale()
+    bool tabbar::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto &item : _items)
         {
             if (item.tab) changed |= item.tab->update_locale();
@@ -1367,10 +1367,10 @@ namespace auik
         return changed;
     }
 
-    void Tabbar::add_state_flags_inherit(WidgetStateFlags flags)
+    void tabbar::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto &item : _items)
         {
             if (item.tab) item.tab->add_state_flags_inherit(flags);
@@ -1379,9 +1379,9 @@ namespace auik
         }
     }
 
-    void Tabbar::remove_state_flags_inherit(WidgetStateFlags flags)
+    void tabbar::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto &item : _items)
         {
             if (item.tab) item.tab->remove_state_flags_inherit(flags);
@@ -1390,11 +1390,11 @@ namespace auik
         }
     }
 
-    void Tabbar::update_depth(const amal::vec2 &depth_range)
+    void tabbar::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        const u32 tab_layer_requirement = get_depth_requirement() > 1u ? get_depth_requirement() - 1u : 1u;
-        DepthCursor cursor(this->depth_range(), tab_layer_requirement + 1u);
+        widget::update_depth(depth_range);
+        const u32 tab_layer_requirement = depth_requirement() > 1u ? depth_requirement() - 1u : 1u;
+        detail::depth_cursor cursor(this->depth_range(), tab_layer_requirement + 1u);
         const amal::vec2 tab_range = cursor.next(tab_layer_requirement);
         const amal::vec2 control_range = cursor.next(1u);
         for (u32 i = 0; i < _items.size(); ++i)
@@ -1411,24 +1411,22 @@ namespace auik
         if (dragging()) update_drag_depth();
     }
 
-    u32 Tabbar::get_depth_requirement() const
+    u32 tabbar::depth_requirement() const
     {
         u32 tab_requirement = 1u;
         for (auto &item : _items)
         {
-            if (item.tab) tab_requirement = amal::max(tab_requirement, item.tab->get_depth_requirement());
-            if (item.change_icon)
-                tab_requirement = amal::max(tab_requirement, item.change_icon->get_depth_requirement());
-            if (item.close_button)
-                tab_requirement = amal::max(tab_requirement, item.close_button->get_depth_requirement());
+            if (item.tab) tab_requirement = amal::max(tab_requirement, item.tab->depth_requirement());
+            if (item.change_icon) tab_requirement = amal::max(tab_requirement, item.change_icon->depth_requirement());
+            if (item.close_button) tab_requirement = amal::max(tab_requirement, item.close_button->depth_requirement());
         }
-        if (_overflow_button) tab_requirement = amal::max(tab_requirement, _overflow_button->get_depth_requirement());
+        if (_overflow_button) tab_requirement = amal::max(tab_requirement, _overflow_button->depth_requirement());
         return tab_requirement + 1u;
     }
 
-    void Tabbar::back_hit_depth()
+    void tabbar::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         for (auto &item : _items)
         {
             if (item.tab) item.tab->back_hit_depth();
@@ -1439,9 +1437,9 @@ namespace auik
         if (_popup) _popup->back_hit_depth();
     }
 
-    void Tabbar::restore_hit_depth()
+    void tabbar::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         for (auto &item : _items)
         {
             if (item.tab) item.tab->restore_hit_depth();
@@ -1452,25 +1450,24 @@ namespace auik
         if (_popup) _popup->restore_hit_depth();
     }
 
-    u16 Tabbar::get_layout_parent_clip_id() const { return parent() ? parent()->content_clip_id() : clip_id(); }
+    u16 tabbar::get_layout_parent_clip_id() const { return parent() ? parent()->content_clip_id() : clip_id(); }
 
-    amal::vec4 Tabbar::get_layout_parent_clip_rect() const
+    amal::vec4 tabbar::get_layout_parent_clip_rect() const
     {
-        return parent() ? parent()->get_content_clip_rect()
-                        : amal::vec4{position().x, position().y, size().x, size().y};
+        return parent() ? parent()->content_clip_rect() : amal::vec4{position().x, position().y, size().x, size().y};
     }
 
-    bool Tabbar::draw_transition_targets(DrawCtx &ctx)
+    bool tabbar::draw_transition_targets(draw_ctx &ctx)
     {
         const auto transition = detail::get_widget_style_selector_transition(id());
         bool emitted = false;
-        auto draw_target = [&](const ElementID &element_id) {
+        auto draw_target = [&](const element_id &element_id) {
             if (!element_id || element_id.widget_id != id()) return;
             if (element_id.tag_id == _item_style_tag)
             {
                 const u32 index = find_index_by_element_id(element_id.element_id);
-                if (index >= _items.size() || !_items[index].tab || !_items[index].tab->is_visible()) return;
-                DrawCtx tab_ctx = ctx;
+                if (index >= _items.size() || !_items[index].tab || !_items[index].tab->visible()) return;
+                draw_ctx tab_ctx = ctx;
                 _items[index].tab->draw_local(tab_ctx);
                 emitted = true;
                 return;
@@ -1478,9 +1475,9 @@ namespace auik
             if (element_id.tag_id == AUIK_TAG_CLOSE_BUTTON)
             {
                 const u32 index = find_index_by_element_id(element_id.element_id);
-                if (index >= _items.size() || !_items[index].close_button || !_items[index].close_button->is_visible())
+                if (index >= _items.size() || !_items[index].close_button || !_items[index].close_button->visible())
                     return;
-                DrawCtx close_ctx = ctx;
+                draw_ctx close_ctx = ctx;
                 _items[index].close_button->draw_local(close_ctx);
                 emitted = true;
                 return;
@@ -1488,9 +1485,9 @@ namespace auik
             if (element_id.tag_id == AUIK_TAG_TABBAR_CHANGE_ICON)
             {
                 const u32 index = find_index_by_element_id(element_id.element_id);
-                if (index >= _items.size() || !_items[index].change_icon || !_items[index].change_icon->is_visible())
+                if (index >= _items.size() || !_items[index].change_icon || !_items[index].change_icon->visible())
                     return;
-                DrawCtx icon_ctx = ctx;
+                draw_ctx icon_ctx = ctx;
                 _items[index].change_icon->draw_local(icon_ctx);
                 emitted = true;
                 return;
@@ -1507,8 +1504,8 @@ namespace auik
                 const u32 index = find_index_by_element_id(element_id.element_id);
                 if (index >= _popup->children.size()) return;
                 auto *child = _popup->children[index];
-                if (!child || !child->is_visible()) return;
-                DrawCtx popup_ctx = ctx;
+                if (!child || !child->visible()) return;
+                draw_ctx popup_ctx = ctx;
                 child->draw_local(popup_ctx);
                 emitted = true;
             }
@@ -1518,23 +1515,23 @@ namespace auik
         return emitted;
     }
 
-    void Tabbar::draw(DrawCtx &ctx)
+    void tabbar::draw(draw_ctx &ctx)
     {
-        if (!(widget_flags & WidgetFlagBits::visible)) return;
-        if ((!(ctx.reason & DrawReasonBits::record) && !(ctx.reason & DrawReasonBits::invalidate)) &&
-            ctx.reason == DrawReasonBits::none && draw_transition_targets(ctx))
+        if (!(widget_flags & widget_flags::visible)) return;
+        if ((!(ctx.reason & draw_reason_flags::record) && !(ctx.reason & draw_reason_flags::invalidate)) &&
+            ctx.reason == draw_reason_flags::none && draw_transition_targets(ctx))
             return;
 
-        const auto invalidate_hidden_widget = [&](Widget *widget) {
+        const auto invalidate_hidden_widget = [&](class widget *widget) {
             if (!widget) return;
-            if ((ctx.reason & DrawReasonBits::record))
+            if ((ctx.reason & draw_reason_flags::record))
             {
                 widget->reset_draw_records();
                 return;
             }
-            DrawCtx invalidate_ctx = ctx;
-            invalidate_ctx.reason |= DrawReasonBits::invalidate;
-            invalidate_ctx.is_hit_allowed = false;
+            draw_ctx invalidate_ctx = ctx;
+            invalidate_ctx.reason |= draw_reason_flags::invalidate;
+            invalidate_ctx.hit_allowed = false;
             widget->draw_local(invalidate_ctx);
         };
 
@@ -1545,27 +1542,27 @@ namespace auik
             if (!tab) continue;
             auto *change_icon = i < _items.size() ? _items[i].change_icon : nullptr;
             auto *close_button = i < _items.size() ? _items[i].close_button : nullptr;
-            if (!tab->is_visible())
+            if (!tab->visible())
             {
                 invalidate_hidden_widget(tab);
                 invalidate_hidden_widget(change_icon);
                 invalidate_hidden_widget(close_button);
                 continue;
             }
-            DrawCtx tab_ctx = ctx;
+            draw_ctx tab_ctx = ctx;
             const u16 item_clip = i == drag_index ? get_layout_parent_clip_id() : content_clip_id();
             tab->set_clip_id(item_clip);
             tab->draw_local(tab_ctx);
-            if (change_icon && change_icon->is_visible())
+            if (change_icon && change_icon->visible())
             {
-                DrawCtx icon_ctx = ctx;
+                draw_ctx icon_ctx = ctx;
                 change_icon->set_clip_id(item_clip);
                 change_icon->draw_local(icon_ctx);
             }
             else invalidate_hidden_widget(change_icon);
-            if (close_button && close_button->is_visible())
+            if (close_button && close_button->visible())
             {
-                DrawCtx close_ctx = ctx;
+                draw_ctx close_ctx = ctx;
                 close_button->set_clip_id(item_clip);
                 close_button->draw_local(close_ctx);
             }
@@ -1574,24 +1571,24 @@ namespace auik
         if (_overflow_button && _overflow_start < _items.size())
         {
             ensure_overflow_icon_resources();
-            DrawCtx overflow_ctx = ctx;
+            draw_ctx overflow_ctx = ctx;
             _overflow_button->draw(overflow_ctx, can_emit_hit(overflow_ctx));
         }
-        else if (_overflow_button && !(ctx.reason & DrawReasonBits::record))
+        else if (_overflow_button && !(ctx.reason & draw_reason_flags::record))
         {
-            DrawCtx invalidate_ctx = ctx;
-            invalidate_ctx.reason |= DrawReasonBits::invalidate;
-            invalidate_ctx.is_hit_allowed = false;
+            draw_ctx invalidate_ctx = ctx;
+            invalidate_ctx.reason |= draw_reason_flags::invalidate;
+            invalidate_ctx.hit_allowed = false;
             _overflow_button->draw(invalidate_ctx, false);
         }
-        else if (_overflow_button && (ctx.reason & DrawReasonBits::record)) _overflow_button->reset_draw_records();
+        else if (_overflow_button && (ctx.reason & draw_reason_flags::record)) _overflow_button->reset_draw_records();
     }
 
-    void Tabbar::on_focus(bool focused)
+    void tabbar::on_focus(bool focused)
     {
         if (!focused)
         {
-            add_render_command<detail::FocusEventTraits>(this, [this]() {
+            add_render_command<detail::focus_event_traits>(this, [this]() {
                 close_popup();
                 redraw_all_commands();
             });
@@ -1599,7 +1596,7 @@ namespace auik
         }
     }
 
-    void Tabbar::on_hover(HoverState state)
+    void tabbar::on_hover(hover_state state)
     {
         bool changed = apply_hover_style_state(*this, state);
         const auto transition = detail::get_widget_style_selector_transition(id());
@@ -1615,11 +1612,11 @@ namespace auik
             const bool hovered = is_tabbar_item_hovered(id(), _item_style_tag, element_id);
             const bool want_change_visible = changed_icon && !hovered;
             const bool want_close_visible = has_default_close && (hovered || !changed_icon);
-            return (item.change_icon && item.change_icon->is_visible() != want_change_visible) ||
-                   (has_default_close && item.close_button->is_visible() != want_close_visible);
+            return (item.change_icon && item.change_icon->visible() != want_change_visible) ||
+                   (has_default_close && item.close_button->visible() != want_close_visible);
         };
         bool slot_changed = false;
-        auto check_slot = [&](const ElementID &element_id) {
+        auto check_slot = [&](const element_id &element_id) {
             if (element_id.widget_id != id()) return;
             if (element_id.tag_id != _item_style_tag && element_id.tag_id != AUIK_TAG_CLOSE_BUTTON &&
                 element_id.tag_id != AUIK_TAG_TABBAR_CHANGE_ICON)
@@ -1633,19 +1630,19 @@ namespace auik
         if (slot_changed)
         {
             update_layout_from_current_bounds(true);
-            update_draw_commands(DrawReasonBits::layout);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            update_draw_commands(draw_reason_flags::layout);
+            detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             mark_host_refresh_request();
         }
         if (changed)
         {
             update_style();
             update_draw_commands();
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
         }
     }
 
-    void Tabbar::handle_item_click(u32 element_id)
+    void tabbar::handle_item_click(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size()) return;
@@ -1658,11 +1655,11 @@ namespace auik
         else
         {
             const auto mods = detail::get_context().io.active_mods;
-            if (mods & KeyModeBits::alt)
+            if (mods & key_mode::alt)
             {
                 if (_items[index].tab) _items[index].tab->set_selected(false);
             }
-            else if (mods & KeyModeBits::control)
+            else if (mods & key_mode::control)
             {
                 if (_items[index].tab) _items[index].tab->set_selected(!_items[index].tab->selected());
             }
@@ -1677,9 +1674,9 @@ namespace auik
         const u32 next_selected = next_selected_ids.empty() ? 0u : next_selected_ids[0];
         if (prev_selected != 0u && prev_selected != next_selected) _last_selected_element_id = prev_selected;
         if (_last_selected_element_id == 0u && next_selected != 0u) _last_selected_element_id = next_selected;
-        if (mark_changed(TabbarChangeReason::selection, element_id)) return;
+        if (mark_changed(tabbar_change_reason::selection, element_id)) return;
         const auto transition = detail::get_widget_style_selector_transition(id());
-        StyleUpdateFlags flags = StyleUpdateFlagBits::none;
+        style_update_flags flags = style_update_flags::none;
         auto update_changed = [&](u32 changed_id) {
             if (changed_id == 0u) return;
             const u32 changed_index = find_index_by_element_id(changed_id);
@@ -1700,11 +1697,11 @@ namespace auik
         refresh_selection_owner(*this, flags);
     }
 
-    void Tabbar::close_item(u32 element_id)
+    void tabbar::close_item(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size()) return;
-        if (mark_changed(TabbarChangeReason::close, element_id)) return;
+        if (mark_changed(tabbar_change_reason::close, element_id)) return;
         invalidate_item_draw_records(_items[index]);
         const bool closed_selected = _items[index].tab && _items[index].tab->selected();
 
@@ -1729,36 +1726,36 @@ namespace auik
         refresh_layout_owner(*this);
     }
 
-    u32 Tabbar::find_index_by_element_id(u32 element_id) const
+    u32 tabbar::find_index_by_element_id(u32 element_id) const
     {
         for (u32 i = 0; i < _items.size(); ++i)
             if (_items[i].element_id == element_id) return i;
         return static_cast<u32>(-1);
     }
 
-    void Tabbar::reorder_item(u32 from, u32 to)
+    void tabbar::reorder_item(u32 from, u32 to)
     {
         if (from >= _items.size()) return;
         to = amal::min(to, static_cast<u32>(_items.size() - 1u));
         if (from == to) return;
         const u32 changed_element_id = _items[from].element_id;
-        Item item = _items[from];
+        item item = _items[from];
         _items.erase(_items.begin() + from);
         to = amal::min(to, static_cast<u32>(_items.size()));
         _items.insert(_items.begin() + to, item);
         rebuild_items();
-        mark_changed(TabbarChangeReason::reorder, changed_element_id);
+        mark_changed(tabbar_change_reason::reorder, changed_element_id);
         refresh_layout_owner(*this);
     }
 
-    u32 Tabbar::drag_element_id() const
+    u32 tabbar::drag_element_id() const
     {
         const auto drag_id = detail::get_context().io.drag_id;
         if (drag_id.widget_id != id() || drag_id.tag_id != _item_style_tag) return 0u;
         return find_index_by_element_id(drag_id.element_id) < _items.size() ? drag_id.element_id : 0u;
     }
 
-    void Tabbar::begin_drag()
+    void tabbar::begin_drag()
     {
         const u32 element_id = drag_element_id();
         const u32 index = find_index_by_element_id(element_id);
@@ -1775,7 +1772,7 @@ namespace auik
         update_drag_depth();
     }
 
-    void Tabbar::end_drag()
+    void tabbar::end_drag()
     {
         auto &ctx = detail::get_context();
         if (ctx.io.drag_id.widget_id == id() && ctx.io.drag_id.tag_id == _item_style_tag)
@@ -1785,7 +1782,7 @@ namespace auik
             {
                 ctx.frame_cache.drag_widget_id = 0u;
                 ctx.frame_cache.drag_delta = {0.0f, 0.0f};
-                ctx.frame_cache.changes &= ~detail::FrameChangesBits::drag_delta;
+                ctx.frame_cache.changes &= ~detail::frame_change_flags::drag_delta;
             }
         }
         _drag_grab_offset = {0.0f, 0.0f};
@@ -1794,13 +1791,13 @@ namespace auik
         update_depth(depth_range());
     }
 
-    u32 Tabbar::insertion_index_at(const amal::vec2 &point) const
+    u32 tabbar::insertion_index_at(const amal::vec2 &point) const
     {
         u32 drop_index = 0u;
         for (u32 i = 0; i < _items.size(); ++i)
         {
             auto *tab = _items[i].tab;
-            if (!tab || !tab->is_visible()) continue;
+            if (!tab || !tab->visible()) continue;
             const auto bounds = tab->bounds();
             const f32 center_x = bounds.offset.x + bounds.size.x * 0.5f;
             if (point.x < center_x) return drop_index;
@@ -1809,7 +1806,7 @@ namespace auik
         return drop_index;
     }
 
-    void Tabbar::adopt_drag()
+    void tabbar::adopt_drag()
     {
         const u32 element_id = drag_element_id();
         if (element_id == 0u || !movable()) return;
@@ -1832,7 +1829,7 @@ namespace auik
         update_layout_from_current_bounds(true);
     }
 
-    bool Tabbar::update_drag_realtime_order(f32 delta_x)
+    bool tabbar::update_drag_realtime_order(f32 delta_x)
     {
         u32 drag_index = find_index_by_element_id(drag_element_id());
         if (drag_index >= _items.size()) return false;
@@ -1845,7 +1842,7 @@ namespace auik
             while (drag_index + 1u < _items.size())
             {
                 auto *neighbor = _items[drag_index + 1u].tab;
-                if (!neighbor || !neighbor->is_visible()) break;
+                if (!neighbor || !neighbor->visible()) break;
                 const auto drag_bounds = drag_tab->bounds();
                 const auto neighbor_bounds = neighbor->bounds();
                 const f32 drag_edge = _drag_position_x + drag_bounds.size.x;
@@ -1861,7 +1858,7 @@ namespace auik
             while (drag_index > 0u)
             {
                 auto *neighbor = _items[drag_index - 1u].tab;
-                if (!neighbor || !neighbor->is_visible()) break;
+                if (!neighbor || !neighbor->visible()) break;
                 const auto neighbor_bounds = neighbor->bounds();
                 const f32 drag_edge = _drag_position_x;
                 const f32 neighbor_center = neighbor_bounds.offset.x + neighbor_bounds.size.x * 0.5f;
@@ -1874,7 +1871,7 @@ namespace auik
         return changed;
     }
 
-    bool Tabbar::swap_drag_with_neighbor(u32 drag_index, u32 neighbor_index)
+    bool tabbar::swap_drag_with_neighbor(u32 drag_index, u32 neighbor_index)
     {
         if (drag_index >= _items.size() || neighbor_index >= _items.size() || drag_index == neighbor_index)
             return false;
@@ -1892,27 +1889,27 @@ namespace auik
                                               : neighbor_pos.x + neighbor_size.x + inline_spacing;
         const amal::vec2 snapped_neighbor_pos = snap_drag_visual_position({new_neighbor_x, neighbor_pos.y});
         const amal::vec2 neighbor_delta = snapped_neighbor_pos - neighbor_pos;
-        auto translate_item = [](Item &item, const amal::vec2 &delta) {
+        auto translate_item = [](item &item, const amal::vec2 &delta) {
             if (item.tab) item.tab->translate(delta);
-            if (item.change_icon && item.change_icon->is_visible()) item.change_icon->translate(delta);
-            if (item.close_button && item.close_button->is_visible()) item.close_button->translate(delta);
+            if (item.change_icon && item.change_icon->visible()) item.change_icon->translate(delta);
+            if (item.close_button && item.close_button->visible()) item.close_button->translate(delta);
         };
         translate_item(_items[neighbor_index], neighbor_delta);
 
-        const Item item_tmp = _items[drag_index];
+        const item item_tmp = _items[drag_index];
         _items[drag_index] = _items[neighbor_index];
         _items[neighbor_index] = item_tmp;
         return true;
     }
 
-    void Tabbar::update_drag_depth()
+    void tabbar::update_drag_depth()
     {
         const u32 drag_index = find_index_by_element_id(drag_element_id());
         if (drag_index >= _items.size()) return;
 
         const amal::vec2 parent_work_range = detail::depth_foreground_range(depth_range());
         amal::vec2 child_top_range{};
-        assign_next_depth(parent_work_range, child_top_range);
+        detail::assign_next_depth(parent_work_range, child_top_range);
         const amal::vec2 tab_range = detail::depth_foreground_range(child_top_range);
         if (_items[drag_index].tab) _items[drag_index].tab->update_depth(tab_range);
         if (drag_index < _items.size() && _items[drag_index].change_icon)
@@ -1927,25 +1924,25 @@ namespace auik
         }
     }
 
-    void Tabbar::update_layout_from_current_bounds(bool min_size_known)
+    void tabbar::update_layout_from_current_bounds(bool min_size_known)
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = style.margin();
         set_position({position().x - margin.x, position().y - margin.y});
-        if (!is_width_fixed()) set_layout_size({size().x + margin.x + margin.z, size().y});
+        if (!width_fixed()) set_layout_size({size().x + margin.x + margin.z, size().y});
         update_layout(min_size_known);
     }
 
-    void Tabbar::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void tabbar::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left || state != KeyPressState::press) return;
+        if (key != mouse_key::left || state != key_press_state::press) return;
 
         const auto hover_id = detail::get_context().hover_id;
         if (hover_id.widget_id != id()) return;
         if (closable() && hover_id.tag_id == AUIK_TAG_CLOSE_BUTTON)
         {
-            add_render_command<detail::ClickEventTraits>(this, [this, element_id = hover_id.element_id]() {
+            add_render_command<detail::click_event_traits>(this, [this, element_id = hover_id.element_id]() {
                 close_item(element_id);
                 close_popup();
                 redraw_all_commands();
@@ -1955,7 +1952,7 @@ namespace auik
         }
         if (hover_id.tag_id == _item_style_tag)
         {
-            add_render_command<detail::ClickEventTraits>(this, [this, element_id = hover_id.element_id]() {
+            add_render_command<detail::click_event_traits>(this, [this, element_id = hover_id.element_id]() {
                 if (_drag_moved) return;
                 const bool was_open = _open;
                 handle_item_click(element_id);
@@ -1967,7 +1964,7 @@ namespace auik
         }
         if (hover_id.tag_id == _popup_item_style_tag)
         {
-            add_render_command<detail::ClickEventTraits>(this, [this, element_id = hover_id.element_id]() {
+            add_render_command<detail::click_event_traits>(this, [this, element_id = hover_id.element_id]() {
                 handle_item_click(element_id);
                 close_popup();
                 redraw_all_commands();
@@ -1977,7 +1974,7 @@ namespace auik
         }
         if (hover_id.tag_id == AUIK_TAG_TABBAR_POPUP_BTN)
         {
-            add_render_command<detail::ClickEventTraits>(this, [this]() {
+            add_render_command<detail::click_event_traits>(this, [this]() {
                 toggle_popup();
                 redraw_all_commands();
             });
@@ -1985,7 +1982,7 @@ namespace auik
         }
     }
 
-    void Tabbar::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void tabbar::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         if (!movable())
         {
@@ -1993,31 +1990,31 @@ namespace auik
             return;
         }
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             begin_drag();
             return;
         }
         const u32 element_id = drag_element_id();
         const u32 drag_index = find_index_by_element_id(element_id);
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
             const bool had_drag = element_id != 0u;
             const bool should_snap_layout = _drag_moved && drag_index < _items.size();
             end_drag();
-            if (should_snap_layout) mark_changed(TabbarChangeReason::reorder, element_id);
+            if (should_snap_layout) mark_changed(tabbar_change_reason::reorder, element_id);
             if (should_snap_layout || had_drag)
             {
-                add_render_command<detail::DragEventTraits>(this, [this, should_snap_layout]() {
+                add_render_command<detail::drag_event_traits>(this, [this, should_snap_layout]() {
                     if (should_snap_layout) update_layout_from_current_bounds(false);
-                    update_draw_commands(DrawReasonBits::layout);
-                    detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+                    update_draw_commands(draw_reason_flags::layout);
+                    detail::get_context().dirty_flags |= dirty_flags::redraw;
                 });
                 mark_host_refresh_request();
             }
             return;
         }
-        if (state != KeyPressState::repeat || drag_index >= _items.size()) return;
+        if (state != key_press_state::repeat || drag_index >= _items.size()) return;
         if (delta.x == 0.0f && delta.y == 0.0f) return;
 
         const f32 previous_drag_x = _drag_position_x;
@@ -2037,16 +2034,16 @@ namespace auik
         if (drag_delta_x == 0.0f) return;
 
         _drag_moved = true;
-        add_render_command<detail::DragEventTraits>(this, [this, drag_delta_x, element_id]() {
+        add_render_command<detail::drag_event_traits>(this, [this, drag_delta_x, element_id]() {
             if (drag_element_id() != element_id) return;
             update_layout_from_current_bounds(true);
             if (update_drag_realtime_order(drag_delta_x)) update_layout_from_current_bounds(true);
-            update_draw_commands(DrawReasonBits::layout);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+            update_draw_commands(draw_reason_flags::layout);
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
         });
     }
 
-    void Tabbar::on_scroll(const amal::vec2 &delta)
+    void tabbar::on_scroll(const amal::vec2 &delta)
     {
         if (_open && _popup)
         {
@@ -2059,34 +2056,34 @@ namespace auik
                 return;
             }
         }
-        if (!scroll()) return;
+        if (!scrollable()) return;
         const f32 amount = dominant_scroll_axis(delta);
         if (amount == 0.0f) return;
         const f32 prev_scroll_offset = _scroll.content_offset.x;
         _scroll.content_offset.x -= amount * AUIK_TABBAR_SCROLL_STEP;
         clamp_scroll_offset();
         if (prev_scroll_offset == _scroll.content_offset.x) return;
-        add_render_command<detail::ScrollEventTraits>(this, [this]() {
+        add_render_command<detail::scroll_event_traits>(this, [this]() {
             update_layout_from_current_bounds(true);
             auto &ctx = detail::get_context();
-            ctx.dirty_flags |= DirtyFlagBits::hit_rect_update;
-            invalidate_draw_commands(DrawReasonBits::layout);
-            update_draw_commands(DrawReasonBits::layout);
-            ctx.dirty_flags |= DirtyFlagBits::redraw;
+            ctx.dirty_flags |= dirty_flags::hit_rect_update;
+            invalidate_draw_commands(draw_reason_flags::layout);
+            update_draw_commands(draw_reason_flags::layout);
+            ctx.dirty_flags |= dirty_flags::redraw;
             mark_host_refresh_request();
         });
         mark_host_refresh_request();
     }
 
-    bool Tabbar::scroll_to_tab(u32 element_id)
+    bool tabbar::scroll_to_tab(u32 element_id)
     {
         f32 offset = 0.0f;
         return tab_scroll_offset(element_id, offset) && _scroll.scroll_to(offset, amal::axis::x);
     }
 
-    bool Tabbar::tab_scroll_offset(u32 element_id, f32 &offset) const
+    bool tabbar::tab_scroll_offset(u32 element_id, f32 &offset) const
     {
-        if (!scroll() || _scroll.view_size.x <= 0.0f) return false;
+        if (!scrollable() || _scroll.view_size.x <= 0.0f) return false;
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size() || !_items[index].tab) return false;
 
@@ -2104,31 +2101,31 @@ namespace auik
         return true;
     }
 
-    void Tabbar::clamp_scroll_offset()
+    void tabbar::clamp_scroll_offset()
     {
         _scroll.set_metrics(_scroll.content_size.x, _scroll.view_size.x, amal::axis::x);
     }
 
-    void Tabbar::scroll_to_callback(ScrollData &data, amal::axis axis)
+    void tabbar::scroll_to_callback(scroll_data &data, amal::axis axis)
     {
         if (axis != amal::axis::x || !data.widget) return;
-        refresh_layout_owner(*static_cast<Tabbar *>(data.widget));
+        refresh_layout_owner(*static_cast<tabbar *>(data.widget));
     }
 
-    void Tabbar::update_popup_layout()
+    void tabbar::update_popup_layout()
     {
         if (!_popup || _overflow_start >= _items.size()) return;
 
         prepare_overlay_window(_popup);
         _popup->set_parent(nullptr);
         _popup->set_window_style_tag(AUIK_STYLE_TAG_TABBAR_POPUP);
-        _popup->window_flags = WindowFlagBits::none;
+        _popup->window_flags = window_flags::none;
         _popup->set_visible();
         _popup->sync_widget_flags();
         _popup->update_style_invalidated();
 
         const auto &popup_style = get_theme()->get_style(
-            get_theme()->get_resolved_style(AUIK_STYLE_TAG_TABBAR_POPUP, _popup->id(), 0, StyleState::normal));
+            get_theme()->get_resolved_style(AUIK_STYLE_TAG_TABBAR_POPUP, _popup->id(), 0, style_state::normal));
         const amal::vec4 popup_padding = popup_style.padding();
         const f32 min_popup_h = amal::max(popup_style.min_height(), AUIK_TABBAR_POPUP_ITEM_FALLBACK_HEIGHT);
 
@@ -2143,7 +2140,7 @@ namespace auik
             else child->unset_visible();
             child->sync_widget_flags();
             if (!visible) continue;
-            if (!child->is_fixed()) child->set_layout_size({0.0f, 0.0f});
+            if (!child->fixed()) child->set_layout_size({0.0f, 0.0f});
             child->update_layout_min_size();
             content_width = amal::max(content_width, child->required_size().x);
             measured_h += child->required_size().y;
@@ -2157,7 +2154,7 @@ namespace auik
                                                                 : amal::max(desired_h, min_popup_h);
         const auto placement =
             resolve_dropdown_popup_placement(position().y, size().y, desired_h, min_popup_h, max_popup_h, viewport);
-        _popup->window_flags = WindowFlagBits::none;
+        _popup->window_flags = window_flags::none;
         _popup->set_position({position().x + size().x - popup_w, placement.y});
         _popup->set_size({popup_w, placement.height});
         _popup->attach_to_viewport(this->viewport());
@@ -2169,10 +2166,10 @@ namespace auik
         for (u32 i = 0; i < _popup->children.size(); ++i)
         {
             auto *child = _popup->children[i];
-            if (!child || !child->is_visible()) continue;
-            if (!child->is_fixed()) child->set_layout_size({0.0f, 0.0f});
+            if (!child || !child->visible()) continue;
+            if (!child->fixed()) child->set_layout_size({0.0f, 0.0f});
             child->update_layout_min_size();
-            if (!child->is_fixed()) child->set_layout_size({content_width, 0.0f});
+            if (!child->fixed()) child->set_layout_size({content_width, 0.0f});
             else child->set_layout_size({content_width, child->size().y});
             child->set_position(cursor);
             child->update_layout(true);
@@ -2180,12 +2177,12 @@ namespace auik
         }
     }
 
-    void Tabbar::open_popup()
+    void tabbar::open_popup()
     {
         if (!popup() || !_popup || _overflow_start >= _items.size()) return;
         if (_open) return;
         _open = true;
-        add_event_flags(EventFlagBits::scroll);
+        add_event_flags(event_flags::scroll);
         sync_widget_flags();
         if (_overflow_button)
         {
@@ -2195,14 +2192,14 @@ namespace auik
         }
         update_popup_layout();
         add_overlay_window(_popup, _popup->focus_parent());
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
     }
 
-    void Tabbar::close_popup(bool refresh_style)
+    void tabbar::close_popup(bool refresh_style)
     {
         const bool was_open = _open;
         _open = false;
-        if (!scroll()) remove_event_flags(EventFlagBits::scroll);
+        if (!scrollable()) remove_event_flags(event_flags::scroll);
         sync_widget_flags();
         if (_overflow_button)
         {
@@ -2219,13 +2216,13 @@ namespace auik
 
     namespace
     {
-        struct TabbarData
+        struct tabbar_data
         {
-            detail::WidgetCommonData common{};
+            detail::widget_common_data common{};
             acul::vector<acul::string> items;
             acul::vector<bool> translated_items;
             acul::vector<u32> selected_ids;
-            u32 tab_flags = 0u;
+            u32 tabbar_flags = 0u;
             u32 style_tag = AUIK_STYLE_TAG_GLOBAL;
             u32 item_style_tag = AUIK_STYLE_TAG_TABBAR_ITEM;
             u32 selected_item_style_tag = AUIK_STYLE_TAG_TABBAR_ITEM_SELECTED;
@@ -2234,20 +2231,20 @@ namespace auik
             f32 scroll_offset = 0.0f;
         };
 
-        void write_tabbar(acul::bin_stream &stream, umbf::Block *block)
+        void write_tabbar(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<Tabbar *>(block);
+            auto *widget = static_cast<tabbar *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(static_cast<u32>(widget->child_size()));
             for (auto *tab : *widget)
             {
-                const StringView text = tab ? tab->source_text() : StringView{};
-                detail::write_localized_string(stream, text.str ? text.str : "", text.is_translated);
+                const string_view text = tab ? tab->source_text() : string_view{};
+                detail::write_localized_string(stream, text.str ? text.str : "", text.translated);
             }
             const auto &selected_ids = widget->selected_ids();
             stream.write(static_cast<u32>(selected_ids.size()));
             if (!selected_ids.empty()) stream.write(selected_ids.data(), selected_ids.size());
-            stream.write(static_cast<u32>(widget->tab_flags()))
+            stream.write(static_cast<u32>(widget->tabbar_flags()))
                 .write(widget->style_tag())
                 .write(widget->item_style_tag())
                 .write(widget->selected_item_style_tag())
@@ -2256,9 +2253,9 @@ namespace auik
                 .write(widget->scroll_offset());
         }
 
-        TabbarData read_tabbar_data(acul::bin_stream &stream)
+        tabbar_data read_tabbar_data(acul::bin_stream &stream)
         {
-            TabbarData out{};
+            tabbar_data out{};
             out.common = detail::read_widget_common_data(stream);
             u32 item_count = 0u;
             stream.read(item_count);
@@ -2274,7 +2271,7 @@ namespace auik
             stream.read(selected_ids_count);
             out.selected_ids.resize(selected_ids_count);
             if (!out.selected_ids.empty()) stream.read(out.selected_ids.data(), out.selected_ids.size());
-            stream.read(out.tab_flags)
+            stream.read(out.tabbar_flags)
                 .read(out.style_tag)
                 .read(out.item_style_tag)
                 .read(out.selected_item_style_tag)
@@ -2284,18 +2281,18 @@ namespace auik
             return out;
         }
 
-        umbf::Block *read_tabbar(acul::bin_stream &stream)
+        umbf::block *read_tabbar(acul::bin_stream &stream)
         {
             const auto data = read_tabbar_data(stream);
-            acul::vector<StringView> items;
+            acul::vector<string_view> items;
             items.reserve(data.items.size());
             for (u32 i = 0u; i < data.items.size(); ++i)
             {
                 const bool translated = i < data.translated_items.size() && data.translated_items[i];
-                items.push_back(StringView{data.items[i].c_str(), translated});
+                items.push_back(string_view{data.items[i].c_str(), translated});
             }
-            auto *widget = acul::alloc<Tabbar>(data.common.id, TabbarFlags(data.tab_flags),
-                                               WidgetFlags(data.common.widget_flags), data.common.inline_size);
+            auto *widget = acul::alloc<tabbar>(data.common.id, tabbar_flags(data.tabbar_flags),
+                                               widget_flags(data.common.widget_flags), data.common.inline_size);
             widget->set_item_style_tag(data.item_style_tag);
             widget->set_selected_item_style_tag(data.selected_item_style_tag);
             widget->set_popup_item_style_tag(data.popup_item_style_tag);
@@ -2311,6 +2308,6 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream tabbar{read_tabbar, write_tabbar};
+        extern AUIK_EXPORT const umbf::registry::block_stream tabbar{read_tabbar, write_tabbar};
     } // namespace streams
 } // namespace auik

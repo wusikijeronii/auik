@@ -4,40 +4,40 @@
 #include <auik/detail/depth.hpp>
 #include <auik/widgets/tooltip.hpp>
 
-#define AUIK_POPUP_TIP_SCREEN_PADDING 8.0f
+#define AUIK_POPUP_TIP_SCREEN_PADDING  8.0f
 #define AUIK_POPUP_TIP_CURSOR_OFFSET_Y 10.0f
-#define AUIK_POPUP_TIP_SHOW_DELAY     0.35
-#define AUIK_UD_POPUP_TIP             0xB51567D1u
+#define AUIK_POPUP_TIP_SHOW_DELAY      0.35
+#define AUIK_UD_POPUP_TIP              0xB51567D1u
 
 namespace auik
 {
     namespace
     {
-        struct PopupTipInfo
+        struct popup_tip_info
         {
-            Widget *widget = nullptr;
-            Window *window = nullptr;
-            acul::unique_function<void(HoverEvent &)> previous_hover;
+            widget *widget = nullptr;
+            window *window = nullptr;
+            acul::unique_function<void(hover_event &)> previous_hover;
             u64 task_owner = 0u;
             bool tracking = false;
 
-            ~PopupTipInfo()
+            ~popup_tip_info()
             {
                 cancel_delayed_tasks(task_owner);
                 acul::release(window);
             }
         };
 
-        void hide_popup_tip(PopupTipInfo &info)
+        void hide_popup_tip(popup_tip_info &info)
         {
             cancel_delayed_tasks(info.task_owner);
-            if (!info.window || !info.window->is_visible()) return;
+            if (!info.window || !info.window->visible()) return;
             info.window->unset_visible();
             info.window->sync_widget_flags();
             mark_host_refresh_request();
         }
 
-        void show_popup_tip(PopupTipInfo &info)
+        void show_popup_tip(popup_tip_info &info)
         {
             if (!info.tracking || !info.widget || !info.window) return;
             auto &ctx = detail::get_context();
@@ -56,35 +56,31 @@ namespace auik
             window->update_style_invalidated();
             window->update_layout_min_size_force();
 
-            const amal::vec2 extent{
-                amal::min(window->required_size().x,
-                          amal::max(viewport.z - AUIK_POPUP_TIP_SCREEN_PADDING * 2.0f, 0.0f)),
-                window->required_size().y};
+            const amal::vec2 extent{amal::min(window->required_size().x,
+                                              amal::max(viewport.z - AUIK_POPUP_TIP_SCREEN_PADDING * 2.0f, 0.0f)),
+                                    window->required_size().y};
             const auto cursor = get_mouse_pos();
             const amal::vec2 min_pos{viewport.x + AUIK_POPUP_TIP_SCREEN_PADDING,
                                      viewport.y + AUIK_POPUP_TIP_SCREEN_PADDING};
-            const f32 max_x = amal::max(viewport.x + viewport.z - extent.x - AUIK_POPUP_TIP_SCREEN_PADDING,
-                                        min_pos.x);
+            const f32 max_x = amal::max(viewport.x + viewport.z - extent.x - AUIK_POPUP_TIP_SCREEN_PADDING, min_pos.x);
             const f32 x = amal::clamp(cursor.x, min_pos.x, max_x);
             const f32 below = cursor.y + AUIK_POPUP_TIP_CURSOR_OFFSET_Y;
-            const f32 max_y = amal::max(viewport.y + viewport.w - extent.y - AUIK_POPUP_TIP_SCREEN_PADDING,
-                                        min_pos.y);
+            const f32 max_y = amal::max(viewport.y + viewport.w - extent.y - AUIK_POPUP_TIP_SCREEN_PADDING, min_pos.y);
             const f32 y = below <= max_y
                               ? below
-                              : amal::clamp(cursor.y - extent.y - AUIK_POPUP_TIP_CURSOR_OFFSET_Y,
-                                            min_pos.y, max_y);
+                              : amal::clamp(cursor.y - extent.y - AUIK_POPUP_TIP_CURSOR_OFFSET_Y, min_pos.y, max_y);
 
             window->set_position({amal::floor(x), amal::floor(y)});
             window->set_size(extent);
-            add_overlay_window(window, window->focus_parent(), DepthZone::foreground);
+            add_overlay_window(window, window->focus_parent(), depth_zone::foreground);
             window->update_layout(false);
             window->rebuild_clip_rects();
             push_widget_to_transient_cache(window);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
             mark_host_refresh_request();
         }
 
-        void schedule_popup_tip(PopupTipInfo &info)
+        void schedule_popup_tip(popup_tip_info &info)
         {
             cancel_delayed_tasks(info.task_owner);
             detail::update_window_time(detail::get_context().window_ctx);
@@ -93,46 +89,45 @@ namespace auik
         }
     } // namespace
 
-    Window *make_popup_tip_window(u32 id)
+    window *make_popup_tip_window(u32 id)
     {
-        constexpr WidgetFlags flags =
-            WidgetFlagBits::visible | WidgetFlagBits::attachable;
+        constexpr widget_flags flags = widget_flags::visible | widget_flags::attachable;
         auto *window =
-            acul::alloc<Window>(id, "", amal::rect{AUIK_POS_IGNORE, AUIK_SIZE_AUTO}, WindowFlagBits::none, flags);
+            acul::alloc<class window>(id, "", amal::rect{AUIK_POS_IGNORE, AUIK_SIZE_AUTO}, window_flags::none, flags);
         window->set_window_style_tag(AUIK_STYLE_TAG_TOOLTIP);
         window->set_dock_style_tag(0u);
         window->set_auto_size();
         window->unset_visible();
-        window->unset_widget_flag(WidgetFlagBits::hittable);
-        if (auto *content = window->content_block()) content->unset_widget_flag(WidgetFlagBits::hittable);
+        window->unset_widget_flag(widget_flags::hittable);
+        if (auto *content = window->content_block()) content->unset_widget_flag(widget_flags::hittable);
         return window;
     }
 
-    bool add_popup_tip_to_widget(Widget *widget, Window *window)
+    bool add_popup_tip_to_widget(class widget *widget, window *window)
     {
         if (!widget || !window) return false;
         remove_popup_tip_from_widget(widget);
         window->set_focus_parent(widget);
 
-        auto *info = widget->emplace_user_data_tagged<PopupTipInfo>(AUIK_UD_POPUP_TIP);
+        auto *info = widget->emplace_user_data_tagged<popup_tip_info>(AUIK_UD_POPUP_TIP);
         info->widget = widget;
         info->window = window;
         info->task_owner = (static_cast<u64>(AUIK_UD_POPUP_TIP) << 32u) | widget->id();
         auto &binding = widget->bind();
         info->previous_hover = acul::move(binding.on_hover_fn);
-        binding.on_hover([info](HoverEvent &event) {
+        binding.on_hover([info](hover_event &event) {
             if (info->previous_hover) info->previous_hover(event);
-            info->tracking = event.state == HoverState::enter;
+            info->tracking = event.state == hover_state::enter;
             if (info->tracking) schedule_popup_tip(*info);
             else hide_popup_tip(*info);
         });
         return true;
     }
 
-    void remove_popup_tip_from_widget(Widget *widget)
+    void remove_popup_tip_from_widget(class widget *widget)
     {
         if (!widget) return;
-        auto *info = widget->get_user_data<PopupTipInfo>(AUIK_UD_POPUP_TIP);
+        auto *info = widget->user_data<popup_tip_info>(AUIK_UD_POPUP_TIP);
         if (!info) return;
         auto previous_hover = acul::move(info->previous_hover);
         widget->bind().on_hover(acul::move(previous_hover));

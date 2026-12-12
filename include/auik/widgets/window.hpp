@@ -13,23 +13,23 @@
 
 namespace auik
 {
-    struct WindowStateData final : public detail::WidgetStateData
+    struct window_state_data final : public detail::widget_state_data
     {
         amal::rect bounds{};
 
         u32 signature() const noexcept override { return AUIK_TAG_WINDOW_STATE; }
     };
 
-    class PopupMenu;
-    class RubberBand;
+    class popup_menu;
+    class rubber_band;
 
-    struct RubberBandCommitEvent
+    struct rubber_band_commit_event
     {
-        RubberBand *band = nullptr;
-        KeyMode mods{};
+        rubber_band *band = nullptr;
+        key_mode mods{};
     };
 
-    struct WindowFlagBits
+    struct window_flags_scope
     {
         enum enum_type
         {
@@ -42,46 +42,43 @@ namespace auik
             closable = 0x20,
             rubber_band = 0x100
         };
-
-        using flag_bitmask = acul::true_type;
     };
+    ACUL_ENUM_FLAGS(window_flags);
 
-    using WindowFlags = acul::flags<WindowFlagBits>;
-    constexpr inline WindowFlags get_decorated_window_flags()
+    constexpr inline window_flags get_decorated_window_flags()
     {
-        return WindowFlagBits::resizable | WindowFlagBits::movable | WindowFlagBits::decorated |
-               WindowFlagBits::dockable;
+        return window_flags::resizable | window_flags::movable | window_flags::decorated | window_flags::dockable;
     }
-    constexpr inline WindowFlags get_fixed_window_flags() { return WindowFlagBits::decorated; }
-    constexpr inline WindowFlags get_popup_window_flags() { return WindowFlagBits::movable; }
+    constexpr inline window_flags get_fixed_window_flags() { return window_flags::decorated; }
+    constexpr inline window_flags get_popup_window_flags() { return window_flags::movable; }
 
-    class AUIK_CLASS_EXPORT Window : public Widget, public umbf::Block
+    class AUIK_CLASS_EXPORT window : public widget, public umbf::block
     {
     private:
-        class ContentBlock final : public detail::ScrollableBlock
+        class content_block final : public detail::scrollable_block
         {
         public:
-            ContentBlock(u32 id, WidgetFlags widget_flags, u32 tag_id)
-                : detail::ScrollableBlock(id, widget_flags, tag_id)
+            content_block(u32 id, struct widget_flags widget_flags, u32 tag_id)
+                : detail::scrollable_block(id, widget_flags, tag_id)
             {
             }
 
-            AUIK_EXPORT bool apply_window_style(StyleID style_id, const Style &style);
+            AUIK_EXPORT bool apply_window_style(style_id style_id, const class style &style);
         };
 
-        ContentBlock *_content_block = nullptr;
+        content_block *_content_block = nullptr;
 
     public:
-        acul::vector<Widget *> &children;
-        WindowFlags window_flags;
+        acul::vector<class widget *> &children;
+        auik::window_flags window_flags;
 
-        AUIK_EXPORT Window(u32 id, StringView title, const amal::rect &bounds, WindowFlags window_flags,
-                           WidgetFlags widget_flags, DrawBlock *header = nullptr);
-        AUIK_EXPORT ~Window() override;
-        AUIK_EXPORT void set_header(DrawBlock *header);
+        AUIK_EXPORT window(u32 id, string_view title, const amal::rect &bounds, auik::window_flags window_flags,
+                           struct widget_flags widget_flags, draw_block *header = nullptr);
+        AUIK_EXPORT ~window() override;
+        AUIK_EXPORT void set_header(draw_block *header);
         AUIK_EXPORT void sync_window_flags();
-        AUIK_EXPORT void bind_header_title(Text *text);
-        DrawBlock *header() const { return _header; }
+        AUIK_EXPORT void bind_header_title(text *text);
+        draw_block *header() const { return _header; }
 
         AUIK_EXPORT void clear_children();
         AUIK_EXPORT void erase_children(size_t first, size_t count);
@@ -89,10 +86,10 @@ namespace auik
         {
             if (_content_block) _content_block->erase_children_from(first);
         }
-        AUIK_EXPORT void add_child(Widget *child, ChildLayoutFlags layout = default_child_layout_flags());
-        AUIK_EXPORT void add_children(const acul::vector<Widget *> &new_children);
-        AUIK_EXPORT void set_menu_bar(MenuBar *menu);
-        MenuBar *menu_bar() const { return _menu_bar; }
+        AUIK_EXPORT void add_child(widget *child, child_layout_flags layout = default_child_layout_flags());
+        AUIK_EXPORT void add_children(const acul::vector<class widget *> &new_children);
+        AUIK_EXPORT void set_menu_bar(menu_bar *menu);
+        menu_bar *menu_bar() const { return _menu_bar; }
         AUIK_EXPORT void override_content_clip_rect(const amal::vec4 &rect);
         const amal::vec2 &min_size() const { return _min_size; }
         void set_auto_size(bool width = true, bool height = true)
@@ -112,33 +109,38 @@ namespace auik
         }
 
         void on_context_menu(acul::unique_function<bool(const amal::vec2 &)> fn) { _context_menu = acul::move(fn); }
+        using widget::dispatch_click;
+        AUIK_EXPORT bool accepts_event(struct event_flags type, const event_base &event) const override;
+        AUIK_EXPORT void dispatch_click(click_event &event) override;
         AUIK_EXPORT virtual bool open_context_menu(const amal::vec2 &position);
-        RubberBand *rubber_band() const { return _rubber_band; }
-        RubberBand *get_rubber_band() const { return _rubber_band; }
-        void on_rubber_band_commit(acul::unique_function<void(RubberBandCommitEvent &)> callback)
+        rubber_band *get_rubber_band() const { return _rubber_band; }
+        void on_rubber_band_commit(acul::unique_function<void(rubber_band_commit_event &)> callback)
         {
             _on_rubber_band_commit = acul::move(callback);
         }
-        StringView get_title() const { return _title; }
-        AUIK_EXPORT void set_title(StringView title);
-        auik::Block *content_block() { return _content_block; }
-        const auik::Block *content_block() const { return _content_block; }
-        ScrollData *scroll_data() { return _content_block ? _content_block->scroll_data() : nullptr; }
-        const ScrollData *scroll_data() const { return _content_block ? _content_block->scroll_data() : nullptr; }
+        string_view get_title() const { return _title; }
+        AUIK_EXPORT void set_title(string_view title);
+        auik::block *content_block() { return _content_block; }
+        const auik::block *content_block() const { return _content_block; }
+        scroll_data *get_scroll_data() { return _content_block ? _content_block->get_scroll_data() : nullptr; }
+        const scroll_data *get_scroll_data() const
+        {
+            return _content_block ? _content_block->get_scroll_data() : nullptr;
+        }
         void reset_content_scroll_offset()
         {
             if (_content_block) _content_block->reset_scroll_offset();
         }
-        void center_content_on(const Widget *child)
+        void center_content_on(const widget *child)
         {
-            if (!_content_block || !child || !child->is_visible() || !_content_block->has_visible_scrollbar_y()) return;
+            if (!_content_block || !child || !child->visible() || !_content_block->has_visible_scrollbar_y()) return;
             const f32 child_center = child->position().y + child->size().y * 0.5f;
             const f32 viewport_center = _content_block->position().y + _content_block->size().y * 0.5f;
             _content_block->set_scroll_offset(
                 {_content_block->scroll_offset().x, amal::max(child_center - viewport_center, 0.0f)});
         }
-        const acul::vector<ChildLayoutFlags> &child_layouts() const { return _content_block->child_layouts(); }
-        using value_type = Widget *;
+        const acul::vector<child_layout_flags> &child_layouts() const { return _content_block->child_layouts(); }
+        using value_type = widget *;
         using iterator = acul::vector<value_type>::iterator;
         using const_iterator = acul::vector<value_type>::const_iterator;
 
@@ -159,25 +161,25 @@ namespace auik
         void set_window_style_tag(u32 tag_id)
         {
             _window_style_tag = tag_id;
-            _window_style = {Theme::STYLE_ID_INVALID, tag_id};
+            _window_style = {theme::STYLE_ID_INVALID, tag_id};
         }
         u32 window_style_tag() const { return _window_style_tag; }
         void set_dock_style_tag(u32 tag_id)
         {
             _dock_style_tag = tag_id;
-            _window_style.id = Theme::STYLE_ID_INVALID;
+            _window_style.id = theme::STYLE_ID_INVALID;
         }
         u32 dock_style_tag() const { return _dock_style_tag; }
         AUIK_EXPORT bool preserves_dock_size() const;
 
-        AUIK_EXPORT virtual StyleUpdateFlags update_style() override;
+        AUIK_EXPORT virtual style_update_flags update_style() override;
         AUIK_EXPORT void reset_clip_rect_records() override;
         AUIK_EXPORT void rebuild_clip_rects() override;
         AUIK_EXPORT void reset_draw_records() override;
         AUIK_EXPORT void invalidate_style() override;
         AUIK_EXPORT bool update_locale() override;
         AUIK_EXPORT virtual void translate(const amal::vec2 &delta) override;
-        AUIK_EXPORT u32 get_depth_requirement() const override;
+        AUIK_EXPORT u32 depth_requirement() const override;
         AUIK_EXPORT virtual void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT virtual void back_hit_depth() override;
         AUIK_EXPORT virtual void restore_hit_depth() override;
@@ -185,103 +187,103 @@ namespace auik
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         inline void sync_widget_flags() override
         {
-            Widget::sync_widget_flags(requested_event_flags | _window_event_flags);
+            widget::sync_widget_flags(requested_event_flags | _window_event_flags);
         }
-        AUIK_EXPORT virtual void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT virtual void draw(draw_ctx &ctx) override;
         u32 signature() const noexcept override { return AUIK_TAG_WINDOW; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
     private:
         acul::string _title_storage;
-        StringView _title;
+        string_view _title;
         amal::vec2 _min_size{0.0f, 0.0f};
         amal::bvec2 _auto_size{false, false};
         amal::bvec2 _auto_position{false, false};
         bool _auto_position_resolved = false;
-        DrawBlock *_header = nullptr;
-        Text *_header_title = nullptr;
+        draw_block *_header = nullptr;
+        text *_header_title = nullptr;
         acul::unique_function<bool(const amal::vec2 &)> _context_menu;
-        MenuBar *_menu_bar = nullptr;
-        RubberBand *_rubber_band = nullptr;
-        acul::unique_function<void(RubberBandCommitEvent &)> _on_rubber_band_commit = nullptr;
+        auik::menu_bar *_menu_bar = nullptr;
+        rubber_band *_rubber_band = nullptr;
+        acul::unique_function<void(rubber_band_commit_event &)> _on_rubber_band_commit = nullptr;
         amal::ivec2 _resize_dir{0, 0};
         bool _move_drag_active = false;
-        detail::RectData _resize_hit_rect{};
+        detail::rect_data _resize_hit_rect{};
         f32 _resize_hit_depth = 0.0f;
-        DrawDataID _resize_hit_draw_id{};
-        DrawDataID _bg_draw_id{};
-        EventFlags _window_event_flags = EventFlagBits::none;
+        draw_data_id _resize_hit_draw_id{};
+        draw_data_id _bg_draw_id{};
+        auik::event_flags _window_event_flags = event_flags::none;
         u32 _window_style_tag = AUIK_STYLE_TAG_WINDOW;
         u32 _dock_style_tag = AUIK_STYLE_TAG_DOCKED_WINDOW;
-        mutable StyleSelector _window_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_WINDOW};
+        mutable style_selector _window_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_WINDOW};
 
     protected:
-        // Window subclasses may extend attach/detach while preserving the base window tree lifecycle.
+        // window subclasses may extend attach/detach while preserving the base window tree lifecycle.
         AUIK_EXPORT virtual void on_attach() override;
         AUIK_EXPORT virtual void on_detach() override;
-        AUIK_EXPORT void add_state_flags_inherit(WidgetStateFlags flags) override;
-        AUIK_EXPORT void remove_state_flags_inherit(WidgetStateFlags flags) override;
-        AUIK_EXPORT virtual void on_change(ChangeEvent &event) override;
+        AUIK_EXPORT void add_state_flags_inherit(widget_state_flags flags) override;
+        AUIK_EXPORT void remove_state_flags_inherit(widget_state_flags flags) override;
+        AUIK_EXPORT virtual void on_change(change_event &event) override;
 
     private:
-        AUIK_EXPORT virtual bool accepts_focus_on_mouse_press(ElementID hit_id) const override;
+        AUIK_EXPORT virtual bool accepts_focus_on_mouse_press(element_id hit_id) const override;
         virtual u16 content_clip_id() const override { return clip_id(); }
-        virtual amal::vec4 get_content_clip_rect() const override
+        virtual amal::vec4 content_clip_rect() const override
         {
             if (_content_block && _content_block->content_clip_id() != 0xFFFFu)
-                return get_clip_rect(_content_block->content_clip_id());
-            if (clip_id() != 0xFFFFu) return get_clip_rect(clip_id());
+                return clip_rect(_content_block->content_clip_id());
+            if (clip_id() != 0xFFFFu) return clip_rect(clip_id());
             return get_main_viewport_rect();
         }
         AUIK_NO_EXPORT void sync_window_event_flags(bool scroll, bool hover);
         AUIK_NO_EXPORT void sync_rubber_band();
         AUIK_NO_EXPORT void commit_rubber_band();
-        AUIK_NO_EXPORT void redraw_decorations(DrawReasonFlags reason = DrawReasonBits::none);
+        AUIK_NO_EXPORT void redraw_decorations(draw_reason_flags reason = draw_reason_flags::none);
 
         AUIK_EXPORT virtual void on_scroll(const amal::vec2 &delta) override;
-        AUIK_EXPORT virtual void on_drag(const amal::vec2 &delta, KeyPressState state) override;
+        AUIK_EXPORT virtual void on_drag(const amal::vec2 &delta, key_press_state state) override;
         AUIK_EXPORT virtual void on_focus(bool focused) override;
-        AUIK_EXPORT virtual void on_hover(HoverState state) override;
-        AUIK_EXPORT virtual void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_NO_EXPORT const Style &resolved_window_style() const;
+        AUIK_EXPORT virtual void on_hover(hover_state state) override;
+        AUIK_EXPORT virtual void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_NO_EXPORT const style &resolved_window_style() const;
     };
 
-    inline Window *make_decorated_window(u32 id, StringView title = "",
+    inline window *make_decorated_window(u32 id, string_view title = "",
                                          const amal::rect &bounds = {AUIK_POS_IGNORE, AUIK_SIZE_AUTO})
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<Window>(id, title, bounds, get_decorated_window_flags(), widget_flags);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<window>(id, title, bounds, get_decorated_window_flags(), widget_flags);
     }
 
-    inline Window *make_decorated_window(u32 id, DrawBlock *header,
+    inline window *make_decorated_window(u32 id, draw_block *header,
                                          const amal::rect &bounds = {AUIK_POS_IGNORE, AUIK_SIZE_AUTO})
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<Window>(id, StringView{}, bounds, get_decorated_window_flags(), widget_flags, header);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<window>(id, string_view{}, bounds, get_decorated_window_flags(), widget_flags, header);
     }
 
-    inline Window *make_popup_window(u32 id, const amal::rect &bounds = {AUIK_POS_IGNORE, AUIK_SIZE_AUTO})
+    inline window *make_popup_window(u32 id, const amal::rect &bounds = {AUIK_POS_IGNORE, AUIK_SIZE_AUTO})
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<Window>(id, "", bounds, get_popup_window_flags(), widget_flags);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<window>(id, "", bounds, get_popup_window_flags(), widget_flags);
     }
 
-    inline Window *make_viewport_window(u32 id, StringView title = "")
+    inline window *make_viewport_window(u32 id, string_view title = "")
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        auto *window = acul::alloc<Window>(id, title, amal::rect{AUIK_POS_IGNORE, AUIK_SIZE_FILL},
-                                           get_popup_window_flags(), widget_flags);
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        auto *window = acul::alloc<auik::window>(id, title, amal::rect{AUIK_POS_IGNORE, AUIK_SIZE_FILL},
+                                                 get_popup_window_flags(), widget_flags);
         window->set_rect_tag_id(AUIK_TAG_VIEWPORT_WINDOW);
         return window;
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream window;
-        extern AUIK_EXPORT const umbf::registry::BlockStream window_state;
+        extern AUIK_EXPORT const umbf::registry::block_stream window;
+        extern AUIK_EXPORT const umbf::registry::block_stream window_state;
     } // namespace streams
 } // namespace auik

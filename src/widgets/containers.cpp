@@ -1,6 +1,6 @@
+#include <acul/assert.hpp>
 #include <acul/memory/shared_ptr.hpp>
 #include <auik/auik.hpp>
-#include <acul/assert.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/rect.hpp>
 #include <auik/pipelines.hpp>
@@ -12,38 +12,38 @@ namespace auik
 {
     static amal::vec4 zero_vec4() { return {0.0f, 0.0f, 0.0f, 0.0f}; }
 
-    static void activate_scrollbar_thumb_style(Widget *owner, u32 thumb_tag_id)
+    static void activate_scrollbar_thumb_style(widget *owner, u32 thumb_tag_id)
     {
         if (!owner) return;
         const auto thumb_id = make_element_id(owner->id(), thumb_tag_id);
-        if (!detail::set_style_selector(thumb_id, StyleState::active)) return;
+        if (!detail::set_style_selector(thumb_id, style_state::active)) return;
         const auto style_flags = owner->update_style_invalidated();
-        if (style_flags & StyleUpdateFlagBits::redraw)
+        if (style_flags & style_update_flags::redraw)
             owner->update_draw_commands(get_draw_reason_from_style_update(style_flags));
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
     }
 
-    static f32 scrollbar_reserved_thickness(detail::Scrollbar *scrollbar)
+    static f32 scrollbar_reserved_thickness(detail::scrollbar *scrollbar)
     {
         const auto margin = scrollbar->get_track_margin();
         return scrollbar->get_min_track_thickness() + margin.x + margin.z;
     }
 
-    static inline void release_scrollbar(detail::Scrollbar *&scrollbar)
+    static inline void release_scrollbar(detail::scrollbar *&scrollbar)
     {
         if (!scrollbar) return;
         acul::release(scrollbar);
         scrollbar = nullptr;
     }
 
-    static void ensure_styled_scrollbar(detail::Scrollbar *&scrollbar, Widget *parent, ScrollData *scroll,
+    static void ensure_styled_scrollbar(detail::scrollbar *&scrollbar, widget *parent, scroll_data *scroll,
                                         amal::axis axis, u32 track_style_tag, u32 thumb_style_tag)
     {
         if (scrollbar) return;
         const u32 id = axis == amal::axis::x ? AUIK_ID_SCROLLBAR_X : AUIK_ID_SCROLLBAR_Y;
         const u32 track_tag = axis == amal::axis::x ? AUIK_TAG_SCROLLBAR_TRACK_X : AUIK_TAG_SCROLLBAR_TRACK_Y;
         const u32 thumb_tag = axis == amal::axis::x ? AUIK_TAG_SCROLLBAR_THUMB_X : AUIK_TAG_SCROLLBAR_THUMB_Y;
-        scrollbar = acul::alloc<detail::Scrollbar>(id, track_tag, thumb_tag, parent, scroll, axis);
+        scrollbar = acul::alloc<detail::scrollbar>(id, track_tag, thumb_tag, parent, scroll, axis);
         scrollbar->set_track_style_tag(track_style_tag);
         scrollbar->set_thumb_style_tag(thumb_style_tag);
         scrollbar->unset_visible();
@@ -55,43 +55,44 @@ namespace auik
         return AUIK_STYLE_TAG_SCROLLBAR_THUMB;
     }
 
-    static inline u32 depth_requirement_of(Widget *widget)
+    static inline u32 depth_requirement_of(class widget *widget)
     {
-        return widget ? amal::max(widget->get_depth_requirement(), 1u) : 0u;
+        return widget ? amal::max(widget->depth_requirement(), 1u) : 0u;
     }
 
     namespace detail
     {
-        static inline bool is_inline_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::linline; }
-        static inline bool is_right_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::aright; }
-        static inline bool is_hcenter_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::hcenter; }
-        static inline bool is_top_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::top; }
-        static inline bool is_center_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::vcenter; }
-        static inline bool is_bottom_layout(ChildLayoutFlags flags) { return flags & ChildLayoutFlagBits::bottom; }
-        struct ResolvedChildLayoutSize
+        static inline bool is_inline_layout(child_layout_flags flags) { return flags & child_layout_flags::linline; }
+        static inline bool is_right_layout(child_layout_flags flags) { return flags & child_layout_flags::aright; }
+        static inline bool is_hcenter_layout(child_layout_flags flags) { return flags & child_layout_flags::hcenter; }
+        static inline bool is_top_layout(child_layout_flags flags) { return flags & child_layout_flags::top; }
+        static inline bool is_center_layout(child_layout_flags flags) { return flags & child_layout_flags::vcenter; }
+        static inline bool is_bottom_layout(child_layout_flags flags) { return flags & child_layout_flags::bottom; }
+        struct resolved_child_layout_size
         {
             amal::vec2 layout_size{0.0f, 0.0f};
             amal::vec2 occupied_size{0.0f, 0.0f};
         };
 
-        static inline ResolvedChildLayoutSize resolve_child_layout_size(Widget *child, const amal::vec2 &fallback_size,
-                                                                        f32 available_width, f32 available_height,
-                                                                        f32 fill_available_width)
+        static inline resolved_child_layout_size resolve_child_layout_size(widget *child,
+                                                                           const amal::vec2 &fallback_size,
+                                                                           f32 available_width, f32 available_height,
+                                                                           f32 fill_available_width)
         {
             if (!child) return {};
             const f32 safe_available = amal::max(available_width, 0.0f);
             const f32 safe_available_height = amal::max(available_height, 0.0f);
             const f32 safe_fill_available = amal::max(fill_available_width, 0.0f);
             const f32 requested_width = amal::max(fallback_size.x, 0.0f);
-            const f32 occupied_width = child->fill_width()       ? amal::min(safe_fill_available, safe_available)
-                                       : child->is_width_fixed() ? requested_width
-                                                                 : amal::min(requested_width, safe_available);
-            const f32 occupied_height = child->fill_height() ? safe_available_height : amal::max(fallback_size.y, 0.0f);
+            const f32 occupied_width = child->width_fill()    ? amal::min(safe_fill_available, safe_available)
+                                       : child->width_fixed() ? requested_width
+                                                              : amal::min(requested_width, safe_available);
+            const f32 occupied_height = child->height_fill() ? safe_available_height : amal::max(fallback_size.y, 0.0f);
             return {{occupied_width, occupied_height}, {occupied_width, occupied_height}};
         }
 
-        amal::vec2 compute_children_layout_required_size(const acul::vector<Widget *> &children,
-                                                         const acul::vector<ChildLayoutFlags> &layouts,
+        amal::vec2 compute_children_layout_required_size(const acul::vector<class widget *> &children,
+                                                         const acul::vector<child_layout_flags> &layouts,
                                                          f32 inline_spacing_x, f32 wrap_width, bool refresh_min_size)
         {
             f32 max_width = 0.0f;
@@ -103,9 +104,9 @@ namespace auik
             {
                 auto *child = children[i];
                 if (!child) continue;
-                if (!child->is_visible()) continue;
+                if (!child->visible()) continue;
                 if (refresh_min_size) child->update_layout_min_size();
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 const amal::vec2 req = child->required_size();
                 if (is_inline_layout(layout))
                 {
@@ -154,7 +155,7 @@ namespace auik
                     row_width = 0.0f;
                     row_height = 0.0f;
                 }
-                const f32 child_width = wrap_enabled && child->fill_width() ? wrap_width : req.x;
+                const f32 child_width = wrap_enabled && child->width_fill() ? wrap_width : req.x;
                 max_width = amal::max(max_width, child_width);
                 total_height += req.y;
             }
@@ -166,16 +167,16 @@ namespace auik
             return {max_width, total_height};
         }
 
-        static void align_inline_row_vertical(const acul::vector<Widget *> &children,
-                                              const acul::vector<ChildLayoutFlags> &layouts, size_t row_start,
+        static void align_inline_row_vertical(const acul::vector<class widget *> &children,
+                                              const acul::vector<child_layout_flags> &layouts, size_t row_start,
                                               size_t row_end, f32 row_height)
         {
             for (size_t row_i = row_start; row_i < row_end; ++row_i)
             {
                 auto *row_child = children[row_i];
                 if (!row_child) continue;
-                if (!row_child->is_visible()) continue;
-                const ChildLayoutFlags layout = row_i < layouts.size() ? layouts[row_i] : ChildLayoutFlagBits::none;
+                if (!row_child->visible()) continue;
+                const child_layout_flags layout = row_i < layouts.size() ? layouts[row_i] : child_layout_flags::none;
                 if (!is_top_layout(layout) && !is_center_layout(layout) && !is_bottom_layout(layout)) continue;
                 const f32 child_h = amal::max(amal::max(row_child->required_size().y, row_child->size().y), 0.0f);
                 f32 delta_y = 0.0f;
@@ -186,28 +187,28 @@ namespace auik
             }
         }
 
-        static f32 inline_row_overflow(const acul::vector<Widget *> &children,
-                                       const acul::vector<ChildLayoutFlags> &layouts, size_t row_start, size_t row_end,
-                                       f32 available_width, f32 inline_spacing_x)
+        static f32 inline_row_overflow(const acul::vector<class widget *> &children,
+                                       const acul::vector<child_layout_flags> &layouts, size_t row_start,
+                                       size_t row_end, f32 available_width, f32 inline_spacing_x)
         {
             f32 required_width = 0.0f;
             size_t child_count = 0u;
             for (size_t i = row_start; i < row_end; ++i)
             {
                 auto *child = children[i];
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
-                if (!child || !child->is_visible()) continue;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
+                if (!child || !child->visible()) continue;
                 const bool terminal_child = i + 1u == row_end && !is_inline_layout(layout);
                 if (!is_inline_layout(layout) && !terminal_child) continue;
-                if (!child->fill_width()) required_width += amal::max(child->required_size().x, 0.0f);
+                if (!child->width_fill()) required_width += amal::max(child->required_size().x, 0.0f);
                 ++child_count;
             }
             if (child_count > 1u) required_width += inline_spacing_x * static_cast<f32>(child_count - 1u);
             return amal::max(required_width - available_width, 0.0f);
         }
 
-        static void layout_inline_row(Widget *layout_owner, const acul::vector<Widget *> &children,
-                                      const acul::vector<ChildLayoutFlags> &layouts, size_t row_start, size_t row_end,
+        static void layout_inline_row(widget *layout_owner, const acul::vector<class widget *> &children,
+                                      const acul::vector<child_layout_flags> &layouts, size_t row_start, size_t row_end,
                                       const amal::rect &content_rect, const amal::vec2 &row_pos, f32 inline_spacing_x,
                                       f32 fill_available_width, f32 &row_height)
         {
@@ -222,8 +223,8 @@ namespace auik
             {
                 const size_t index = i - 1u;
                 auto *child = children[index];
-                if (!child || !child->is_visible()) continue;
-                const ChildLayoutFlags layout = index < layouts.size() ? layouts[index] : ChildLayoutFlagBits::none;
+                if (!child || !child->visible()) continue;
+                const child_layout_flags layout = index < layouts.size() ? layouts[index] : child_layout_flags::none;
                 const bool terminal_child = index + 1u == row_end && !is_inline_layout(layout);
                 if ((!is_inline_layout(layout) && !terminal_child) || !is_right_layout(layout)) continue;
                 const amal::vec2 req = child->required_size();
@@ -240,8 +241,8 @@ namespace auik
             for (size_t i = row_start; i < row_end; ++i)
             {
                 auto *child = children[i];
-                if (!child || !child->is_visible()) continue;
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
+                if (!child || !child->visible()) continue;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 const bool terminal_child = i + 1u == row_end && !is_inline_layout(layout);
                 if ((!is_inline_layout(layout) && !terminal_child) || is_right_layout(layout)) continue;
                 const amal::vec2 req = child->required_size();
@@ -257,8 +258,8 @@ namespace auik
             align_inline_row_vertical(children, layouts, row_start, row_end, row_height);
         }
 
-        void layout_child_widgets(Widget *layout_owner, const acul::vector<Widget *> &children,
-                                  const acul::vector<ChildLayoutFlags> &layouts, const amal::rect &content_rect,
+        void layout_child_widgets(widget *layout_owner, const acul::vector<class widget *> &children,
+                                  const acul::vector<child_layout_flags> &layouts, const amal::rect &content_rect,
                                   f32 inline_spacing_x, f32 fill_available_width)
         {
             ACUL_ASSERT(layout_owner && "layout owner is null");
@@ -282,8 +283,8 @@ namespace auik
             {
                 auto *child = children[i];
                 if (!child) continue;
-                if (!child->is_visible()) continue;
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
+                if (!child->visible()) continue;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 if (is_inline_layout(layout))
                 {
                     if (!inline_row_active)
@@ -324,14 +325,14 @@ namespace auik
             flush_inline_row(children.size(), cursor, inline_row_active, inline_row_start);
         }
 
-        void layout_child_widgets(Widget *layout_owner, const acul::vector<Widget *> &children,
-                                  const acul::vector<ChildLayoutFlags> &layouts, const amal::rect &content_rect,
+        void layout_child_widgets(widget *layout_owner, const acul::vector<class widget *> &children,
+                                  const acul::vector<child_layout_flags> &layouts, const amal::rect &content_rect,
                                   f32 inline_spacing_x)
         {
             layout_child_widgets(layout_owner, children, layouts, content_rect, inline_spacing_x, content_rect.size.x);
         }
 
-        static void update_child_layout_bounds(Widget *child, const amal::rect &bounds)
+        static void update_child_layout_bounds(widget *child, const amal::rect &bounds)
         {
             if (!child) return;
             child->set_position(bounds.offset);
@@ -339,8 +340,8 @@ namespace auik
             child->update_layout(true);
         }
 
-        static void fast_update_inline_row(const acul::vector<Widget *> &children,
-                                           const acul::vector<ChildLayoutFlags> &layouts, size_t row_start,
+        static void fast_update_inline_row(const acul::vector<class widget *> &children,
+                                           const acul::vector<child_layout_flags> &layouts, size_t row_start,
                                            size_t row_end, const amal::rect &content_rect, const amal::vec2 &row_pos,
                                            f32 inline_spacing_x, f32 fill_available_width, f32 &row_height)
         {
@@ -355,8 +356,8 @@ namespace auik
             {
                 const size_t index = i - 1u;
                 auto *child = children[index];
-                if (!child || !child->is_visible()) continue;
-                const ChildLayoutFlags layout = index < layouts.size() ? layouts[index] : ChildLayoutFlagBits::none;
+                if (!child || !child->visible()) continue;
+                const child_layout_flags layout = index < layouts.size() ? layouts[index] : child_layout_flags::none;
                 const bool terminal_child = index + 1u == row_end && !is_inline_layout(layout);
                 if ((!is_inline_layout(layout) && !terminal_child) || !is_right_layout(layout)) continue;
                 const amal::vec2 req = child->required_size();
@@ -371,8 +372,8 @@ namespace auik
             for (size_t i = row_start; i < row_end; ++i)
             {
                 auto *child = children[i];
-                if (!child || !child->is_visible()) continue;
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
+                if (!child || !child->visible()) continue;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 const bool terminal_child = i + 1u == row_end && !is_inline_layout(layout);
                 if ((!is_inline_layout(layout) && !terminal_child) || is_right_layout(layout)) continue;
                 const amal::vec2 req = child->required_size();
@@ -386,8 +387,8 @@ namespace auik
             align_inline_row_vertical(children, layouts, row_start, row_end, row_height);
         }
 
-        static void layout_child_widgets_fast_update(const acul::vector<Widget *> &children,
-                                                     const acul::vector<ChildLayoutFlags> &layouts,
+        static void layout_child_widgets_fast_update(const acul::vector<class widget *> &children,
+                                                     const acul::vector<child_layout_flags> &layouts,
                                                      const amal::rect &content_rect, f32 inline_spacing_x,
                                                      f32 fill_available_width)
         {
@@ -411,8 +412,8 @@ namespace auik
             {
                 auto *child = children[i];
                 if (!child) continue;
-                if (!child->is_visible()) continue;
-                const ChildLayoutFlags layout = i < layouts.size() ? layouts[i] : ChildLayoutFlagBits::none;
+                if (!child->visible()) continue;
+                const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 if (is_inline_layout(layout))
                 {
                     if (!inline_row_active)
@@ -451,55 +452,55 @@ namespace auik
             flush_inline_row(children.size(), cursor, inline_row_active, inline_row_start);
         }
 
-        static void collect_layer_children(const acul::vector<Widget *> &children,
-                                           const acul::vector<ChildLayoutFlags> &layouts, DepthZone layer,
-                                           acul::vector<Widget *> &out_children,
-                                           acul::vector<ChildLayoutFlags> &out_layouts)
+        static void collect_layer_children(const acul::vector<class widget *> &children,
+                                           const acul::vector<child_layout_flags> &layouts, depth_zone layer,
+                                           acul::vector<class widget *> &out_children,
+                                           acul::vector<child_layout_flags> &out_layouts)
         {
             out_children.clear();
             out_layouts.clear();
             for (size_t i = 0u; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child || child->get_depth_zone() != layer) continue;
+                if (!child || child->depth_zone() != layer) continue;
                 out_children.push_back(child);
                 out_layouts.push_back(i < layouts.size() ? layouts[i] : default_child_layout_flags());
             }
         }
 
-        static amal::vec2 compute_layer_children_required_size(const acul::vector<Widget *> &children,
-                                                               const acul::vector<ChildLayoutFlags> &layouts,
-                                                               DepthZone layer, f32 inline_spacing_x, f32 wrap_width,
+        static amal::vec2 compute_layer_children_required_size(const acul::vector<class widget *> &children,
+                                                               const acul::vector<child_layout_flags> &layouts,
+                                                               depth_zone layer, f32 inline_spacing_x, f32 wrap_width,
                                                                bool refresh_min_size)
         {
-            acul::vector<Widget *> layer_children;
-            acul::vector<ChildLayoutFlags> layer_layouts;
+            acul::vector<class widget *> layer_children;
+            acul::vector<child_layout_flags> layer_layouts;
             collect_layer_children(children, layouts, layer, layer_children, layer_layouts);
             return compute_children_layout_required_size(layer_children, layer_layouts, inline_spacing_x, wrap_width,
                                                          refresh_min_size);
         }
 
-        static void layout_layer_children(Widget *layout_owner, const acul::vector<Widget *> &children,
-                                          const acul::vector<ChildLayoutFlags> &layouts, DepthZone layer,
+        static void layout_layer_children(widget *layout_owner, const acul::vector<class widget *> &children,
+                                          const acul::vector<child_layout_flags> &layouts, depth_zone layer,
                                           const amal::rect &content_rect, f32 inline_spacing_x,
                                           f32 fill_available_width)
         {
-            acul::vector<Widget *> layer_children;
-            acul::vector<ChildLayoutFlags> layer_layouts;
+            acul::vector<class widget *> layer_children;
+            acul::vector<child_layout_flags> layer_layouts;
             collect_layer_children(children, layouts, layer, layer_children, layer_layouts);
-            // The owning Block measured this subtree before arrange. Keep propagating the
+            // the owning block measured this subtree before arrange. keep propagating the
             // min_size_known contract instead of starting a second recursive measure pass.
             layout_child_widgets(layout_owner, layer_children, layer_layouts, content_rect, inline_spacing_x,
                                  fill_available_width);
         }
 
-        static void layout_layer_children_fast_update(const acul::vector<Widget *> &children,
-                                                      const acul::vector<ChildLayoutFlags> &layouts, DepthZone layer,
+        static void layout_layer_children_fast_update(const acul::vector<class widget *> &children,
+                                                      const acul::vector<child_layout_flags> &layouts, depth_zone layer,
                                                       const amal::rect &content_rect, f32 inline_spacing_x,
                                                       f32 fill_available_width)
         {
-            acul::vector<Widget *> layer_children;
-            acul::vector<ChildLayoutFlags> layer_layouts;
+            acul::vector<class widget *> layer_children;
+            acul::vector<child_layout_flags> layer_layouts;
             collect_layer_children(children, layouts, layer, layer_children, layer_layouts);
             layout_child_widgets_fast_update(layer_children, layer_layouts, content_rect, inline_spacing_x,
                                              fill_available_width);
@@ -511,9 +512,9 @@ namespace auik
         return {left.x + right.x, left.y + right.y, left.z + right.z, left.w + right.w};
     }
 
-    f32 Block::resolved_inline_spacing() const { return amal::max(_inline_spacing, 0.0f); }
+    f32 block::resolved_inline_spacing() const { return amal::max(_inline_spacing, 0.0f); }
 
-    void Block::erase_children(size_t first, size_t count)
+    void block::erase_children(size_t first, size_t count)
     {
         if (first >= children.size() || count == 0u) return;
         const size_t last = first + amal::min(count, children.size() - first);
@@ -522,10 +523,10 @@ namespace auik
         {
             auto *child = children[i];
             if (!child) continue;
-            if (child->is_attached())
+            if (child->attached())
             {
                 child->on_detach();
-                child->invalidate_draw_commands(DrawReasonBits::external);
+                child->invalidate_draw_commands(draw_reason_flags::external);
             }
             child->set_parent(nullptr);
             child->set_focus_parent(nullptr);
@@ -537,17 +538,18 @@ namespace auik
         request_children_update();
     }
 
-    void Block::add_child(Widget *child, ChildLayoutFlags layout)
+    void block::add_child(widget *child, child_layout_flags layout)
     {
-        add_child_to_layer(child, layout, DepthZone::work);
+        add_child_to_layer(child, layout, depth_zone::work);
     }
 
-    void Block::add_children(const acul::vector<Widget *> &new_children, const acul::vector<ChildLayoutFlags> &layouts)
+    void block::add_children(const acul::vector<class widget *> &new_children,
+                             const acul::vector<child_layout_flags> &layouts)
     {
         ACUL_ENSURE((layouts.empty() || layouts.size() == new_children.size()) && "child layout count mismatch");
         if (new_children.empty()) return;
 
-        acul::vector<ChildLayoutFlags> explicit_layouts;
+        acul::vector<child_layout_flags> explicit_layouts;
         explicit_layouts.reserve(new_children.size());
         for (size_t i = 0u; i < new_children.size(); ++i)
             explicit_layouts.push_back(layouts.empty() ? default_child_layout_flags() : layouts[i]);
@@ -562,7 +564,7 @@ namespace auik
                 for (size_t i = first; i < end; ++i)
                 {
                     auto *child = new_children[i];
-                    child->set_depth_zone(DepthZone::work);
+                    child->set_depth_zone(depth_zone::work);
                     child->set_parent(this);
                     child->set_focus_parent(parent() && id() == parent()->id() ? parent() : this);
                     child->update_style_invalidated();
@@ -582,17 +584,17 @@ namespace auik
         request_children_update();
     }
 
-    void Block::add_child_to_background(Widget *child, ChildLayoutFlags layout)
+    void block::add_child_to_background(widget *child, child_layout_flags layout)
     {
-        add_child_to_layer(child, layout, DepthZone::background);
+        add_child_to_layer(child, layout, depth_zone::background);
     }
 
-    void Block::add_child_to_foreground(Widget *child, ChildLayoutFlags layout)
+    void block::add_child_to_foreground(widget *child, child_layout_flags layout)
     {
-        add_child_to_layer(child, layout, DepthZone::foreground);
+        add_child_to_layer(child, layout, depth_zone::foreground);
     }
 
-    void Block::add_child_to_layer(Widget *child, ChildLayoutFlags layout, DepthZone layer)
+    void block::add_child_to_layer(widget *child, child_layout_flags layout, auik::depth_zone layer)
     {
         ACUL_ASSERT(child && "child is null");
         child->set_depth_zone(layer);
@@ -606,7 +608,7 @@ namespace auik
         request_children_update();
     }
 
-    void Block::set_child_layout(size_t index, ChildLayoutFlags layout)
+    void block::set_child_layout(size_t index, child_layout_flags layout)
     {
         ACUL_ENSURE(index < _child_layouts.size() && "child index out of range");
         ACUL_ENSURE(index < _explicit_child_layouts.size() && "child explicit layout index out of range");
@@ -614,115 +616,115 @@ namespace auik
         refresh_child_layout(index);
     }
 
-    bool Block::has_explicit_width() const { return !is_size_fit(_explicit_size.x); }
+    bool block::has_explicit_width() const { return !size_fit(_explicit_size.x); }
 
-    bool Block::has_explicit_height() const { return !is_size_fit(_explicit_size.y); }
+    bool block::has_explicit_height() const { return !size_fit(_explicit_size.y); }
 
-    f32 Block::resolved_explicit_width() const { return _explicit_size.x; }
+    f32 block::resolved_explicit_width() const { return _explicit_size.x; }
 
-    f32 Block::resolved_explicit_height() const { return _explicit_size.y; }
+    f32 block::resolved_explicit_height() const { return _explicit_size.y; }
 
-    void Block::refresh_child_layout(size_t index)
+    void block::refresh_child_layout(size_t index)
     {
         if (index >= children.size() || index >= _explicit_child_layouts.size() || index >= _child_layouts.size())
             return;
         _child_layouts[index] = merge_child_layout_flags(_content_layout, _explicit_child_layouts[index]);
     }
 
-    void Block::refresh_child_layouts()
+    void block::refresh_child_layouts()
     {
         for (size_t child_i = 0u; child_i < children.size(); ++child_i) refresh_child_layout(child_i);
     }
 
-    void Block::set_width(f32 value)
+    void block::set_width(f32 value)
     {
-        _explicit_size.x = (is_size_fit(value) || is_size_fill(value)) ? value : amal::max(value, 0.0f);
-        Widget::set_size({_explicit_size.x, style_size().y});
+        _explicit_size.x = (size_fit(value) || size_fill(value)) ? value : amal::max(value, 0.0f);
+        widget::set_size({_explicit_size.x, style_size().y});
     }
 
-    void Block::set_height(f32 value)
+    void block::set_height(f32 value)
     {
-        _explicit_size.y = (is_size_fit(value) || is_size_fill(value)) ? value : amal::max(value, 0.0f);
-        Widget::set_size({style_size().x, _explicit_size.y});
+        _explicit_size.y = (size_fit(value) || size_fill(value)) ? value : amal::max(value, 0.0f);
+        widget::set_size({style_size().x, _explicit_size.y});
     }
 
-    void Block::set_size(const amal::vec2 &value)
+    void block::set_size(const amal::vec2 &value)
     {
-        _explicit_size.x = (is_size_fit(value.x) || is_size_fill(value.x)) ? value.x : amal::max(value.x, 0.0f);
-        _explicit_size.y = (is_size_fit(value.y) || is_size_fill(value.y)) ? value.y : amal::max(value.y, 0.0f);
-        Widget::set_size(_explicit_size);
+        _explicit_size.x = (size_fit(value.x) || size_fill(value.x)) ? value.x : amal::max(value.x, 0.0f);
+        _explicit_size.y = (size_fit(value.y) || size_fill(value.y)) ? value.y : amal::max(value.y, 0.0f);
+        widget::set_size(_explicit_size);
     }
 
-    StyleUpdateFlags Block::update_style()
+    style_update_flags block::update_style()
     {
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         for (size_t child_i = 0u; child_i < children.size(); ++child_i)
         {
             auto *child = children[child_i];
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             out |= child->update_style_invalidated();
             refresh_child_layout(child_i);
         }
         return out;
     }
 
-    amal::vec2 Block::compute_content_min_size()
+    amal::vec2 block::compute_content_min_size()
     {
-        return detail::compute_layer_children_required_size(children, _child_layouts, DepthZone::work,
+        return detail::compute_layer_children_required_size(children, _child_layouts, depth_zone::work,
                                                             resolved_inline_spacing(), 0.0f, true);
     }
 
-    void Block::layout_children(const amal::rect &content_rect)
+    void block::layout_children(const amal::rect &content_rect)
     {
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::background, content_rect,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::background, content_rect,
                                       resolved_inline_spacing(), content_rect.size.x);
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::work, content_rect,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::work, content_rect,
                                       resolved_inline_spacing(), content_rect.size.x);
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::foreground, content_rect,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::foreground, content_rect,
                                       resolved_inline_spacing(), content_rect.size.x);
     }
 
-    void Block::update_layout_min_size_force() { update_layout_min_size_with(zero_vec4(), zero_vec4()); }
+    void block::update_layout_min_size_force() { update_layout_min_size_with(zero_vec4(), zero_vec4()); }
 
-    void Block::update_layout_min_size_with(const amal::vec4 &margin, const amal::vec4 &padding)
+    void block::update_layout_min_size_with(const amal::vec4 &margin, const amal::vec4 &padding)
     {
-        // Overlay layers do not contribute to the Block's required size, but their own
-        // measurements must still be current before arrange. Otherwise a child that has
+        // overlay layers do not contribute to the block's required size, but their own
+        // measurements must still be current before arrange. otherwise a child that has
         // just become visible is aligned using its stale (usually zero) required size.
-        (void)detail::compute_layer_children_required_size(children, _child_layouts, DepthZone::background,
+        (void)detail::compute_layer_children_required_size(children, _child_layouts, depth_zone::background,
                                                            resolved_inline_spacing(), 0.0f, true);
-        (void)detail::compute_layer_children_required_size(children, _child_layouts, DepthZone::foreground,
+        (void)detail::compute_layer_children_required_size(children, _child_layouts, depth_zone::foreground,
                                                            resolved_inline_spacing(), 0.0f, true);
         const amal::vec2 content_required = compute_content_min_size();
         amal::vec2 required{margin.x + margin.z + padding.x + padding.z + content_required.x,
                             margin.y + margin.w + padding.y + padding.w + content_required.y};
-        const f32 fixed_width = is_size_concrete(resolved_explicit_width())
+        const f32 fixed_width = size_concrete(resolved_explicit_width())
                                     ? resolved_explicit_width()
-                                    : (is_width_fixed() ? style_size().x : AUIK_SIZE_X_FIT);
-        const f32 fixed_height = is_size_concrete(resolved_explicit_height())
+                                    : (width_fixed() ? style_size().x : AUIK_SIZE_X_FIT);
+        const f32 fixed_height = size_concrete(resolved_explicit_height())
                                      ? resolved_explicit_height()
-                                     : (is_height_fixed() ? style_size().y : AUIK_SIZE_Y_FIT);
-        if (is_size_concrete(fixed_width)) required.x = amal::max(fixed_width, 0.0f) + margin.x + margin.z;
-        if (is_size_concrete(fixed_height)) required.y = amal::max(fixed_height, 0.0f) + margin.y + margin.w;
+                                     : (height_fixed() ? style_size().y : AUIK_SIZE_Y_FIT);
+        if (size_concrete(fixed_width)) required.x = amal::max(fixed_width, 0.0f) + margin.x + margin.z;
+        if (size_concrete(fixed_height)) required.y = amal::max(fixed_height, 0.0f) + margin.y + margin.w;
         set_required_size(required);
     }
 
-    void Block::update_layout(bool min_size_known) { update_layout_with(min_size_known, zero_vec4(), zero_vec4()); }
+    void block::update_layout(bool min_size_known) { update_layout_with(min_size_known, zero_vec4(), zero_vec4()); }
 
-    void Block::update_layout_with(bool min_size_known, const amal::vec4 &margin, const amal::vec4 &padding)
+    void block::update_layout_with(bool min_size_known, const amal::vec4 &margin, const amal::vec4 &padding)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_with(margin, padding);
 
-        if (detail::is_fast_layout_update() && !is_fixed())
+        if (detail::is_fast_layout_update() && !fixed())
         {
-            Widget::update_layout(true);
+            widget::update_layout(true);
             set_clip_id(content_clip_id());
             const amal::rect content_rect{position(), size()};
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::background, content_rect,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::background, content_rect,
                                                       resolved_inline_spacing(), size().x);
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::work, content_rect,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::work, content_rect,
                                                       resolved_inline_spacing(), size().x);
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::foreground, content_rect,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::foreground, content_rect,
                                                       resolved_inline_spacing(), size().x);
             return;
         }
@@ -732,14 +734,14 @@ namespace auik
                                            amal::max(required_size().y - margin.y - margin.w, 0.0f)};
         amal::vec2 inner_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (is_size_concrete(resolved_explicit_width())) inner_size.x = amal::max(resolved_explicit_width(), 0.0f);
+        if (size_concrete(resolved_explicit_width())) inner_size.x = amal::max(resolved_explicit_width(), 0.0f);
         else if (inner_size.x <= 0.0f) inner_size.x = inner_required.x;
-        if (is_size_concrete(resolved_explicit_height())) inner_size.y = amal::max(resolved_explicit_height(), 0.0f);
+        if (size_concrete(resolved_explicit_height())) inner_size.y = amal::max(resolved_explicit_height(), 0.0f);
         else if (inner_size.y <= 0.0f) inner_size.y = inner_required.y;
 
         set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-        Widget::set_layout_size(inner_size);
-        Widget::update_layout(true);
+        widget::set_layout_size(inner_size);
+        widget::update_layout(true);
         set_clip_id(content_clip_id());
 
         const amal::vec2 content_pos = position() + amal::vec2{padding.x, padding.y};
@@ -748,10 +750,10 @@ namespace auik
         layout_children({content_pos, content_size});
     }
 
-    void Block::translate(const amal::vec2 &delta)
+    void block::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto *child : children)
         {
             if (!child) continue;
@@ -759,9 +761,9 @@ namespace auik
         }
     }
 
-    void Block::reset_clip_rect_records()
+    void block::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         for (auto *child : children)
         {
             if (!child) continue;
@@ -769,19 +771,19 @@ namespace auik
         }
     }
 
-    void Block::rebuild_clip_rects()
+    void block::rebuild_clip_rects()
     {
         set_clip_id(content_clip_id());
         for (auto *child : children)
         {
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             child->rebuild_clip_rects();
         }
     }
 
-    void Block::reset_draw_records()
+    void block::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         for (auto *child : children)
         {
             if (!child) continue;
@@ -790,197 +792,196 @@ namespace auik
         }
     }
 
-    void Block::invalidate_style()
+    void block::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto *child : children)
             if (child) child->invalidate_style();
     }
 
-    bool Block::update_locale()
+    bool block::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto *child : children)
             if (child) changed |= child->update_locale();
         return changed;
     }
 
-    u32 Block::get_depth_requirement() const
+    u32 block::depth_requirement() const
     {
         u32 requirement = 1u;
-        auto add_layer = [&](DepthZone layer) {
+        auto add_layer = [&](auik::depth_zone layer) {
             for (size_t i = 0u; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child || child->get_depth_zone() != layer || !child->is_visible()) continue;
-                requirement += amal::max(child->get_depth_requirement(), 1u);
+                if (!child || child->depth_zone() != layer || !child->visible()) continue;
+                requirement += amal::max(child->depth_requirement(), 1u);
             }
         };
-        add_layer(DepthZone::background);
-        add_layer(DepthZone::work);
-        add_layer(DepthZone::foreground);
+        add_layer(depth_zone::background);
+        add_layer(depth_zone::work);
+        add_layer(depth_zone::foreground);
         return requirement;
     }
 
-    void Block::update_depth(const amal::vec2 &depth_range)
+    void block::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        DepthCursor cursor(this->depth_range(), get_depth_requirement());
+        widget::update_depth(depth_range);
+        detail::depth_cursor cursor(this->depth_range(), depth_requirement());
         cursor.next(1u);
-        auto update_layer = [&](DepthZone layer) {
+        auto update_layer = [&](auik::depth_zone layer) {
             for (size_t i = 0u; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child || !child->is_visible()) continue;
-                if (child->get_depth_zone() != layer) continue;
+                if (!child || !child->visible()) continue;
+                if (child->depth_zone() != layer) continue;
                 child->update_depth(cursor.next(depth_requirement_of(child)));
             }
         };
-        update_layer(DepthZone::background);
-        update_layer(DepthZone::work);
-        update_layer(DepthZone::foreground);
+        update_layer(depth_zone::background);
+        update_layer(depth_zone::work);
+        update_layer(depth_zone::foreground);
     }
 
-    void Block::back_hit_depth()
+    void block::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         for (auto *child : children)
             if (child) child->back_hit_depth();
     }
 
-    void Block::restore_hit_depth()
+    void block::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         for (auto *child : children)
             if (child) child->restore_hit_depth();
     }
 
-    void Block::draw(DrawCtx &ctx)
+    void block::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         const amal::vec4 content_clip = detail::child_culling_rect(*this, ctx);
-        auto draw_layer = [&](DepthZone layer) {
+        auto draw_layer = [&](auik::depth_zone layer) {
             for (size_t i = 0u; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child || (!child->is_visible() && !(ctx.reason & DrawReasonBits::invalidate))) continue;
-                if (child->get_depth_zone() != layer) continue;
+                if (!child || (!child->visible() && !(ctx.reason & draw_reason_flags::invalidate))) continue;
+                if (child->depth_zone() != layer) continue;
                 detail::draw_child_in_clip(child, ctx, content_clip);
             }
         };
-        draw_layer(DepthZone::background);
-        draw_layer(DepthZone::work);
-        draw_layer(DepthZone::foreground);
+        draw_layer(depth_zone::background);
+        draw_layer(depth_zone::work);
+        draw_layer(depth_zone::foreground);
     }
 
-    void Block::on_attach()
+    void block::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         for (auto *child : children)
-            if (child && !child->is_attached() && (child->widget_flags & WidgetFlagBits::attachable))
-                child->on_attach();
+            if (child && !child->attached() && (child->widget_flags & widget_flags::attachable)) child->on_attach();
     }
 
-    void Block::on_detach()
+    void block::on_detach()
     {
         for (auto *child : children)
-            if (child && child->is_attached()) child->on_detach();
-        Widget::on_detach();
+            if (child && child->attached()) child->on_detach();
+        widget::on_detach();
     }
 
-    void Block::add_state_flags_inherit(WidgetStateFlags flags)
+    void block::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto *child : children)
             if (child) child->add_state_flags_inherit(flags);
     }
 
-    void Block::remove_state_flags_inherit(WidgetStateFlags flags)
+    void block::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto *child : children)
             if (child) child->remove_state_flags_inherit(flags);
     }
 
-    void detail::ScrollableBlock::add_state_flags_inherit(WidgetStateFlags flags)
+    void detail::scrollable_block::add_state_flags_inherit(widget_state_flags flags)
     {
-        Block::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        block::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->add_state_flags_inherit(flags);
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->add_state_flags_inherit(flags);
     }
 
-    void detail::ScrollableBlock::remove_state_flags_inherit(WidgetStateFlags flags)
+    void detail::scrollable_block::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Block::remove_state_flags_inherit(flags);
+        block::remove_state_flags_inherit(flags);
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->remove_state_flags_inherit(flags);
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->remove_state_flags_inherit(flags);
     }
 
-    bool Block::request_children_update()
+    bool block::request_children_update()
     {
-        if (!is_attached()) return false;
+        if (!attached()) return false;
         return add_render_command(
             [this]() {
-                if (!is_attached()) return;
+                if (!attached()) return;
                 for (auto *child : children)
-                    if (child && !child->is_attached() && (child->widget_flags & WidgetFlagBits::attachable))
+                    if (child && !child->attached() && (child->widget_flags & widget_flags::attachable))
                         child->on_attach();
 
                 // A pending full pass lays out the root first, including its clip records.
-                Widget *layout_target = resolve_parent_layout_update_target(this);
+                widget *layout_target = resolve_parent_layout_update_target(this);
                 if (!layout_target) layout_target = this;
-                // Newly attached children need their assigned depth even when layout
+                // newly attached children need their assigned depth even when layout
                 // is deferred until the root has valid clip records.
                 layout_target->update_depth(layout_target->depth_range());
-                if ((detail::get_context().dirty_flags & DirtyFlagBits::layout) &&
-                    layout_target->clip_id() == 0xFFFFu) return;
+                if ((detail::get_context().dirty_flags & dirty_flags::layout) && layout_target->clip_id() == 0xFFFFu)
+                    return;
                 layout_target->update_layout(false);
-                layout_target->update_draw_commands(DrawReasonBits::layout);
-                detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+                layout_target->update_draw_commands(draw_reason_flags::layout);
+                detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             },
             true);
     }
 
-    void Block::on_change(ChangeEvent &event)
+    void block::on_change(change_event &event)
     {
         if (event.target == id() && request_children_update()) event.prevent_default();
     }
 
-    detail::ScrollableBlock::ScrollableBlock(u32 id, WidgetFlags widget_flags, u32 tag_id)
-        : Block(id, widget_flags, tag_id)
+    detail::scrollable_block::scrollable_block(u32 id, struct widget_flags widget_flags, u32 tag_id)
+        : block(id, widget_flags, tag_id)
     {
         _scroll.widget = this;
         _scroll.on_scroll_to = scroll_to_callback;
     }
 
-    void detail::ScrollableBlock::scroll_to_callback(ScrollData &data, amal::axis axis)
+    void detail::scrollable_block::scroll_to_callback(scroll_data &data, amal::axis axis)
     {
         (void)axis;
-        auto *self = static_cast<ScrollableBlock *>(data.widget);
+        auto *self = static_cast<scrollable_block *>(data.widget);
         if (!self) return;
-        self->request_scroll_layout_update(DrawReasonBits::layout);
+        self->request_scroll_layout_update(draw_reason_flags::layout);
     }
 
-    DrawBlock::DrawBlock(u32 id, WidgetFlags widget_flags, u32 tag_id)
-        : detail::ScrollableBlock(id, widget_flags, tag_id), _bg_rect(detail::make_rect_data(id, tag_id))
+    draw_block::draw_block(u32 id, struct widget_flags widget_flags, u32 tag_id)
+        : detail::scrollable_block(id, widget_flags, tag_id), _bg_rect(detail::make_rect_data(id, tag_id))
     {
     }
 
-    detail::ScrollableBlock::~ScrollableBlock()
+    detail::scrollable_block::~scrollable_block()
     {
         release_scrollbar(_scroll.scrollbar_x);
         release_scrollbar(_scroll.scrollbar_y);
     }
 
-    void detail::ScrollableBlock::ensure_scrollbars()
+    void detail::scrollable_block::ensure_scrollbars()
     {
         const auto overflow = scroll_overflow();
-        if (overflow.x == OverflowMode::auto_ || overflow.x == OverflowMode::scroll)
+        if (overflow.x == overflow_mode::auto_ || overflow.x == overflow_mode::scroll)
             ensure_styled_scrollbar(_scroll.scrollbar_x, this, &_scroll, amal::axis::x,
                                     _scroll.scrollbar_track_style_tag, _scroll.scrollbar_thumb_style_tag);
-        if (overflow.y == OverflowMode::auto_ || overflow.y == OverflowMode::scroll)
+        if (overflow.y == overflow_mode::auto_ || overflow.y == overflow_mode::scroll)
             ensure_styled_scrollbar(_scroll.scrollbar_y, this, &_scroll, amal::axis::y,
                                     _scroll.scrollbar_track_style_tag, _scroll.scrollbar_thumb_style_tag);
         if (_scroll.scrollbar_x)
@@ -995,62 +996,62 @@ namespace auik
         }
     }
 
-    void DrawBlock::set_style_tag(u32 tag_id)
+    void draw_block::set_style_tag(u32 tag_id)
     {
         if (_style_tag_id == tag_id) return;
         _style_tag_id = tag_id;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
     }
 
-    const Style *DrawBlock::draw_style() const
+    const style *draw_block::draw_style() const
     {
         auto *theme = get_theme();
         const u32 parent_id = parent() ? parent()->id() : 0u;
-        const StyleID style_id = _style.id != Theme::STYLE_ID_INVALID && _style.tag_id == _style_tag_id
-                                     ? _style.id
-                                     : theme->get_resolved_style(_style_tag_id, id(), parent_id, style_state());
-        if (style_id == Theme::STYLE_ID_INVALID) return nullptr;
+        const style_id style_id = _style.id != theme::STYLE_ID_INVALID && _style.tag_id == _style_tag_id
+                                      ? _style.id
+                                      : theme->get_resolved_style(_style_tag_id, id(), parent_id, style_state());
+        if (style_id == theme::STYLE_ID_INVALID) return nullptr;
         return &theme->get_style(style_id);
     }
 
-    StyleExtraOverflow detail::ScrollableBlock::scroll_overflow() const
+    style_extra_overflow detail::scrollable_block::scroll_overflow() const
     {
-        if (_scroll.style_id == Theme::STYLE_ID_INVALID) return {};
+        if (_scroll.style_id == theme::STYLE_ID_INVALID) return {};
         const auto *overflow = get_theme()->get_style(_scroll.style_id).overflow_settings();
-        return overflow ? *overflow : StyleExtraOverflow{};
+        return overflow ? *overflow : style_extra_overflow{};
     }
 
-    amal::vec4 DrawBlock::draw_margin() const
+    amal::vec4 draw_block::draw_margin() const
     {
         const auto *style = draw_style();
         return style ? style->margin() : zero_vec4();
     }
 
-    amal::vec4 DrawBlock::draw_padding() const
+    amal::vec4 draw_block::draw_padding() const
     {
         const auto *style = draw_style();
         return style ? style->padding() : zero_vec4();
     }
 
-    f32 DrawBlock::resolved_inline_spacing() const
+    f32 draw_block::resolved_inline_spacing() const
     {
         const auto *style = draw_style();
-        return style ? amal::max(style->inline_spacing(), 0.0f) : Block::resolved_inline_spacing();
+        return style ? amal::max(style->inline_spacing(), 0.0f) : block::resolved_inline_spacing();
     }
 
-    void DrawBlock::sync_draw_bounds()
+    void draw_block::sync_draw_bounds()
     {
-        _bg_rect.id = get_rect().id;
+        _bg_rect.id = rect().id;
         _bg_rect.bounds = bounds();
         _bg_rect.clip_id = clip_id();
     }
 
-    void detail::ScrollableBlock::set_scrollbar_style_tag(u32 track_tag_id)
+    void detail::scrollable_block::set_scrollbar_style_tag(u32 track_tag_id)
     {
         set_scrollbar_style_tags(track_tag_id, scrollbar_thumb_style_for_track(track_tag_id));
     }
 
-    void detail::ScrollableBlock::set_scrollbar_style_tags(u32 track_tag_id, u32 thumb_tag_id)
+    void detail::scrollable_block::set_scrollbar_style_tags(u32 track_tag_id, u32 thumb_tag_id)
     {
         if (_scroll.scrollbar_track_style_tag == track_tag_id && _scroll.scrollbar_thumb_style_tag == thumb_tag_id)
             return;
@@ -1060,21 +1061,21 @@ namespace auik
         release_scrollbar(_scroll.scrollbar_y);
     }
 
-    void detail::ScrollableBlock::update_layout_min_size_force()
+    void detail::scrollable_block::update_layout_min_size_force()
     {
         update_scroll_layout_min_size(zero_vec4(), _scroll.content_padding, {0.0f, 0.0f});
     }
 
-    void detail::ScrollableBlock::update_scroll_layout_min_size(const amal::vec4 &margin,
-                                                                const amal::vec4 &base_padding,
-                                                                const amal::vec2 &style_min)
+    void detail::scrollable_block::update_scroll_layout_min_size(const amal::vec4 &margin,
+                                                                 const amal::vec4 &base_padding,
+                                                                 const amal::vec2 &style_min)
     {
         const auto overflow = scroll_overflow();
         amal::vec4 padding = base_padding;
         ensure_scrollbars();
-        if (overflow.y == OverflowMode::scroll && _scroll.scrollbar_y)
+        if (overflow.y == overflow_mode::scroll && _scroll.scrollbar_y)
             padding.z += scrollbar_reserved_thickness(_scroll.scrollbar_y);
-        if (overflow.x == OverflowMode::scroll && _scroll.scrollbar_x)
+        if (overflow.x == overflow_mode::scroll && _scroll.scrollbar_x)
             padding.w += scrollbar_reserved_thickness(_scroll.scrollbar_x);
         update_layout_min_size_with(margin, padding);
         auto required = required_size();
@@ -1082,13 +1083,13 @@ namespace auik
         required.y = amal::max(required.y, style_min.y + margin.y + margin.w);
 
         // A stretched box with local overflow handling consumes the size assigned by its parent.
-        // Its content remains available to the scrollbar, but does not enlarge the parent on that axis.
-        if (fill_width() && overflow.x != OverflowMode::visible) required.x = style_min.x + margin.x + margin.z;
-        if (fill_height() && overflow.y != OverflowMode::visible) required.y = style_min.y + margin.y + margin.w;
+        // its content remains available to the scrollbar, but does not enlarge the parent on that axis.
+        if (width_fill() && overflow.x != overflow_mode::visible) required.x = style_min.x + margin.x + margin.z;
+        if (height_fill() && overflow.y != overflow_mode::visible) required.y = style_min.y + margin.y + margin.w;
         set_required_size(required);
     }
 
-    void DrawBlock::update_layout_min_size_force()
+    void draw_block::update_layout_min_size_force()
     {
         const auto *style = draw_style();
         const amal::vec2 style_min =
@@ -1097,22 +1098,22 @@ namespace auik
         update_scroll_layout_min_size(draw_margin(), sum_padding(draw_padding(), content_padding()), style_min);
     }
 
-    void detail::ScrollableBlock::update_scroll_clip(const amal::vec2 &content_pos, const amal::vec2 &view_size)
+    void detail::scrollable_block::update_scroll_clip(const amal::vec2 &content_pos, const amal::vec2 &view_size)
     {
         const amal::vec4 own_clip = clip_id() != 0xFFFFu
-                                        ? get_clip_rect(clip_id())
-                                        : (parent() ? parent()->get_content_clip_rect() : get_main_viewport_rect());
+                                        ? clip_rect(clip_id())
+                                        : (parent() ? parent()->content_clip_rect() : get_main_viewport_rect());
         const auto overflow = scroll_overflow();
         amal::vec4 clip =
             _scroll.clip_rect_overridden
                 ? _scroll.clip_rect_override
                 : detail::intersect_rects(own_clip, {content_pos.x, content_pos.y, view_size.x, view_size.y});
-        if (!_scroll.clip_rect_overridden && overflow.x == OverflowMode::visible)
+        if (!_scroll.clip_rect_overridden && overflow.x == overflow_mode::visible)
         {
             clip.x = own_clip.x;
             clip.z = own_clip.z;
         }
-        if (!_scroll.clip_rect_overridden && overflow.y == OverflowMode::visible)
+        if (!_scroll.clip_rect_overridden && overflow.y == overflow_mode::visible)
         {
             clip.y = own_clip.y;
             clip.w = own_clip.w;
@@ -1123,7 +1124,7 @@ namespace auik
             if (child) child->set_clip_id(_scroll.content_clip_id);
     }
 
-    void detail::ScrollableBlock::override_content_clip_rect(const amal::vec4 &rect)
+    void detail::scrollable_block::override_content_clip_rect(const amal::vec4 &rect)
     {
         _scroll.clip_rect_overridden = true;
         _scroll.clip_rect_override = rect;
@@ -1133,17 +1134,17 @@ namespace auik
             if (child) child->set_clip_id(_scroll.content_clip_id);
     }
 
-    void detail::ScrollableBlock::rebuild_scroll_clip_rect() { rebuild_scroll_clip_rect(_scroll.content_padding); }
+    void detail::scrollable_block::rebuild_scroll_clip_rect() { rebuild_scroll_clip_rect(_scroll.content_padding); }
 
-    void detail::ScrollableBlock::rebuild_scroll_clip_rect(const amal::vec4 &padding)
+    void detail::scrollable_block::rebuild_scroll_clip_rect(const amal::vec4 &padding)
     {
         if (clip_id() == 0xFFFFu) return;
         const amal::vec2 content_pos = position() + amal::vec2{padding.x, padding.y};
-        const bool clip_ignores_padding_x = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_x;
-        const bool clip_ignores_padding_y = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_y;
+        const bool clip_ignores_padding_x = _scroll.flags & draw_block_flags::clip_ignores_padding_x;
+        const bool clip_ignores_padding_y = _scroll.flags & draw_block_flags::clip_ignores_padding_y;
         const auto overflow = scroll_overflow();
-        const bool scroll_x_enabled = overflow.x == OverflowMode::auto_ || overflow.x == OverflowMode::scroll;
-        const bool scroll_y_enabled = overflow.y == OverflowMode::auto_ || overflow.y == OverflowMode::scroll;
+        const bool scroll_x_enabled = overflow.x == overflow_mode::auto_ || overflow.x == overflow_mode::scroll;
+        const bool scroll_y_enabled = overflow.y == overflow_mode::auto_ || overflow.y == overflow_mode::scroll;
         const f32 bar_w =
             has_visible_scrollbar_y() && _scroll.scrollbar_y ? scrollbar_reserved_thickness(_scroll.scrollbar_y) : 0.0f;
         const f32 bar_h =
@@ -1160,58 +1161,58 @@ namespace auik
         update_scroll_clip(clip_pos, clip_view_size);
     }
 
-    void detail::ScrollableBlock::request_scroll_layout_update(DrawReasonFlags reason)
+    void detail::scrollable_block::request_scroll_layout_update(draw_reason_flags reason)
     {
         sync_clip_rect_cache();
-        Widget *layout_target = resolve_parent_layout_update_target(this);
+        widget *layout_target = resolve_parent_layout_update_target(this);
         if (!layout_target) layout_target = this;
         layout_target->update_depth(layout_target->depth_range());
         layout_target->update_layout(false);
         layout_target->update_draw_commands(reason);
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    StyleUpdateFlags detail::ScrollableBlock::update_style()
+    style_update_flags detail::scrollable_block::update_style()
     {
-        StyleUpdateFlags out = Block::update_style();
+        style_update_flags out = block::update_style();
         if (_scroll.scrollbar_x) out |= _scroll.scrollbar_x->update_style_invalidated();
         if (_scroll.scrollbar_y) out |= _scroll.scrollbar_y->update_style_invalidated();
         return out;
     }
 
-    StyleUpdateFlags DrawBlock::update_style()
+    style_update_flags draw_block::update_style()
     {
-        StyleUpdateFlags out = detail::ScrollableBlock::update_style();
+        style_update_flags out = detail::scrollable_block::update_style();
         out |= resolve_style_selector(_style, id(), parent() ? parent()->id() : 0u, style_state());
         const auto &style = get_theme()->get_style(_style.id);
         _scroll.style_id = _style.id;
         const auto style_mask = style.mask();
         const auto *align = style.align_settings();
-        set_content_layout(align ? ChildLayoutFlags(align->flags) : default_child_layout_flags());
+        set_content_layout(align ? child_layout_flags(align->flags) : default_child_layout_flags());
         amal::vec2 next_size = requested_size();
 
-        // Block owns an explicit size separately from Widget's inline size. Its default
-        // fit-content value must not mask a width/height declared by the DrawBlock style.
-        // An explicit Block::set_width()/set_height() remains the highest-priority value.
+        // block owns an explicit size separately from widget's inline size. its default
+        // fit-content value must not mask a width/height declared by the draw_block style.
+        // an explicit block::set_width()/set_height() remains the highest-priority value.
         next_size.x = has_explicit_width()
                           ? resolved_explicit_width()
-                          : ((style_mask & detail::StylePropertiesBits::width) ? style.width() : AUIK_SIZE_X_FIT);
+                          : ((style_mask & detail::style_property_flags::width) ? style.width() : AUIK_SIZE_X_FIT);
         next_size.y = has_explicit_height()
                           ? resolved_explicit_height()
-                          : ((style_mask & detail::StylePropertiesBits::height) ? style.height() : AUIK_SIZE_Y_FIT);
+                          : ((style_mask & detail::style_property_flags::height) ? style.height() : AUIK_SIZE_Y_FIT);
         set_requested_size(next_size);
         return out;
     }
 
-    void detail::ScrollableBlock::update_layout(bool min_size_known)
+    void detail::scrollable_block::update_layout(bool min_size_known)
     {
-        update_scroll_layout(min_size_known, zero_vec4(), _scroll.content_padding, Block::resolved_inline_spacing());
+        update_scroll_layout(min_size_known, zero_vec4(), _scroll.content_padding, block::resolved_inline_spacing());
     }
 
-    void detail::ScrollableBlock::update_scroll_layout(bool min_size_known, const amal::vec4 &margin,
-                                                       const amal::vec4 &padding, f32 inline_spacing)
+    void detail::scrollable_block::update_scroll_layout(bool min_size_known, const amal::vec4 &margin,
+                                                        const amal::vec4 &padding, f32 inline_spacing)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -1221,7 +1222,7 @@ namespace auik
         else if (parent()) set_clip_id(parent()->content_clip_id());
 
         const amal::vec2 layout_origin = position();
-        if (detail::is_fast_layout_update() && !is_fixed())
+        if (detail::is_fast_layout_update() && !fixed())
         {
             const amal::vec2 inner_size = {
                 amal::max(size().x - margin.x - margin.z, 0.0f),
@@ -1229,21 +1230,21 @@ namespace auik
             };
 
             set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-            Widget::set_layout_size(inner_size);
-            Widget::update_layout(true);
+            widget::set_layout_size(inner_size);
+            widget::update_layout(true);
 
             const amal::vec2 content_pos = position() + amal::vec2{padding.x, padding.y};
             const amal::vec2 raw_available_size = {amal::max(size().x - padding.x - padding.z, 0.0f),
                                                    amal::max(size().y - padding.y - padding.w, 0.0f)};
-            const amal::vec4 frame_clip = get_clip_rect(clip_id());
+            const amal::vec4 frame_clip = clip_rect(clip_id());
             const amal::vec4 visible_scroll_rect =
                 detail::intersect_rects(frame_clip, {position().x, position().y, size().x, size().y});
             const bool scroll_x_enabled =
-                resolved_overflow.x == OverflowMode::auto_ || resolved_overflow.x == OverflowMode::scroll;
+                resolved_overflow.x == overflow_mode::auto_ || resolved_overflow.x == overflow_mode::scroll;
             const bool scroll_y_enabled =
-                resolved_overflow.y == OverflowMode::auto_ || resolved_overflow.y == OverflowMode::scroll;
-            const bool need_scroll_y = scroll_y_enabled && _scroll.scrollbar_y && _scroll.scrollbar_y->is_visible();
-            const bool need_scroll_x = scroll_x_enabled && _scroll.scrollbar_x && _scroll.scrollbar_x->is_visible();
+                resolved_overflow.y == overflow_mode::auto_ || resolved_overflow.y == overflow_mode::scroll;
+            const bool need_scroll_y = scroll_y_enabled && _scroll.scrollbar_y && _scroll.scrollbar_y->visible();
+            const bool need_scroll_x = scroll_x_enabled && _scroll.scrollbar_x && _scroll.scrollbar_x->visible();
             const f32 bar_w =
                 need_scroll_y && _scroll.scrollbar_y ? scrollbar_reserved_thickness(_scroll.scrollbar_y) : 0.0f;
             const f32 bar_h =
@@ -1251,8 +1252,8 @@ namespace auik
 
             _scroll.view_size = {amal::max(raw_available_size.x - bar_w, 0.0f),
                                  amal::max(raw_available_size.y - bar_h, 0.0f)};
-            const bool clip_ignores_padding_x = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_x;
-            const bool clip_ignores_padding_y = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_y;
+            const bool clip_ignores_padding_x = _scroll.flags & draw_block_flags::clip_ignores_padding_x;
+            const bool clip_ignores_padding_y = _scroll.flags & draw_block_flags::clip_ignores_padding_y;
             const amal::vec2 clip_pos{clip_ignores_padding_x ? position().x : content_pos.x,
                                       clip_ignores_padding_y ? position().y : content_pos.y};
             const amal::vec2 clip_view_size{
@@ -1262,7 +1263,7 @@ namespace auik
             if (_scroll.clip_rect_overridden) ensure_own_clip_rect(_scroll.clip_rect_override);
             else set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
 
-            if (_scroll.scrollbar_y && _scroll.scrollbar_y->is_visible())
+            if (_scroll.scrollbar_y && _scroll.scrollbar_y->visible())
             {
                 const amal::vec4 track_margin = _scroll.scrollbar_y->get_track_margin();
                 const f32 track_w = _scroll.scrollbar_y->get_min_track_thickness();
@@ -1273,7 +1274,7 @@ namespace auik
                 _scroll.scrollbar_y->configure({track_x, track_y}, {track_w, track_h}, _scroll.content_size.y,
                                                _scroll.view_size.y);
             }
-            if (_scroll.scrollbar_x && _scroll.scrollbar_x->is_visible())
+            if (_scroll.scrollbar_x && _scroll.scrollbar_x->visible())
             {
                 const amal::vec4 track_margin = _scroll.scrollbar_x->get_track_margin();
                 const f32 track_h = _scroll.scrollbar_x->get_min_track_thickness();
@@ -1291,13 +1292,13 @@ namespace auik
             const amal::vec2 layout_view_size{need_scroll_x ? amal::max(_scroll.content_size.x, _scroll.view_size.x)
                                                             : _scroll.view_size.x,
                                               _scroll.view_size.y};
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::background,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::background,
                                                       {content_pos, _scroll.view_size}, inline_spacing,
                                                       _scroll.view_size.x);
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::work,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::work,
                                                       {content_pos - _scroll.content_offset, layout_view_size},
                                                       inline_spacing, _scroll.view_size.x);
-            detail::layout_layer_children_fast_update(children, _child_layouts, DepthZone::foreground,
+            detail::layout_layer_children_fast_update(children, _child_layouts, depth_zone::foreground,
                                                       {content_pos, _scroll.view_size}, inline_spacing,
                                                       _scroll.view_size.x);
             return;
@@ -1307,27 +1308,27 @@ namespace auik
                                            amal::max(required_size().y - margin.y - margin.w, 0.0f)};
         amal::vec2 inner_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (is_size_concrete(resolved_explicit_width())) inner_size.x = amal::max(resolved_explicit_width(), 0.0f);
+        if (size_concrete(resolved_explicit_width())) inner_size.x = amal::max(resolved_explicit_width(), 0.0f);
         else if (inner_size.x <= 0.0f) inner_size.x = inner_required.x;
-        if (is_size_concrete(resolved_explicit_height())) inner_size.y = amal::max(resolved_explicit_height(), 0.0f);
+        if (size_concrete(resolved_explicit_height())) inner_size.y = amal::max(resolved_explicit_height(), 0.0f);
         else if (inner_size.y <= 0.0f) inner_size.y = inner_required.y;
 
         set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-        Widget::set_layout_size(inner_size);
-        Widget::update_layout(true);
+        widget::set_layout_size(inner_size);
+        widget::update_layout(true);
 
         const amal::vec2 content_pos = position() + amal::vec2{padding.x, padding.y};
         const amal::vec2 raw_available_size = {amal::max(size().x - padding.x - padding.z, 0.0f),
                                                amal::max(size().y - padding.y - padding.w, 0.0f)};
-        const amal::vec4 frame_clip = get_clip_rect(clip_id());
+        const amal::vec4 frame_clip = clip_rect(clip_id());
         const amal::vec4 visible_scroll_rect =
             detail::intersect_rects(frame_clip, {position().x, position().y, size().x, size().y});
         const amal::vec2 available_size = raw_available_size;
         ensure_scrollbars();
-        const OverflowMode overflow_x = resolved_overflow.x;
-        const OverflowMode overflow_y = resolved_overflow.y;
-        const bool scroll_x_enabled = overflow_x == OverflowMode::auto_ || overflow_x == OverflowMode::scroll;
-        const bool scroll_y_enabled = overflow_y == OverflowMode::auto_ || overflow_y == OverflowMode::scroll;
+        const overflow_mode overflow_x = resolved_overflow.x;
+        const overflow_mode overflow_y = resolved_overflow.y;
+        const bool scroll_x_enabled = overflow_x == overflow_mode::auto_ || overflow_x == overflow_mode::scroll;
+        const bool scroll_y_enabled = overflow_y == overflow_mode::auto_ || overflow_y == overflow_mode::scroll;
         const f32 bar_w =
             scroll_y_enabled && _scroll.scrollbar_y ? scrollbar_reserved_thickness(_scroll.scrollbar_y) : 0.0f;
         const f32 bar_h =
@@ -1336,25 +1337,25 @@ namespace auik
             return content_size + amal::vec2{scroll_x ? padding.z : 0.0f, scroll_y ? padding.w : 0.0f};
         };
 
-        // Child minimum sizes are part of the min_size_known contract. Re-evaluate only the
+        // child minimum sizes are part of the min_size_known contract. re-evaluate only the
         // container's wrapping with the cached child sizes; measuring every child again here
         // duplicated the full subtree traversal performed before arrange.
         amal::vec2 children_layout_size = detail::compute_layer_children_required_size(
-            children, _child_layouts, DepthZone::work, inline_spacing, 0.0f, false);
-        bool need_scroll_y = overflow_y == OverflowMode::scroll ||
-                             (overflow_y == OverflowMode::auto_ && children_layout_size.y > available_size.y);
-        bool need_scroll_x = overflow_x == OverflowMode::scroll ||
-                             (overflow_x == OverflowMode::auto_ && children_layout_size.x > available_size.x);
+            children, _child_layouts, depth_zone::work, inline_spacing, 0.0f, false);
+        bool need_scroll_y = overflow_y == overflow_mode::scroll ||
+                             (overflow_y == overflow_mode::auto_ && children_layout_size.y > available_size.y);
+        bool need_scroll_x = overflow_x == overflow_mode::scroll ||
+                             (overflow_x == overflow_mode::auto_ && children_layout_size.x > available_size.x);
         for (int i = 0; i < 2; ++i)
         {
             const f32 viewport_w = amal::max(available_size.x - (need_scroll_y ? bar_w : 0.0f), 0.0f);
             const f32 viewport_h = amal::max(available_size.y - (need_scroll_x ? bar_h : 0.0f), 0.0f);
             children_layout_size = detail::compute_layer_children_required_size(
-                children, _child_layouts, DepthZone::work, inline_spacing, viewport_w, false);
-            const bool next_y = overflow_y == OverflowMode::scroll ||
-                                (overflow_y == OverflowMode::auto_ && children_layout_size.y > viewport_h);
-            const bool next_x = overflow_x == OverflowMode::scroll ||
-                                (overflow_x == OverflowMode::auto_ && children_layout_size.x > viewport_w);
+                children, _child_layouts, depth_zone::work, inline_spacing, viewport_w, false);
+            const bool next_y = overflow_y == overflow_mode::scroll ||
+                                (overflow_y == overflow_mode::auto_ && children_layout_size.y > viewport_h);
+            const bool next_x = overflow_x == overflow_mode::scroll ||
+                                (overflow_x == overflow_mode::auto_ && children_layout_size.x > viewport_w);
             if (next_y == need_scroll_y && next_x == need_scroll_x) break;
             need_scroll_y = next_y;
             need_scroll_x = next_x;
@@ -1363,8 +1364,8 @@ namespace auik
         _scroll.view_size = {amal::max(available_size.x - (need_scroll_y ? bar_w : 0.0f), 0.0f),
                              amal::max(available_size.y - (need_scroll_x ? bar_h : 0.0f), 0.0f)};
         _scroll.content_size = with_scroll_trailing_padding(children_layout_size, need_scroll_x, need_scroll_y);
-        const bool clip_ignores_padding_x = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_x;
-        const bool clip_ignores_padding_y = _scroll.flags & DrawBlockFlagBits::clip_ignores_padding_y;
+        const bool clip_ignores_padding_x = _scroll.flags & draw_block_flags::clip_ignores_padding_x;
+        const bool clip_ignores_padding_y = _scroll.flags & draw_block_flags::clip_ignores_padding_y;
         const amal::vec2 clip_pos{clip_ignores_padding_x ? position().x : content_pos.x,
                                   clip_ignores_padding_y ? position().y : content_pos.y};
         const amal::vec2 clip_view_size{
@@ -1385,42 +1386,42 @@ namespace auik
         amal::vec2 layout_view_size{need_scroll_x ? amal::max(_scroll.content_size.x, _scroll.view_size.x)
                                                   : _scroll.view_size.x,
                                     _scroll.view_size.y};
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::background,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::background,
                                       {content_pos, _scroll.view_size}, inline_spacing, _scroll.view_size.x);
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::work,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::work,
                                       {content_pos - _scroll.content_offset, layout_view_size}, inline_spacing,
                                       _scroll.view_size.x);
-        detail::layout_layer_children(this, children, _child_layouts, DepthZone::foreground,
+        detail::layout_layer_children(this, children, _child_layouts, depth_zone::foreground,
                                       {content_pos, _scroll.view_size}, inline_spacing, _scroll.view_size.x);
         const amal::vec2 laid_out_children_size = detail::compute_layer_children_required_size(
-            children, _child_layouts, DepthZone::work, inline_spacing, layout_view_size.x, false);
+            children, _child_layouts, depth_zone::work, inline_spacing, layout_view_size.x, false);
         const amal::vec2 laid_out_scroll_content_size =
             with_scroll_trailing_padding(laid_out_children_size, need_scroll_x, need_scroll_y);
         if (laid_out_scroll_content_size != pre_layout_children_size)
         {
             children_layout_size = laid_out_children_size;
-            bool refined_need_y = overflow_y == OverflowMode::scroll ||
-                                  (overflow_y == OverflowMode::auto_ && children_layout_size.y > available_size.y);
-            bool refined_need_x = overflow_x == OverflowMode::scroll ||
-                                  (overflow_x == OverflowMode::auto_ && children_layout_size.x > available_size.x);
+            bool refined_need_y = overflow_y == overflow_mode::scroll ||
+                                  (overflow_y == overflow_mode::auto_ && children_layout_size.y > available_size.y);
+            bool refined_need_x = overflow_x == overflow_mode::scroll ||
+                                  (overflow_x == overflow_mode::auto_ && children_layout_size.x > available_size.x);
             for (int i = 0; i < 2; ++i)
             {
                 const f32 viewport_w = amal::max(available_size.x - (refined_need_y ? bar_w : 0.0f), 0.0f);
                 const f32 viewport_h = amal::max(available_size.y - (refined_need_x ? bar_h : 0.0f), 0.0f);
                 const f32 layout_w = refined_need_x ? amal::max(children_layout_size.x, viewport_w) : viewport_w;
-                detail::layout_layer_children(this, children, _child_layouts, DepthZone::background,
+                detail::layout_layer_children(this, children, _child_layouts, depth_zone::background,
                                               {content_pos, _scroll.view_size}, inline_spacing, viewport_w);
-                detail::layout_layer_children(this, children, _child_layouts, DepthZone::work,
+                detail::layout_layer_children(this, children, _child_layouts, depth_zone::work,
                                               {content_pos - _scroll.content_offset, {layout_w, viewport_h}},
                                               inline_spacing, viewport_w);
-                detail::layout_layer_children(this, children, _child_layouts, DepthZone::foreground,
+                detail::layout_layer_children(this, children, _child_layouts, depth_zone::foreground,
                                               {content_pos, _scroll.view_size}, inline_spacing, viewport_w);
                 children_layout_size = detail::compute_layer_children_required_size(
-                    children, _child_layouts, DepthZone::work, inline_spacing, layout_w, false);
-                const bool next_y = overflow_y == OverflowMode::scroll ||
-                                    (overflow_y == OverflowMode::auto_ && children_layout_size.y > viewport_h);
-                const bool next_x = overflow_x == OverflowMode::scroll ||
-                                    (overflow_x == OverflowMode::auto_ && children_layout_size.x > viewport_w);
+                    children, _child_layouts, depth_zone::work, inline_spacing, layout_w, false);
+                const bool next_y = overflow_y == overflow_mode::scroll ||
+                                    (overflow_y == overflow_mode::auto_ && children_layout_size.y > viewport_h);
+                const bool next_x = overflow_x == overflow_mode::scroll ||
+                                    (overflow_x == overflow_mode::auto_ && children_layout_size.x > viewport_w);
                 if (next_y == refined_need_y && next_x == refined_need_x) break;
                 refined_need_y = next_y;
                 refined_need_x = next_x;
@@ -1446,17 +1447,17 @@ namespace auik
             layout_view_size = {need_scroll_x ? amal::max(_scroll.content_size.x, _scroll.view_size.x)
                                               : _scroll.view_size.x,
                                 _scroll.view_size.y};
-            detail::layout_layer_children(this, children, _child_layouts, DepthZone::background,
+            detail::layout_layer_children(this, children, _child_layouts, depth_zone::background,
                                           {content_pos, _scroll.view_size}, inline_spacing, _scroll.view_size.x);
-            detail::layout_layer_children(this, children, _child_layouts, DepthZone::work,
+            detail::layout_layer_children(this, children, _child_layouts, depth_zone::work,
                                           {content_pos - _scroll.content_offset, layout_view_size}, inline_spacing,
                                           _scroll.view_size.x);
-            detail::layout_layer_children(this, children, _child_layouts, DepthZone::foreground,
+            detail::layout_layer_children(this, children, _child_layouts, depth_zone::foreground,
                                           {content_pos, _scroll.view_size}, inline_spacing, _scroll.view_size.x);
         }
 
-        const bool was_scrollbar_y_visible = _scroll.scrollbar_y && _scroll.scrollbar_y->is_visible();
-        const bool was_scrollbar_x_visible = _scroll.scrollbar_x && _scroll.scrollbar_x->is_visible();
+        const bool was_scrollbar_y_visible = _scroll.scrollbar_y && _scroll.scrollbar_y->visible();
+        const bool was_scrollbar_x_visible = _scroll.scrollbar_x && _scroll.scrollbar_x->visible();
         if (need_scroll_y && _scroll.scrollbar_y)
         {
             const amal::vec4 track_margin = _scroll.scrollbar_y->get_track_margin();
@@ -1474,8 +1475,8 @@ namespace auik
         }
         else if (_scroll.scrollbar_y)
         {
-            if (_scroll.scrollbar_y->is_visible())
-                _scroll.scrollbar_y->invalidate_draw_commands(DrawReasonBits::layout);
+            if (_scroll.scrollbar_y->visible())
+                _scroll.scrollbar_y->invalidate_draw_commands(draw_reason_flags::layout);
             _scroll.scrollbar_y->unset_visible();
             _scroll.scrollbar_y->sync_widget_flags();
         }
@@ -1498,43 +1499,43 @@ namespace auik
         }
         else if (_scroll.scrollbar_x)
         {
-            if (_scroll.scrollbar_x->is_visible())
-                _scroll.scrollbar_x->invalidate_draw_commands(DrawReasonBits::layout);
+            if (_scroll.scrollbar_x->visible())
+                _scroll.scrollbar_x->invalidate_draw_commands(draw_reason_flags::layout);
             _scroll.scrollbar_x->unset_visible();
             _scroll.scrollbar_x->sync_widget_flags();
         }
 
-        const bool is_scrollbar_y_visible = _scroll.scrollbar_y && _scroll.scrollbar_y->is_visible();
-        const bool is_scrollbar_x_visible = _scroll.scrollbar_x && _scroll.scrollbar_x->is_visible();
+        const bool is_scrollbar_y_visible = _scroll.scrollbar_y && _scroll.scrollbar_y->visible();
+        const bool is_scrollbar_x_visible = _scroll.scrollbar_x && _scroll.scrollbar_x->visible();
         const bool needs_scroll_events = is_scrollbar_y_visible || is_scrollbar_x_visible;
         const bool user_click = _user_bind && _user_bind->on_click_fn;
         const bool user_drag = _user_bind && _user_bind->on_drag_fn;
         const bool user_scroll = _user_bind && _user_bind->on_scroll_fn;
-        if (focus_parent() || needs_scroll_events || user_click) add_event_flags(EventFlagBits::click);
-        else remove_event_flags(EventFlagBits::click);
-        if (needs_scroll_events || user_scroll) add_event_flags(EventFlagBits::scroll);
-        else remove_event_flags(EventFlagBits::scroll);
-        if (needs_scroll_events || user_drag) add_event_flags(EventFlagBits::drag);
-        else remove_event_flags(EventFlagBits::drag);
+        if (focus_parent() || needs_scroll_events || user_click) add_event_flags(event_flags::click);
+        else remove_event_flags(event_flags::click);
+        if (needs_scroll_events || user_scroll) add_event_flags(event_flags::scroll);
+        else remove_event_flags(event_flags::scroll);
+        if (needs_scroll_events || user_drag) add_event_flags(event_flags::drag);
+        else remove_event_flags(event_flags::drag);
         if (was_scrollbar_y_visible != is_scrollbar_y_visible || was_scrollbar_x_visible != is_scrollbar_x_visible)
         {
             auto &ctx = detail::get_context();
-            ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             mark_host_refresh_request();
         }
     }
 
-    void DrawBlock::update_layout(bool min_size_known)
+    void draw_block::update_layout(bool min_size_known)
     {
         update_scroll_layout(min_size_known, draw_margin(), sum_padding(draw_padding(), content_padding()),
                              resolved_inline_spacing());
         sync_draw_bounds();
     }
 
-    void detail::ScrollableBlock::translate(const amal::vec2 &delta)
+    void detail::scrollable_block::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->translate(delta);
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->translate(delta);
         if (_scroll.clip_rect_overridden)
@@ -1545,33 +1546,33 @@ namespace auik
         rebuild_scroll_clip_rect();
         for (auto *child : children)
         {
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             child->translate(delta);
         }
     }
 
-    void DrawBlock::translate(const amal::vec2 &delta)
+    void draw_block::translate(const amal::vec2 &delta)
     {
-        detail::ScrollableBlock::translate(delta);
+        detail::scrollable_block::translate(delta);
         _bg_rect.bounds.offset += delta;
         rebuild_scroll_clip_rect(sum_padding(draw_padding(), content_padding()));
     }
 
-    void detail::ScrollableBlock::reset_clip_rect_records()
+    void detail::scrollable_block::reset_clip_rect_records()
     {
-        Block::reset_clip_rect_records();
+        block::reset_clip_rect_records();
         _scroll.content_clip_id = 0xFFFFu;
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->reset_clip_rect_records();
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->reset_clip_rect_records();
     }
 
-    void DrawBlock::reset_clip_rect_records()
+    void draw_block::reset_clip_rect_records()
     {
-        detail::ScrollableBlock::reset_clip_rect_records();
+        detail::scrollable_block::reset_clip_rect_records();
         _bg_rect.clip_id = 0xFFFFu;
     }
 
-    void detail::ScrollableBlock::rebuild_clip_rects()
+    void detail::scrollable_block::rebuild_clip_rects()
     {
         if (_scroll.clip_rect_overridden) ensure_own_clip_rect(_scroll.clip_rect_override);
         else if (parent()) set_clip_id(parent()->content_clip_id());
@@ -1580,139 +1581,141 @@ namespace auik
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->rebuild_clip_rects();
         for (auto *child : children)
         {
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             child->rebuild_clip_rects();
         }
     }
 
-    void DrawBlock::rebuild_clip_rects()
+    void draw_block::rebuild_clip_rects()
     {
-        detail::ScrollableBlock::rebuild_clip_rects();
+        detail::scrollable_block::rebuild_clip_rects();
         _bg_rect.clip_id = clip_id();
         rebuild_scroll_clip_rect(sum_padding(draw_padding(), content_padding()));
     }
 
-    void detail::ScrollableBlock::reset_draw_records()
+    void detail::scrollable_block::reset_draw_records()
     {
-        Block::reset_draw_records();
+        block::reset_draw_records();
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->reset_draw_records();
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->reset_draw_records();
     }
 
-    void DrawBlock::reset_draw_records()
+    void draw_block::reset_draw_records()
     {
-        detail::ScrollableBlock::reset_draw_records();
+        detail::scrollable_block::reset_draw_records();
         _bg_draw_id = {};
     }
 
-    void detail::ScrollableBlock::invalidate_style()
+    void detail::scrollable_block::invalidate_style()
     {
-        _scroll.style_id = Theme::STYLE_ID_INVALID;
-        Block::invalidate_style();
+        _scroll.style_id = theme::STYLE_ID_INVALID;
+        block::invalidate_style();
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->invalidate_style();
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->invalidate_style();
     }
 
-    u32 detail::ScrollableBlock::get_depth_requirement() const
+    u32 detail::scrollable_block::depth_requirement() const
     {
-        u32 requirement = Block::get_depth_requirement();
+        u32 requirement = block::depth_requirement();
         const auto overflow = scroll_overflow();
-        // Reserve slots before layout decides whether the scrollbars are visible.
-        if (_scroll.scrollbar_x || overflow.x == OverflowMode::auto_ || overflow.x == OverflowMode::scroll) ++requirement;
-        if (_scroll.scrollbar_y || overflow.y == OverflowMode::auto_ || overflow.y == OverflowMode::scroll) ++requirement;
+        // reserve slots before layout decides whether the scrollbars are visible.
+        if (_scroll.scrollbar_x || overflow.x == overflow_mode::auto_ || overflow.x == overflow_mode::scroll)
+            ++requirement;
+        if (_scroll.scrollbar_y || overflow.y == overflow_mode::auto_ || overflow.y == overflow_mode::scroll)
+            ++requirement;
         return requirement;
     }
 
-    void detail::ScrollableBlock::update_depth(const amal::vec2 &depth_range)
+    void detail::scrollable_block::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         ensure_scrollbars();
-        DepthCursor cursor(this->depth_range(), get_depth_requirement());
+        depth_cursor cursor(this->depth_range(), depth_requirement());
         cursor.next(1u);
-        auto update_layer = [&](DepthZone layer) {
+        auto update_layer = [&](auik::depth_zone layer) {
             for (size_t i = 0u; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child || !child->is_visible()) continue;
-                if (child->get_depth_zone() != layer) continue;
+                if (!child || !child->visible()) continue;
+                if (child->depth_zone() != layer) continue;
                 child->update_depth(cursor.next(depth_requirement_of(child)));
             }
         };
-        update_layer(DepthZone::background);
-        update_layer(DepthZone::work);
-        update_layer(DepthZone::foreground);
+        update_layer(depth_zone::background);
+        update_layer(depth_zone::work);
+        update_layer(depth_zone::foreground);
         if (_scroll.scrollbar_x)
-            _scroll.scrollbar_x->update_depth(cursor.next(_scroll.scrollbar_x->get_depth_requirement()));
+            _scroll.scrollbar_x->update_depth(cursor.next(_scroll.scrollbar_x->depth_requirement()));
         if (_scroll.scrollbar_y)
-            _scroll.scrollbar_y->update_depth(cursor.next(_scroll.scrollbar_y->get_depth_requirement()));
+            _scroll.scrollbar_y->update_depth(cursor.next(_scroll.scrollbar_y->depth_requirement()));
     }
 
-    void DrawBlock::update_depth(const amal::vec2 &depth_range)
+    void draw_block::update_depth(const amal::vec2 &depth_range)
     {
-        detail::ScrollableBlock::update_depth(depth_range);
-        DepthCursor cursor(this->depth_range(), get_depth_requirement());
-        _bg_rect.depth = next_depth(cursor.next(1u));
+        detail::scrollable_block::update_depth(depth_range);
+        detail::depth_cursor cursor(this->depth_range(), depth_requirement());
+        _bg_rect.depth = detail::next_depth(cursor.next(1u));
         _bg_rect.hit_depth = _bg_rect.depth;
     }
 
-    void detail::ScrollableBlock::back_hit_depth()
+    void detail::scrollable_block::back_hit_depth()
     {
-        Block::back_hit_depth();
+        block::back_hit_depth();
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->back_hit_depth();
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->back_hit_depth();
     }
 
-    void detail::ScrollableBlock::restore_hit_depth()
+    void detail::scrollable_block::restore_hit_depth()
     {
-        Block::restore_hit_depth();
+        block::restore_hit_depth();
         if (_scroll.scrollbar_x) _scroll.scrollbar_x->restore_hit_depth();
         if (_scroll.scrollbar_y) _scroll.scrollbar_y->restore_hit_depth();
     }
 
-    void detail::ScrollableBlock::draw(DrawCtx &ctx)
+    void detail::scrollable_block::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
-        Block::draw(ctx);
-        const bool invalidating = ctx.reason & DrawReasonBits::invalidate;
-        if (_scroll.scrollbar_y && (_scroll.scrollbar_y->is_visible() || invalidating))
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
+        block::draw(ctx);
+        const bool invalidating = ctx.reason & draw_reason_flags::invalidate;
+        if (_scroll.scrollbar_y && (_scroll.scrollbar_y->visible() || invalidating))
         {
-            DrawCtx scrollbar_ctx = ctx;
+            draw_ctx scrollbar_ctx = ctx;
             _scroll.scrollbar_y->draw_local(scrollbar_ctx);
         }
-        if (_scroll.scrollbar_x && (_scroll.scrollbar_x->is_visible() || invalidating))
+        if (_scroll.scrollbar_x && (_scroll.scrollbar_x->visible() || invalidating))
         {
-            DrawCtx scrollbar_ctx = ctx;
+            draw_ctx scrollbar_ctx = ctx;
             _scroll.scrollbar_x->draw_local(scrollbar_ctx);
         }
     }
 
-    void DrawBlock::draw(DrawCtx &ctx)
+    void draw_block::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         if (draw_style())
         {
             auto *quads_stream = get_primary_quads_stream();
-            QuadsInstanceData bg{};
+            quads_instance_data bg{};
             bg.rect = _bg_rect.bounds;
             bg.z_order = _bg_rect.depth;
-            const Style &style = *draw_style();
+            const class style &style = *draw_style();
             const bool visible = fill_quads_instance_by_style(style, clip_id(), bg);
             set_quads_border_mask(bg, style.border_mask() & ~_border_mask_clear);
             emit_quads_instance(ctx, quads_stream, _bg_draw_id, bg, _bg_rect, visible, can_emit_hit(ctx));
         }
-        detail::ScrollableBlock::draw(ctx);
+        detail::scrollable_block::draw(ctx);
     }
 
-    WidgetRef::WidgetRef(Widget *target, WidgetFlags widget_flags)
-        : Widget(AUIK_TAG_WIDGET_REF, widget_flags, EventFlagBits::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
+    widget_ref::widget_ref(widget *target, struct widget_flags widget_flags)
+        : widget(AUIK_TAG_WIDGET_REF, widget_flags, event_flags::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
                  AUIK_TAG_WIDGET_REF),
           _target(target)
     {
     }
 
-    WidgetRef::~WidgetRef() { restore_target_layout(); }
+    widget_ref::~widget_ref() { restore_target_layout(); }
 
-    void WidgetRef::set_target(Widget *target)
+    void widget_ref::set_target(widget *target)
     {
         if (_target == target) return;
         const bool was_active = _ref_active;
@@ -1725,19 +1728,19 @@ namespace auik
             save_target_layout();
         }
         detail::mark_layout_dirty();
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
     }
 
-    void WidgetRef::set_ref_active(bool active)
+    void widget_ref::set_ref_active(bool active)
     {
         if (_ref_active == active) return;
         _ref_active = active;
         if (!_ref_active) restore_target_layout();
         detail::mark_layout_dirty();
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
     }
 
-    void WidgetRef::save_target_layout()
+    void widget_ref::save_target_layout()
     {
         if (!_target || _saved_layout_valid) return;
         _saved_parent = _target->parent();
@@ -1747,7 +1750,7 @@ namespace auik
         _saved_layout_valid = true;
     }
 
-    void WidgetRef::restore_target_layout()
+    void widget_ref::restore_target_layout()
     {
         if (!_target) return;
         if (!_saved_layout_valid) return;
@@ -1758,7 +1761,7 @@ namespace auik
         _saved_layout_valid = false;
     }
 
-    void WidgetRef::apply_target_layout()
+    void widget_ref::apply_target_layout()
     {
         if (!_target || !_ref_active) return;
         save_target_layout();
@@ -1769,38 +1772,38 @@ namespace auik
         _target->set_clip_id(content_clip_id());
     }
 
-    StyleUpdateFlags WidgetRef::update_style() { return StyleUpdateFlagBits::none; }
+    style_update_flags widget_ref::update_style() { return style_update_flags::none; }
 
-    void WidgetRef::update_layout_min_size_force()
+    void widget_ref::update_layout_min_size_force()
     {
         if (_target) _target->update_layout_min_size();
         set_required_size(_target ? _target->required_size() : amal::vec2{0.0f, 0.0f});
     }
 
-    void WidgetRef::update_layout(bool min_size_known)
+    void widget_ref::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
         set_layout_size(resolve_layout_size_from_required());
-        Widget::update_layout(true);
+        widget::update_layout(true);
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
         apply_target_layout();
     }
 
-    void WidgetRef::translate(const amal::vec2 &delta)
+    void widget_ref::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
         if (_target && _ref_active) _target->translate(delta);
     }
 
-    void WidgetRef::reset_clip_rect_records()
+    void widget_ref::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         if (_target && _ref_active) _target->reset_clip_rect_records();
     }
 
-    void WidgetRef::rebuild_clip_rects()
+    void widget_ref::rebuild_clip_rects()
     {
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
         if (_target && _ref_active)
@@ -1810,72 +1813,72 @@ namespace auik
         }
     }
 
-    void WidgetRef::reset_draw_records()
+    void widget_ref::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         if (_target && _ref_active) _target->reset_draw_records();
     }
 
-    void WidgetRef::invalidate_style()
+    void widget_ref::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         if (_target && _ref_active) _target->invalidate_style();
     }
 
-    bool WidgetRef::update_locale()
+    bool widget_ref::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         if (_target && _ref_active) changed |= _target->update_locale();
         return changed;
     }
 
-    u32 WidgetRef::get_depth_requirement() const
+    u32 widget_ref::depth_requirement() const
     {
-        return 1u + (_target && _ref_active ? amal::max(_target->get_depth_requirement(), 1u) : 0u);
+        return 1u + (_target && _ref_active ? amal::max(_target->depth_requirement(), 1u) : 0u);
     }
 
-    void WidgetRef::update_depth(const amal::vec2 &depth_range)
+    void widget_ref::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         if (!_target || !_ref_active) return;
-        DepthCursor cursor(this->depth_range(), get_depth_requirement());
+        detail::depth_cursor cursor(this->depth_range(), depth_requirement());
         cursor.next(1u);
-        _target->update_depth(cursor.next(amal::max(_target->get_depth_requirement(), 1u)));
+        _target->update_depth(cursor.next(amal::max(_target->depth_requirement(), 1u)));
     }
 
-    void WidgetRef::back_hit_depth()
+    void widget_ref::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         if (_target && _ref_active) _target->back_hit_depth();
     }
 
-    void WidgetRef::restore_hit_depth()
+    void widget_ref::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         if (_target && _ref_active) _target->restore_hit_depth();
     }
 
-    void WidgetRef::draw(DrawCtx &ctx)
+    void widget_ref::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         if (!_target || !_ref_active) return;
         detail::draw_child_in_clip(_target, ctx, {position().x, position().y, size().x, size().y});
     }
 
-    amal::vec2 WidgetRef::requested_size() const
+    amal::vec2 widget_ref::requested_size() const
     {
-        return _target ? _target->requested_size() : Widget::requested_size();
+        return _target ? _target->requested_size() : widget::requested_size();
     }
 
-    WidgetStack::WidgetStack(WidgetFlags widget_flags)
-        : Widget(AUIK_TAG_WIDGET_STACK, widget_flags, EventFlagBits::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
+    widget_stack::widget_stack(struct widget_flags widget_flags)
+        : widget(AUIK_TAG_WIDGET_STACK, widget_flags, event_flags::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT},
                  AUIK_TAG_WIDGET_STACK)
     {
     }
 
-    WidgetStack::~WidgetStack() { clear_children(); }
+    widget_stack::~widget_stack() { clear_children(); }
 
-    void WidgetStack::clear_children()
+    void widget_stack::clear_children()
     {
         if (!_children.empty()) invalidate_layout_measure();
         for (size_t i = _children.size(); i > 0u; --i)
@@ -1883,20 +1886,20 @@ namespace auik
             auto *child = _children[i - 1u];
             if (!child) continue;
             set_child_ref_active(child, false);
-            if (child->widget_flags & WidgetFlagBits::attachable) child->on_detach();
+            if (child->widget_flags & widget_flags::attachable) child->on_detach();
             acul::release(child);
         }
         _children.clear();
         _active_index = 0u;
     }
 
-    void WidgetStack::set_child_ref_active(Widget *child, bool active)
+    void widget_stack::set_child_ref_active(widget *child, bool active)
     {
         if (!child || child->signature() != AUIK_TAG_WIDGET_REF) return;
-        static_cast<WidgetRef *>(child)->set_ref_active(active);
+        static_cast<widget_ref *>(child)->set_ref_active(active);
     }
 
-    void WidgetStack::add_layer_child(Widget *child, DepthZone layer)
+    void widget_stack::add_layer_child(widget *child, enum depth_zone layer)
     {
         ACUL_ASSERT(child && "child is null");
         child->set_parent(this);
@@ -1904,48 +1907,48 @@ namespace auik
         child->update_style_invalidated();
         child->set_depth_zone(layer);
         _children.push_back(child);
-        if (layer == DepthZone::work && active_child() == child) set_child_ref_active(child, true);
+        if (layer == depth_zone::work && active_child() == child) set_child_ref_active(child, true);
         invalidate_layout_measure();
     }
 
-    void WidgetStack::add_child(Widget *child) { add_layer_child(child, DepthZone::work); }
+    void widget_stack::add_child(widget *child) { add_layer_child(child, depth_zone::work); }
 
-    void WidgetStack::add_child_to_background(Widget *child) { add_layer_child(child, DepthZone::background); }
+    void widget_stack::add_child_to_background(widget *child) { add_layer_child(child, depth_zone::background); }
 
-    void WidgetStack::add_child_to_foreground(Widget *child) { add_layer_child(child, DepthZone::foreground); }
+    void widget_stack::add_child_to_foreground(widget *child) { add_layer_child(child, depth_zone::foreground); }
 
-    Widget *WidgetStack::active_child() const
+    widget *widget_stack::active_child() const
     {
         size_t work_index = 0u;
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (!child || child->get_depth_zone() != DepthZone::work) continue;
+            if (!child || child->depth_zone() != depth_zone::work) continue;
             if (work_index == _active_index) return child;
             ++work_index;
         }
         return nullptr;
     }
 
-    bool WidgetStack::is_active_child(const Widget *child) const { return child && active_child() == child; }
+    bool widget_stack::is_active_child(const widget *child) const { return child && active_child() == child; }
 
-    bool WidgetStack::accepts_child_style_update(const Widget *child) const
+    bool widget_stack::accepts_child_style_update(const widget *child) const
     {
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             if (_children[i] != child) continue;
-            return child->get_depth_zone() != DepthZone::work || is_active_child(child);
+            return child->depth_zone() != depth_zone::work || is_active_child(child);
         }
         return true;
     }
 
-    void WidgetStack::set_active_index(size_t index)
+    void widget_stack::set_active_index(size_t index)
     {
         size_t work_count = 0u;
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (child && child->get_depth_zone() == DepthZone::work) ++work_count;
+            if (child && child->depth_zone() == depth_zone::work) ++work_count;
         }
         if (index >= work_count || index == _active_index) return;
         set_child_ref_active(active_child(), false);
@@ -1957,15 +1960,15 @@ namespace auik
         redraw_all_commands();
     }
 
-    StyleUpdateFlags WidgetStack::update_style()
+    style_update_flags widget_stack::update_style()
     {
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         for (auto *child : _children)
-            if (child && child->is_visible()) out |= child->update_style_invalidated();
+            if (child && child->visible()) out |= child->update_style_invalidated();
         return out;
     }
 
-    void WidgetStack::update_layout_min_size_force()
+    void widget_stack::update_layout_min_size_force()
     {
         if (auto *child = active_child())
         {
@@ -1976,245 +1979,245 @@ namespace auik
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (!child || !child->is_visible()) continue;
-            if (child->get_depth_zone() == DepthZone::work) continue;
+            if (!child || !child->visible()) continue;
+            if (child->depth_zone() == depth_zone::work) continue;
             child->update_layout_min_size();
         }
     }
 
-    void WidgetStack::update_layer_layout(DepthZone layer)
+    void widget_stack::update_layer_layout(enum depth_zone layer)
     {
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (!child || !child->is_visible()) continue;
-            if (child->get_depth_zone() != layer) continue;
+            if (!child || !child->visible()) continue;
+            if (child->depth_zone() != layer) continue;
             child->set_position(position());
             child->set_layout_size(size());
             child->update_layout(true);
         }
     }
 
-    void WidgetStack::update_layout(bool min_size_known)
+    void widget_stack::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
         set_layout_size(resolve_layout_size_from_required());
-        Widget::update_layout(true);
+        widget::update_layout(true);
         set_clip_id(content_clip_id());
-        update_layer_layout(DepthZone::background);
+        update_layer_layout(depth_zone::background);
         if (auto *child = active_child())
         {
             child->set_position(position());
             child->set_layout_size(size());
             child->update_layout(true);
         }
-        update_layer_layout(DepthZone::foreground);
+        update_layer_layout(depth_zone::foreground);
     }
 
-    void WidgetStack::translate(const amal::vec2 &delta)
+    void widget_stack::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         if (auto *child = active_child()) child->translate(delta);
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
             if (!child || child == active_child()) continue;
-            const auto zone = child->get_depth_zone();
-            if (zone != DepthZone::background && zone != DepthZone::foreground) continue;
+            const auto zone = child->depth_zone();
+            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
             child->translate(delta);
         }
     }
 
-    void WidgetStack::reset_clip_rect_records()
+    void widget_stack::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         if (auto *child = active_child()) child->reset_clip_rect_records();
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
             if (!child || child == active_child()) continue;
-            const auto zone = child->get_depth_zone();
-            if (zone != DepthZone::background && zone != DepthZone::foreground) continue;
+            const auto zone = child->depth_zone();
+            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
             child->reset_clip_rect_records();
         }
     }
 
-    void WidgetStack::rebuild_clip_rects()
+    void widget_stack::rebuild_clip_rects()
     {
         set_clip_id(content_clip_id());
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (!child || !child->is_visible()) continue;
-            if (child->get_depth_zone() == DepthZone::background) child->rebuild_clip_rects();
+            if (!child || !child->visible()) continue;
+            if (child->depth_zone() == depth_zone::background) child->rebuild_clip_rects();
         }
         if (auto *child = active_child()) child->rebuild_clip_rects();
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
-            if (!child || !child->is_visible()) continue;
-            if (child->get_depth_zone() == DepthZone::foreground) child->rebuild_clip_rects();
+            if (!child || !child->visible()) continue;
+            if (child->depth_zone() == depth_zone::foreground) child->rebuild_clip_rects();
         }
     }
 
-    void WidgetStack::reset_draw_records()
+    void widget_stack::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         if (auto *child = active_child()) child->reset_draw_records();
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
             if (!child || child == active_child()) continue;
-            const auto zone = child->get_depth_zone();
-            if (zone != DepthZone::background && zone != DepthZone::foreground) continue;
+            const auto zone = child->depth_zone();
+            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
             child->reset_draw_records();
         }
     }
 
-    void WidgetStack::invalidate_style()
+    void widget_stack::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto *child : _children)
             if (child) child->invalidate_style();
     }
 
-    bool WidgetStack::update_locale()
+    bool widget_stack::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto *child : _children)
             if (child) changed |= child->update_locale();
         return changed;
     }
 
-    u32 WidgetStack::get_depth_requirement() const
+    u32 widget_stack::depth_requirement() const
     {
         u32 requirement = 1u;
-        auto add_layer = [&](DepthZone layer) {
+        auto add_layer = [&](enum depth_zone layer) {
             for (size_t i = 0u; i < _children.size(); ++i)
             {
                 auto *child = _children[i];
-                if (!child || child->get_depth_zone() != layer || !child->is_visible()) continue;
-                if (layer == DepthZone::work && child != active_child()) continue;
-                requirement += amal::max(child->get_depth_requirement(), 1u);
+                if (!child || child->depth_zone() != layer || !child->visible()) continue;
+                if (layer == depth_zone::work && child != active_child()) continue;
+                requirement += amal::max(child->depth_requirement(), 1u);
             }
         };
-        add_layer(DepthZone::background);
-        add_layer(DepthZone::work);
-        add_layer(DepthZone::foreground);
+        add_layer(depth_zone::background);
+        add_layer(depth_zone::work);
+        add_layer(depth_zone::foreground);
         return requirement;
     }
 
-    void WidgetStack::update_depth(const amal::vec2 &depth_range)
+    void widget_stack::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        DepthCursor cursor(this->depth_range(), get_depth_requirement());
+        widget::update_depth(depth_range);
+        detail::depth_cursor cursor(this->depth_range(), depth_requirement());
         cursor.next(1u);
-        auto update_layer = [&](DepthZone layer) {
+        auto update_layer = [&](enum depth_zone layer) {
             for (size_t i = 0u; i < _children.size(); ++i)
             {
                 auto *child = _children[i];
-                if (!child || !child->is_visible()) continue;
-                if (child->get_depth_zone() != layer) continue;
-                if (layer == DepthZone::work && child != active_child()) continue;
-                child->update_depth(cursor.next(amal::max(child->get_depth_requirement(), 1u)));
+                if (!child || !child->visible()) continue;
+                if (child->depth_zone() != layer) continue;
+                if (layer == depth_zone::work && child != active_child()) continue;
+                child->update_depth(cursor.next(amal::max(child->depth_requirement(), 1u)));
             }
         };
-        update_layer(DepthZone::background);
-        update_layer(DepthZone::work);
-        update_layer(DepthZone::foreground);
+        update_layer(depth_zone::background);
+        update_layer(depth_zone::work);
+        update_layer(depth_zone::foreground);
     }
 
-    void WidgetStack::back_hit_depth()
+    void widget_stack::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         if (auto *child = active_child()) child->back_hit_depth();
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
             if (!child || child == active_child()) continue;
-            const auto zone = child->get_depth_zone();
-            if (zone != DepthZone::background && zone != DepthZone::foreground) continue;
+            const auto zone = child->depth_zone();
+            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
             child->back_hit_depth();
         }
     }
 
-    void WidgetStack::restore_hit_depth()
+    void widget_stack::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         if (auto *child = active_child()) child->restore_hit_depth();
         for (size_t i = 0u; i < _children.size(); ++i)
         {
             auto *child = _children[i];
             if (!child || child == active_child()) continue;
-            const auto zone = child->get_depth_zone();
-            if (zone != DepthZone::background && zone != DepthZone::foreground) continue;
+            const auto zone = child->depth_zone();
+            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
             child->restore_hit_depth();
         }
     }
 
-    void WidgetStack::draw(DrawCtx &ctx)
+    void widget_stack::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         const auto content_clip = detail::child_culling_rect(*this, ctx);
-        auto draw_layer = [&](DepthZone layer) {
+        auto draw_layer = [&](enum depth_zone layer) {
             for (size_t i = 0u; i < _children.size(); ++i)
             {
                 auto *child = _children[i];
-                if (!child || (!child->is_visible() && !(ctx.reason & DrawReasonBits::invalidate))) continue;
-                if (child->get_depth_zone() != layer) continue;
-                if (layer == DepthZone::work && child != active_child()) continue;
+                if (!child || (!child->visible() && !(ctx.reason & draw_reason_flags::invalidate))) continue;
+                if (child->depth_zone() != layer) continue;
+                if (layer == depth_zone::work && child != active_child()) continue;
                 detail::draw_child_in_clip(child, ctx, content_clip);
             }
         };
-        draw_layer(DepthZone::background);
+        draw_layer(depth_zone::background);
         if (auto *child = active_child()) detail::draw_child_in_clip(child, ctx, content_clip);
-        draw_layer(DepthZone::foreground);
+        draw_layer(depth_zone::foreground);
     }
 
-    void WidgetStack::on_attach()
+    void widget_stack::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         for (auto *child : _children)
-            if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_attach();
+            if (child && (child->widget_flags & widget_flags::attachable)) child->on_attach();
     }
 
-    void WidgetStack::on_detach()
+    void widget_stack::on_detach()
     {
         for (auto *child : _children)
-            if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_detach();
-        Widget::on_detach();
+            if (child && (child->widget_flags & widget_flags::attachable)) child->on_detach();
+        widget::on_detach();
     }
 
-    void WidgetStack::add_state_flags_inherit(WidgetStateFlags flags)
+    void widget_stack::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto *child : _children)
             if (child) child->add_state_flags_inherit(flags);
     }
 
-    void WidgetStack::remove_state_flags_inherit(WidgetStateFlags flags)
+    void widget_stack::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto *child : _children)
             if (child) child->remove_state_flags_inherit(flags);
     }
 
-    amal::vec2 WidgetStack::requested_size() const
+    amal::vec2 widget_stack::requested_size() const
     {
         if (auto *child = active_child()) return child->requested_size();
-        return Widget::requested_size();
+        return widget::requested_size();
     }
 
-    void detail::ScrollableBlock::on_scroll(const amal::vec2 &delta)
+    void detail::scrollable_block::on_scroll(const amal::vec2 &delta)
     {
         const amal::vec2 step = -delta * f32(AUIK_SCROLL_STEP);
-        if (_scroll.scrollbar_y && _scroll.scrollbar_y->is_visible()) _scroll.scroll_by(step.y, amal::axis::y);
-        if (_scroll.scrollbar_x && _scroll.scrollbar_x->is_visible()) _scroll.scroll_by(step.x, amal::axis::x);
+        if (_scroll.scrollbar_y && _scroll.scrollbar_y->visible()) _scroll.scroll_by(step.y, amal::axis::y);
+        if (_scroll.scrollbar_x && _scroll.scrollbar_x->visible()) _scroll.scroll_by(step.x, amal::axis::x);
     }
 
-    void detail::ScrollableBlock::set_scroll_offset(const amal::vec2 &value)
+    void detail::scrollable_block::set_scroll_offset(const amal::vec2 &value)
     {
         const amal::vec2 max_scroll{_scroll.scrollbar_x ? _scroll.scrollbar_x->max_scroll() : 0.0f,
                                     _scroll.scrollbar_y ? _scroll.scrollbar_y->max_scroll() : 0.0f};
@@ -2222,13 +2225,13 @@ namespace auik
         const amal::vec2 next = amal::clamp(value, amal::vec2{0.0f}, max_scroll);
         if (next == _scroll.content_offset) return;
         _scroll.content_offset = next;
-        request_scroll_layout_update(DrawReasonBits::layout);
+        request_scroll_layout_update(draw_reason_flags::layout);
     }
 
-    void detail::ScrollableBlock::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void detail::scrollable_block::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left || state != KeyPressState::press) return;
+        if (key != mouse_key::left || state != key_press_state::press) return;
 
         auto &ctx = detail::get_context();
         if (!detail::is_scrollbar_tag(ctx.hover_id.tag_id))
@@ -2238,7 +2241,7 @@ namespace auik
         }
 
         bool is_offset_changed = false;
-        if (_scroll.scrollbar_y && _scroll.scrollbar_y->is_visible() &&
+        if (_scroll.scrollbar_y && _scroll.scrollbar_y->visible() &&
             (ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_TRACK_Y || ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_Y))
         {
             if (ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_Y)
@@ -2250,7 +2253,7 @@ namespace auik
             }
         }
 
-        if (_scroll.scrollbar_x && _scroll.scrollbar_x->is_visible() &&
+        if (_scroll.scrollbar_x && _scroll.scrollbar_x->visible() &&
             (ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_TRACK_X || ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_X))
         {
             if (ctx.hover_id.tag_id == AUIK_TAG_SCROLLBAR_THUMB_X)
@@ -2265,21 +2268,19 @@ namespace auik
         (void)is_offset_changed;
     }
 
-    void detail::ScrollableBlock::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void detail::scrollable_block::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         auto &ctx = detail::get_context();
         const auto drag_id = ctx.io.drag_id;
-        const bool drag_scrollbar_y =
-            _scroll.scrollbar_y && _scroll.scrollbar_y->is_visible() &&
-            detail::is_scrollbar_y_drag(drag_id, get_rect().id.widget_id);
-        const bool drag_scrollbar_x =
-            _scroll.scrollbar_x && _scroll.scrollbar_x->is_visible() &&
-            detail::is_scrollbar_x_drag(drag_id, get_rect().id.widget_id);
+        const bool drag_scrollbar_y = _scroll.scrollbar_y && _scroll.scrollbar_y->visible() &&
+                                      detail::is_scrollbar_y_drag(drag_id, rect().id.widget_id);
+        const bool drag_scrollbar_x = _scroll.scrollbar_x && _scroll.scrollbar_x->visible() &&
+                                      detail::is_scrollbar_x_drag(drag_id, rect().id.widget_id);
         if (!drag_scrollbar_y && !drag_scrollbar_x) return;
 
         const bool thumb_drag = detail::is_scrollbar_thumb_drag(drag_id);
-        if (state == KeyPressState::release) return;
-        // The click handler captures the grab offset before the first mouse movement.
+        if (state == key_press_state::release) return;
+        // the click handler captures the grab offset before the first mouse movement.
 
         bool is_offset_changed = false;
         if (drag_scrollbar_y)
@@ -2295,21 +2296,22 @@ namespace auik
         (void)is_offset_changed;
     }
 
-    CollapseHeader::CollapseHeader(u32 id, StringView label, bool expanded, WidgetFlags widget_flags, u32 style_tag_id)
-        : Block(id, widget_flags, AUIK_TAG_COLLAPSE_HEADER),
-          _style({Theme::STYLE_ID_INVALID, style_tag_id}),
+    collapse_header::collapse_header(u32 id, string_view label, bool expanded, struct widget_flags widget_flags,
+                                     u32 style_tag_id)
+        : block(id, widget_flags, AUIK_TAG_COLLAPSE_HEADER),
+          _style({theme::STYLE_ID_INVALID, style_tag_id}),
           _expanded(expanded)
     {
         set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
-        add_event_flags(EventFlagBits::click);
+        add_event_flags(event_flags::click);
         set_rect_tag_id(current_header_style_tag());
-        _label = acul::alloc<Text>(AUIK_TAG_TEXT, label, amal::vec2{0.0f, 0.0f}, WidgetFlagBits::visible,
-                                   make_text_layout_flags(TextOverflowMode::ellipsis));
+        _label = acul::alloc<text>(AUIK_TAG_TEXT, label, amal::vec2{0.0f, 0.0f}, widget_flags::visible,
+                                   make_text_layout_flags(text_overflow_mode::ellipsis));
         _label->set_style_tag(AUIK_STYLE_TAG_NO_PAD);
         _label->set_parent(this);
-        _trigger = acul::alloc<detail::PopupTrigger>(_trigger_style_tag, AUIK_TAG_COLLAPSE_HEADER_TRIGGER,
-                                                     AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, true,
-                                                     amal::half_pi<f32>());
+        _trigger = acul::alloc<detail::popup_trigger>(_trigger_style_tag, AUIK_TAG_COLLAPSE_HEADER_TRIGGER,
+                                                      AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, true,
+                                                      amal::half_pi<f32>());
         _trigger->set_update_target(this);
         _trigger->set_hit_id(make_element_id(id, AUIK_TAG_COLLAPSE_HEADER_TRIGGER, 0u));
         _trigger->set_open(_expanded);
@@ -2317,7 +2319,7 @@ namespace auik
         _content_rect = detail::make_rect_data(id, _content_style.tag_id);
     }
 
-    CollapseHeader::~CollapseHeader()
+    collapse_header::~collapse_header()
     {
         if (_label)
         {
@@ -2331,47 +2333,47 @@ namespace auik
         }
     }
 
-    void CollapseHeader::set_label(StringView value)
+    void collapse_header::set_label(string_view value)
     {
         if (!_label) return;
         const acul::string next = value.str ? value.str : "";
-        if (_label->text() == next && (!value.is_translated || _label->is_translated_text())) return;
+        if (_label->str() == next && (!value.translated || _label->translated_text())) return;
         _label->set_text(value);
         if (!mark_changed()) invalidate_layout();
     }
 
-    const acul::string &CollapseHeader::label() const
+    const acul::string &collapse_header::label() const
     {
         static const acul::string empty;
-        return _label ? _label->text() : empty;
+        return _label ? _label->str() : empty;
     }
 
-    void CollapseHeader::set_expanded(bool value)
+    void collapse_header::set_expanded(bool value)
     {
         if (_expanded == value) return;
         _expanded = value;
         invalidate_layout_measure();
     }
 
-    void CollapseHeader::sync_expanded_state()
+    void collapse_header::sync_expanded_state()
     {
-        _style.id = Theme::STYLE_ID_INVALID;
-        if (_expanded) _content_style.id = Theme::STYLE_ID_INVALID;
+        _style.id = theme::STYLE_ID_INVALID;
+        if (_expanded) _content_style.id = theme::STYLE_ID_INVALID;
         set_rect_tag_id(current_header_style_tag());
         _header_rect.id.tag_id = current_header_style_tag();
         if (_trigger) _trigger->set_open(_expanded);
     }
 
-    void CollapseHeader::set_style_tag(u32 tag_id)
+    void collapse_header::set_style_tag(u32 tag_id)
     {
         if (_style.tag_id == tag_id) return;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
         set_rect_tag_id(current_header_style_tag());
         _header_rect.id.tag_id = current_header_style_tag();
         invalidate_layout();
     }
 
-    void CollapseHeader::set_closed_style_tag(u32 tag_id)
+    void collapse_header::set_closed_style_tag(u32 tag_id)
     {
         if (_closed_style_tag == tag_id) return;
         _closed_style_tag = tag_id;
@@ -2383,24 +2385,24 @@ namespace auik
         invalidate_layout();
     }
 
-    void CollapseHeader::set_content_style_tag(u32 tag_id)
+    void collapse_header::set_content_style_tag(u32 tag_id)
     {
         if (_content_style.tag_id == tag_id) return;
-        _content_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _content_style = {theme::STYLE_ID_INVALID, tag_id};
         _content_rect.id.tag_id = tag_id;
         invalidate_layout();
     }
 
-    void CollapseHeader::set_trigger_style_tag(u32 tag_id)
+    void collapse_header::set_trigger_style_tag(u32 tag_id)
     {
         if (_trigger_style_tag == tag_id) return;
         _trigger_style_tag = tag_id;
         if (_trigger)
         {
             acul::release(_trigger);
-            _trigger = acul::alloc<detail::PopupTrigger>(_trigger_style_tag, AUIK_TAG_COLLAPSE_HEADER_TRIGGER,
-                                                         AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, true,
-                                                         amal::half_pi<f32>());
+            _trigger = acul::alloc<detail::popup_trigger>(_trigger_style_tag, AUIK_TAG_COLLAPSE_HEADER_TRIGGER,
+                                                          AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, true,
+                                                          amal::half_pi<f32>());
             _trigger->set_update_target(this);
             _trigger->set_hit_id(make_element_id(id(), AUIK_TAG_COLLAPSE_HEADER_TRIGGER, 0u));
             _trigger->set_open(_expanded);
@@ -2408,33 +2410,33 @@ namespace auik
         invalidate_layout();
     }
 
-    StyleUpdateFlags CollapseHeader::update_style()
+    style_update_flags collapse_header::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
         const u32 header_style_tag = current_header_style_tag();
-        if (get_rect().id.tag_id != header_style_tag) set_rect_tag_id(header_style_tag);
+        if (rect().id.tag_id != header_style_tag) set_rect_tag_id(header_style_tag);
         _header_rect.id.tag_id = header_style_tag;
-        StyleSelector header_style{_style.id, header_style_tag};
-        StyleUpdateFlags out = resolve_style_selector(header_style, id(), parent_id, style_state());
+        style_selector header_style{_style.id, header_style_tag};
+        style_update_flags out = resolve_style_selector(header_style, id(), parent_id, style_state());
         _style.id = header_style.id;
         if (_label) out |= _label->update_style_invalidated();
         if (_trigger) out |= _trigger->update_style(id(), parent_id, style_state());
-        if (_expanded) out |= resolve_style_selector(_content_style, _content_style.tag_id, id(), StyleState::normal);
+        if (_expanded) out |= resolve_style_selector(_content_style, _content_style.tag_id, id(), style_state::normal);
         if (_expanded)
         {
             for (auto *child : children)
-                if (child && child->is_visible()) out |= child->update_style_invalidated();
+                if (child && child->visible()) out |= child->update_style_invalidated();
         }
         return out;
     }
 
-    amal::vec2 CollapseHeader::compute_content_min_size()
+    amal::vec2 collapse_header::compute_content_min_size()
     {
         amal::vec2 required{0.0f, 0.0f};
         if (!_expanded) return required;
         for (auto *child : children)
         {
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             child->update_layout_min_size();
             const auto child_required = child->required_size();
             required.x = amal::max(required.x, child_required.x);
@@ -2443,9 +2445,9 @@ namespace auik
         return required;
     }
 
-    void CollapseHeader::update_layout_min_size_force()
+    void collapse_header::update_layout_min_size_force()
     {
-        if (_style.id == Theme::STYLE_ID_INVALID || (_expanded && _content_style.id == Theme::STYLE_ID_INVALID))
+        if (_style.id == theme::STYLE_ID_INVALID || (_expanded && _content_style.id == theme::STYLE_ID_INVALID))
             update_style();
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 margin = style.margin();
@@ -2465,8 +2467,8 @@ namespace auik
         const amal::vec2 label_required = _label ? _label->required_size() : amal::vec2{0.0f, 0.0f};
         const f32 spacing = amal::max(style.inline_spacing(), 0.0f);
         const f32 header_w = padding.x + padding.z + trigger_required.x + spacing + label_required.x;
-        const f32 header_h = amal::max(style.min_height(),
-                                      padding.y + padding.w + amal::max(trigger_required.y, label_required.y));
+        const f32 header_h =
+            amal::max(style.min_height(), padding.y + padding.w + amal::max(trigger_required.y, label_required.y));
 
         const amal::vec2 content_required = compute_content_min_size();
         const amal::vec2 content_outer = _expanded
@@ -2475,16 +2477,16 @@ namespace auik
                                                           content_margin.y + content_margin.w + content_padding.y +
                                                               content_padding.w + content_required.y}
                                              : amal::vec2{0.0f, 0.0f};
-        // Stretch controls the arranged width, but the intrinsic width must still describe
-        // the content. Fit-content ancestors and horizontal overflow detection both rely on it.
+        // stretch controls the arranged width, but the intrinsic width must still describe
+        // the content. fit-content ancestors and horizontal overflow detection both rely on it.
         const f32 resolved_w = amal::max(header_w, content_outer.x);
         set_required_size({margin.x + margin.z + resolved_w, margin.y + margin.w + header_h + content_outer.y});
     }
 
-    void CollapseHeader::update_layout(bool min_size_known)
+    void collapse_header::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        if (_style.id == Theme::STYLE_ID_INVALID || (_expanded && _content_style.id == Theme::STYLE_ID_INVALID))
+        if (_style.id == theme::STYLE_ID_INVALID || (_expanded && _content_style.id == theme::STYLE_ID_INVALID))
             update_style();
 
         const auto &style = get_theme()->get_style(_style.id);
@@ -2504,18 +2506,18 @@ namespace auik
                                            amal::max(required_size().y - margin.y - margin.w, 0.0f)};
         amal::vec2 inner_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                  amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (is_width_fixed() || inner_size.x <= 0.0f) inner_size.x = amal::max(inner_size.x, inner_required.x);
+        if (width_fixed() || inner_size.x <= 0.0f) inner_size.x = amal::max(inner_size.x, inner_required.x);
         inner_size.y = amal::max(inner_size.y, inner_required.y);
 
         set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-        Widget::set_layout_size(inner_size);
-        Widget::update_layout(true);
+        widget::set_layout_size(inner_size);
+        widget::update_layout(true);
         set_clip_id(content_clip_id());
 
         const amal::vec2 trigger_required = _trigger ? _trigger->required_size() : amal::vec2{0.0f, 0.0f};
         const amal::vec2 label_required = _label ? _label->required_size() : amal::vec2{0.0f, 0.0f};
-        const f32 header_h = amal::max(style.min_height(),
-                                      padding.y + padding.w + amal::max(trigger_required.y, label_required.y));
+        const f32 header_h =
+            amal::max(style.min_height(), padding.y + padding.w + amal::max(trigger_required.y, label_required.y));
         _header_rect.id = make_element_id(id(), current_header_style_tag());
         _header_rect.bounds = {position(), {size().x, header_h}};
         _header_rect.clip_id = clip_id();
@@ -2554,15 +2556,15 @@ namespace auik
         }
     }
 
-    void CollapseHeader::layout_children(const amal::rect &content_rect)
+    void collapse_header::layout_children(const amal::rect &content_rect)
     {
         detail::layout_child_widgets(this, children, _child_layouts, content_rect, resolved_inline_spacing());
     }
 
-    void CollapseHeader::translate(const amal::vec2 &delta)
+    void collapse_header::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         _header_rect.bounds.offset += delta;
         _content_rect.bounds.offset += delta;
         if (_trigger) _trigger->translate(delta);
@@ -2570,11 +2572,11 @@ namespace auik
         if (_expanded)
         {
             for (auto *child : children)
-                if (child && child->is_visible()) child->translate(delta);
+                if (child && child->visible()) child->translate(delta);
         }
     }
 
-    void CollapseHeader::rebuild_clip_rects()
+    void collapse_header::rebuild_clip_rects()
     {
         set_clip_id(content_clip_id());
         _header_rect.clip_id = clip_id();
@@ -2588,11 +2590,11 @@ namespace auik
         if (_expanded)
         {
             for (auto *child : children)
-                if (child && child->is_visible()) child->rebuild_clip_rects();
+                if (child && child->visible()) child->rebuild_clip_rects();
         }
     }
 
-    void CollapseHeader::reset_draw_records()
+    void collapse_header::reset_draw_records()
     {
         _header_bg = {};
         _content_bg = {};
@@ -2602,24 +2604,24 @@ namespace auik
             if (child) child->reset_draw_records();
     }
 
-    void CollapseHeader::invalidate_style()
+    void collapse_header::invalidate_style()
     {
-        Block::invalidate_style();
+        block::invalidate_style();
         if (_trigger) _trigger->invalidate_style();
         if (_label) _label->invalidate_style();
     }
 
-    bool CollapseHeader::update_locale()
+    bool collapse_header::update_locale()
     {
-        bool changed = Block::update_locale();
+        bool changed = block::update_locale();
         if (_label) changed |= _label->update_locale();
         return changed;
     }
 
-    void CollapseHeader::update_depth(const amal::vec2 &depth_range)
+    void collapse_header::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        DepthCursor cursor(this->depth_range(), 3u);
+        widget::update_depth(depth_range);
+        detail::depth_cursor cursor(this->depth_range(), 3u);
         const amal::vec2 content_range = cursor.next(1u);
         const amal::vec2 header_bg_range = cursor.next(1u);
         const amal::vec2 header_content_range = cursor.next(1u);
@@ -2633,42 +2635,42 @@ namespace auik
         }
         for (auto *child : children)
         {
-            if (!child || !child->is_visible()) continue;
+            if (!child || !child->visible()) continue;
             child->update_depth(content_range);
         }
-        _header_rect.depth = next_depth(detail::depth_background_range(header_bg_range));
+        _header_rect.depth = detail::next_depth(detail::depth_background_range(header_bg_range));
         _header_rect.hit_depth = _header_rect.depth;
-        _content_rect.depth = next_depth(detail::depth_background_range(content_range));
+        _content_rect.depth = detail::next_depth(detail::depth_background_range(content_range));
         _content_rect.hit_depth = _content_rect.depth;
     }
 
-    void CollapseHeader::back_hit_depth()
+    void collapse_header::back_hit_depth()
     {
-        Block::back_hit_depth();
+        block::back_hit_depth();
         if (_trigger) _trigger->back_hit_depth();
         if (_label) _label->back_hit_depth();
-        _header_rect.hit_depth = get_rect().hit_depth;
+        _header_rect.hit_depth = rect().hit_depth;
         _content_rect.hit_depth = _header_rect.hit_depth;
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void CollapseHeader::restore_hit_depth()
+    void collapse_header::restore_hit_depth()
     {
-        Block::restore_hit_depth();
+        block::restore_hit_depth();
         if (_trigger) _trigger->restore_hit_depth();
         if (_label) _label->restore_hit_depth();
         _header_rect.hit_depth = _header_rect.depth;
         _content_rect.hit_depth = _content_rect.depth;
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void CollapseHeader::draw(DrawCtx &ctx)
+    void collapse_header::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         auto *quads_stream = get_primary_quads_stream();
-        QuadsInstanceData bg{};
+        quads_instance_data bg{};
         bool bg_visible = true;
-        if (!(ctx.reason & DrawReasonBits::invalidate))
+        if (!(ctx.reason & draw_reason_flags::invalidate))
         {
             bg.rect = _header_rect.bounds;
             bg.z_order = _header_rect.depth;
@@ -2678,15 +2680,15 @@ namespace auik
         if (_trigger) _trigger->draw(ctx, false);
         if (_label)
         {
-            DrawCtx label_ctx = ctx;
-            label_ctx.is_hit_allowed = false;
+            draw_ctx label_ctx = ctx;
+            label_ctx.hit_allowed = false;
             _label->draw_local(label_ctx);
         }
         if (_expanded)
         {
-            QuadsInstanceData content_bg{};
+            quads_instance_data content_bg{};
             bool content_bg_visible = true;
-            if (!(ctx.reason & DrawReasonBits::invalidate))
+            if (!(ctx.reason & draw_reason_flags::invalidate))
             {
                 content_bg.rect = _content_rect.bounds;
                 content_bg.z_order = _content_rect.depth;
@@ -2697,33 +2699,33 @@ namespace auik
             const amal::vec4 content_clip = detail::child_culling_rect(*this, ctx);
             for (auto *child : children)
             {
-                if (!child || (!child->is_visible() && !(ctx.reason & DrawReasonBits::invalidate))) continue;
+                if (!child || (!child->visible() && !(ctx.reason & draw_reason_flags::invalidate))) continue;
                 detail::draw_child_in_clip(child, ctx, content_clip);
             }
         }
     }
 
-    void CollapseHeader::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void collapse_header::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left || state != KeyPressState::press) return;
+        if (key != mouse_key::left || state != key_press_state::press) return;
         const auto hover = detail::get_context().hover_id;
         if (hover.widget_id != id() || hover.tag_id != current_header_style_tag()) return;
-        add_render_command<detail::ClickEventTraits>(this, [this]() {
+        add_render_command<detail::click_event_traits>(this, [this]() {
             toggle();
             mark_changed();
         });
         mark_host_refresh_request();
     }
 
-    void CollapseHeader::on_change(ChangeEvent &event)
+    void collapse_header::on_change(change_event &event)
     {
-        if (event.target != id() || !is_attached()) return;
+        if (event.target != id() || !attached()) return;
         sync_expanded_state();
         if (!_expanded)
         {
             for (auto *child : children)
-                if (child) child->invalidate_draw_commands(DrawReasonBits::layout);
+                if (child) child->invalidate_draw_commands(draw_reason_flags::layout);
             if (_content_bg.render_id != AUIK_INVALID_DRAW_DATA_ID)
             {
                 if (auto *stream = get_primary_quads_stream(); stream && stream->invalidate_data_in_stream)
@@ -2734,57 +2736,57 @@ namespace auik
         if (_trigger) _trigger->start_icon_animation(_expanded);
         invalidate_layout();
 
-        if (!(widget_flags & WidgetFlagBits::cache_global)) return;
+        if (!(widget_flags & widget_flags::cache_global)) return;
         const auto state = detail::find_widget_global_cache(id());
         if (state && state->signature() == AUIK_TAG_COLLAPSE_HEADER_STATE)
-            acul::static_pointer_cast<detail::CollapseHeaderStateData>(state)->expanded = _expanded;
+            acul::static_pointer_cast<detail::collapse_header_state_data>(state)->expanded = _expanded;
     }
 
-    u32 CollapseHeader::current_header_style_tag() const { return _expanded ? _style.tag_id : _closed_style_tag; }
+    u32 collapse_header::current_header_style_tag() const { return _expanded ? _style.tag_id : _closed_style_tag; }
 
-    void CollapseHeader::on_attach()
+    void collapse_header::on_attach()
     {
-        if (widget_flags & WidgetFlagBits::cache_global)
+        if (widget_flags & widget_flags::cache_global)
         {
             const auto state = detail::find_widget_global_cache(id());
             if (state && state->signature() == AUIK_TAG_COLLAPSE_HEADER_STATE)
-                set_expanded(acul::static_pointer_cast<detail::CollapseHeaderStateData>(state)->expanded);
+                set_expanded(acul::static_pointer_cast<detail::collapse_header_state_data>(state)->expanded);
             else
             {
-                auto value = acul::make_shared<detail::CollapseHeaderStateData>();
+                auto value = acul::make_shared<detail::collapse_header_state_data>();
                 value->expanded = _expanded;
                 detail::set_widget_global_cache(id(), value);
             }
         }
         sync_expanded_state();
-        Block::on_attach();
+        block::on_attach();
     }
 
-    void CollapseHeader::on_detach() { Block::on_detach(); }
+    void collapse_header::on_detach() { block::on_detach(); }
 
-    void CollapseHeader::invalidate_layout()
+    void collapse_header::invalidate_layout()
     {
         invalidate_layout_measure();
         auto *layout_parent = parent();
         if (!layout_parent || clip_id() == 0xFFFFu || layout_parent->clip_id() == 0xFFFFu) return;
 
-        // Arrange from the owning window so margins start from the parent's allocated bounds.
-        sync_widget(StyleUpdateFlagBits::layout | StyleUpdateFlagBits::parent_layout | StyleUpdateFlagBits::redraw);
+        // arrange from the owning window so margins start from the parent's allocated bounds.
+        sync_widget(style_update_flags::layout | style_update_flags::parent_layout | style_update_flags::redraw);
     }
 
-    StyleUpdateFlags Dummy::update_style()
+    style_update_flags dummy::update_style()
     {
-        if (_style_tag_id == 0u) return StyleUpdateFlagBits::none;
+        if (_style_tag_id == 0u) return style_update_flags::none;
         const auto flags = resolve_style_selector(_style, id(), parent() ? parent()->id() : 0u, style_state());
         apply_style_layout(get_theme()->get_style(_style.id));
         return flags;
     }
 
-    void Dummy::update_layout_min_size_force()
+    void dummy::update_layout_min_size_force()
     {
         amal::vec4 margin{0.0f};
         amal::vec4 padding{0.0f};
-        if (_style_tag_id != 0u && _style.id != Theme::STYLE_ID_INVALID)
+        if (_style_tag_id != 0u && _style.id != theme::STYLE_ID_INVALID)
         {
             const auto &style = get_theme()->get_style(_style.id);
             margin = style.margin();
@@ -2794,47 +2796,47 @@ namespace auik
                            margin.y + margin.w + padding.y + padding.w + size().y});
     }
 
-    void Dummy::update_layout(bool min_size_known)
+    void dummy::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
         amal::vec4 margin{0.0f};
         if (_style_tag_id != 0u)
         {
-            if (_style.id == Theme::STYLE_ID_INVALID) update_style();
+            if (_style.id == theme::STYLE_ID_INVALID) update_style();
             margin = get_theme()->get_style(_style.id).margin();
         }
         const amal::vec2 min_size = {amal::max(required_size().x - margin.x - margin.z, 0.0f),
                                      amal::max(required_size().y - margin.y - margin.w, 0.0f)};
         amal::vec2 layout_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                   amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (fill_width() || is_width_fixed()) layout_size.x = amal::max(layout_size.x, min_size.x);
+        if (width_fill() || width_fixed()) layout_size.x = amal::max(layout_size.x, min_size.x);
         else layout_size.x = min_size.x;
-        if (fill_height() || is_height_fixed()) layout_size.y = amal::max(layout_size.y, min_size.y);
+        if (height_fill() || height_fixed()) layout_size.y = amal::max(layout_size.y, min_size.y);
         else layout_size.y = min_size.y;
         if (parent()) set_position(position() + amal::vec2{margin.x, margin.y});
         set_layout_size(layout_size);
-        Widget::update_layout(true);
+        widget::update_layout(true);
     }
 
     namespace
     {
-        struct BlockHeaderData
+        struct block_header_data
         {
-            detail::WidgetCommonData common{};
+            detail::widget_common_data common{};
             amal::vec2 explicit_size = AUIK_SIZE_FIT;
         };
 
-        void write_block_children(acul::bin_stream &stream, const Block &block)
+        void write_block_children(acul::bin_stream &stream, const block &block)
         {
-            acul::vector<Widget *> blocks;
-            acul::vector<ChildLayoutFlags> layouts;
+            acul::vector<class widget *> blocks;
+            acul::vector<child_layout_flags> layouts;
             blocks.reserve(block.children.size());
             layouts.reserve(block.children.size());
             const auto &child_layouts = block.child_layouts();
             for (size_t child_i = 0u; child_i < block.children.size(); ++child_i)
             {
                 auto *child = block.children[child_i];
-                if (!child || !(child->widget_flags & WidgetFlagBits::cache_snapshot)) continue;
+                if (!child || !(child->widget_flags & widget_flags::cache_snapshot)) continue;
                 blocks.push_back(child);
                 layouts.push_back(child_i < child_layouts.size() ? child_layouts[child_i]
                                                                  : default_child_layout_flags());
@@ -2843,12 +2845,13 @@ namespace auik
             stream.write(blocks);
         }
 
-        bool read_block_children(acul::bin_stream &stream, Block *block)
+        bool read_block_children(acul::bin_stream &stream, block *block)
         {
-            acul::vector<Widget *> children;
+            acul::vector<class widget *> children;
+            const auto initial_child_count = block->children.size();
             try
             {
-                acul::vector<ChildLayoutFlags> layouts;
+                acul::vector<child_layout_flags> layouts;
                 stream.read(layouts).read(children);
                 if (children.size() != layouts.size())
                 {
@@ -2857,88 +2860,87 @@ namespace auik
                     return false;
                 }
 
-                acul::vector<Widget *> widgets;
-                widgets.reserve(children.size());
-                for (auto *&child : children)
-                {
-                    auto *widget = dynamic_cast<Widget *>(child);
-                    if (!widget && child) acul::release(child);
-                    widgets.push_back(widget);
-                    child = nullptr;
-                }
-                block->add_children(widgets, layouts);
+                block->add_children(children, layouts);
                 return true;
             }
             catch (...)
             {
+                // add_children appends a prefix of the non-null children in input order.
+                auto adopted_count = block->children.size() - initial_child_count;
                 for (auto *child : children)
-                    if (child) acul::release(child);
+                {
+                    if (!child) continue;
+                    if (adopted_count != 0) --adopted_count;
+                    else acul::release(child);
+                }
                 return false;
             }
         }
 
-        void write_block_payload(acul::bin_stream &stream, const Block &block)
+        void write_block_payload(acul::bin_stream &stream, const block &block)
         {
             detail::write_widget_common_data(stream, block);
             stream.write(block.explicit_size());
             write_block_children(stream, block);
         }
 
-        BlockHeaderData read_block_header_data(acul::bin_stream &stream)
+        block_header_data read_block_header_data(acul::bin_stream &stream)
         {
-            BlockHeaderData out{};
+            block_header_data out{};
             out.common = detail::read_widget_common_data(stream);
             stream.read(out.explicit_size);
             return out;
         }
 
-        void apply_block_header_data(Block *block, const BlockHeaderData &header)
+        void apply_block_header_data(block *block, const block_header_data &header)
         {
             detail::apply_widget_common_data(block, header.common);
             block->set_size(header.explicit_size);
         }
 
-        static u32 serializable_widget_ref_flags(WidgetFlags flags)
+        static u16 serializable_widget_ref_flags(widget_flags flags)
         {
-            return static_cast<u32>(flags) & static_cast<u32>(WidgetFlagBits::visible | WidgetFlagBits::cache_snapshot |
-                                                              WidgetFlagBits::cache_global);
+            return static_cast<u32>(flags) &
+                   static_cast<u32>(widget_flags::visible | widget_flags::cache_snapshot | widget_flags::cache_global);
         }
 
-        void write_widget_ref_common_data(acul::bin_stream &stream, const WidgetRef &widget)
+        void write_widget_ref_common_data(acul::bin_stream &stream, const widget_ref &widget)
         {
             stream.write(widget.id())
                 .write(serializable_widget_ref_flags(widget.widget_flags))
+                .write(static_cast<u16>(widget.forward_to_parent))
                 .write(widget.bounds().offset)
                 .write(widget.bounds().size)
                 .write(widget.inline_size());
         }
 
-        void sanitize_widget_ref_common_data(detail::WidgetCommonData &common)
+        void sanitize_widget_ref_common_data(detail::widget_common_data &common)
         {
-            common.widget_flags = serializable_widget_ref_flags(WidgetFlags(common.widget_flags));
+            common.widget_flags = serializable_widget_ref_flags(widget_flags(common.widget_flags));
         }
 
-        void write_block(acul::bin_stream &stream, umbf::Block *block)
+        void write_block(acul::bin_stream &stream, umbf::block *block)
         {
-            write_block_payload(stream, *static_cast<Block *>(block));
+            write_block_payload(stream, *static_cast<class block *>(block));
         }
 
-        umbf::Block *read_block(acul::bin_stream &stream)
+        umbf::block *read_block(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
-            auto *block = acul::alloc<Block>(header.common.id, WidgetFlags(header.common.widget_flags), AUIK_TAG_BLOCK);
+            auto *block =
+                acul::alloc<class block>(header.common.id, widget_flags(header.common.widget_flags), AUIK_TAG_BLOCK);
             apply_block_header_data(block, header);
             if (!read_block_children(stream, block))
             {
                 acul::release(block);
-                throw acul::runtime_error("Failed to read block children");
+                throw acul::runtime_error("failed to read block children");
             }
             return block;
         }
 
-        void write_draw_block(acul::bin_stream &stream, umbf::Block *block)
+        void write_draw_block(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<DrawBlock *>(block);
+            auto *widget = static_cast<draw_block *>(block);
             write_block_payload(stream, *widget);
             stream.write(widget->style_tag())
                 .write(static_cast<u32>(widget->draw_block_flags()))
@@ -2947,16 +2949,16 @@ namespace auik
                 .write(widget->scrollbar_thumb_style_tag());
         }
 
-        umbf::Block *read_draw_block(acul::bin_stream &stream)
+        umbf::block *read_draw_block(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
-            auto *widget =
-                acul::alloc<DrawBlock>(header.common.id, WidgetFlags(header.common.widget_flags), AUIK_TAG_DRAW_BLOCK);
+            auto *widget = acul::alloc<draw_block>(header.common.id, widget_flags(header.common.widget_flags),
+                                                   AUIK_TAG_DRAW_BLOCK);
             apply_block_header_data(widget, header);
             if (!read_block_children(stream, widget))
             {
                 acul::release(widget);
-                throw acul::runtime_error("Failed to read draw block children");
+                throw acul::runtime_error("failed to read draw block children");
             }
 
             u32 style_tag = 0u;
@@ -2971,55 +2973,55 @@ namespace auik
                 .read(scrollbar_thumb_style_tag);
 
             widget->set_style_tag(style_tag);
-            widget->set_draw_block_flags(DrawBlockFlags(draw_flags));
+            widget->set_draw_block_flags(draw_block_flags(draw_flags));
             widget->set_content_padding(content_padding);
             widget->set_scrollbar_style_tags(scrollbar_track_style_tag, scrollbar_thumb_style_tag);
             return widget;
         }
 
-        void write_widget_ref(acul::bin_stream &stream, umbf::Block *block)
+        void write_widget_ref(acul::bin_stream &stream, umbf::block *block)
         {
-            write_widget_ref_common_data(stream, *static_cast<WidgetRef *>(block));
+            write_widget_ref_common_data(stream, *static_cast<widget_ref *>(block));
         }
 
-        umbf::Block *read_widget_ref(acul::bin_stream &stream)
+        umbf::block *read_widget_ref(acul::bin_stream &stream)
         {
             auto common = detail::read_widget_common_data(stream);
             sanitize_widget_ref_common_data(common);
-            auto *widget = acul::alloc<WidgetRef>(nullptr, WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<widget_ref>(nullptr, widget_flags(common.widget_flags));
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        struct StackChildData
+        struct stack_child_data
         {
-            Widget *block = nullptr;
-            DepthZone layer = DepthZone::work;
+            widget *block = nullptr;
+            depth_zone layer = depth_zone::work;
         };
 
-        acul::vector<StackChildData> collect_stack_children(const WidgetStack &stack)
+        acul::vector<stack_child_data> collect_stack_children(const widget_stack &stack)
         {
-            acul::vector<StackChildData> out;
+            acul::vector<stack_child_data> out;
             const auto &children = stack.children();
             for (size_t child_i = 0u; child_i < children.size(); ++child_i)
             {
                 auto *child = children[child_i];
-                if (!child || !(child->widget_flags & WidgetFlagBits::cache_snapshot)) continue;
-                out.push_back({child, child->get_depth_zone()});
+                if (!child || !(child->widget_flags & widget_flags::cache_snapshot)) continue;
+                out.push_back({child, child->depth_zone()});
             }
             return out;
         }
 
-        void write_widget_stack(acul::bin_stream &stream, umbf::Block *block)
+        void write_widget_stack(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<WidgetStack *>(block);
+            auto *widget = static_cast<widget_stack *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(static_cast<u32>(widget->active_index()));
 
             auto children = collect_stack_children(*widget);
             stream.write(static_cast<u32>(children.size()));
 
-            acul::vector<Widget *> blocks;
+            acul::vector<class widget *> blocks;
             blocks.reserve(children.size());
             for (const auto &child : children)
             {
@@ -3029,54 +3031,50 @@ namespace auik
             stream.write(blocks);
         }
 
-        umbf::Block *read_widget_stack(acul::bin_stream &stream)
+        umbf::block *read_widget_stack(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 active_index = 0u;
             u32 child_count = 0u;
             stream.read(active_index).read(child_count);
 
-            acul::vector<DepthZone> layers;
+            acul::vector<depth_zone> layers;
             layers.reserve(child_count);
             for (u32 child_i = 0u; child_i < child_count; ++child_i)
             {
-                u32 layer = static_cast<u32>(DepthZone::work);
+                u32 layer = static_cast<u32>(depth_zone::work);
                 stream.read(layer);
-                layers.push_back(static_cast<DepthZone>(layer));
+                layers.push_back(static_cast<depth_zone>(layer));
             }
 
-            acul::vector<Widget *> children;
+            acul::vector<class widget *> children;
             stream.read(children);
 
             if (children.size() != layers.size())
             {
                 for (auto *child : children)
                     if (child) acul::release(child);
-                throw acul::runtime_error("Invalid widget stack child count");
+                throw acul::runtime_error("invalid widget stack child count");
             }
 
-            auto *widget = acul::alloc<WidgetStack>(WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<widget_stack>(widget_flags(common.widget_flags));
             detail::apply_widget_common_data(widget, common);
             size_t restored_active_index = 0u;
             bool active_child_restored = false;
             for (u32 child_i = 0u; child_i < child_count; ++child_i)
             {
-                auto *child = dynamic_cast<Widget *>(children[child_i]);
-                if (!child)
-                {
-                    if (children[child_i]) acul::release(children[child_i]);
-                    continue;
-                }
+                auto *child = children[child_i];
+                if (!child) continue;
                 const size_t restored_index = widget->child_count();
-                switch (child_i < layers.size() ? layers[child_i] : DepthZone::work)
+                switch (child_i < layers.size() ? layers[child_i] : depth_zone::work)
                 {
-                    case DepthZone::background:
+                    case depth_zone::background:
                         widget->add_child_to_background(child);
                         break;
-                    case DepthZone::foreground:
+                    case depth_zone::foreground:
                         widget->add_child_to_foreground(child);
                         break;
-                    case DepthZone::work:
+                    case depth_zone::work:
                     default:
                         widget->add_child(child);
                         break;
@@ -3091,11 +3089,11 @@ namespace auik
             return widget;
         }
 
-        void write_collapse_header(acul::bin_stream &stream, umbf::Block *block)
+        void write_collapse_header(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<CollapseHeader *>(block);
+            auto *widget = static_cast<collapse_header *>(block);
             write_block_payload(stream, *widget);
-            const bool translated = widget->is_translated_label();
+            const bool translated = widget->translated_label();
             const char *literal = translated ? widget->label_literal() : nullptr;
             detail::write_localized_string(stream, translated ? acul::string(literal ? literal : "") : widget->label(),
                                            translated);
@@ -3106,30 +3104,30 @@ namespace auik
                 .write(widget->trigger_style_tag());
         }
 
-        void write_collapse_header_state(acul::bin_stream &stream, umbf::Block *block)
+        void write_collapse_header_state(acul::bin_stream &stream, umbf::block *block)
         {
-            const auto *state = static_cast<detail::CollapseHeaderStateData *>(block);
+            const auto *state = static_cast<detail::collapse_header_state_data *>(block);
             stream.write(state->widget_id).write(state->expanded);
         }
 
-        umbf::Block *read_collapse_header_state(acul::bin_stream &stream)
+        umbf::block *read_collapse_header_state(acul::bin_stream &stream)
         {
-            auto *state = acul::alloc<detail::CollapseHeaderStateData>();
+            auto *state = acul::alloc<detail::collapse_header_state_data>();
             stream.read(state->widget_id).read(state->expanded);
             return state;
         }
 
-        umbf::Block *read_collapse_header(acul::bin_stream &stream)
+        umbf::block *read_collapse_header(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
             auto *widget =
-                acul::alloc<CollapseHeader>(header.common.id, acul::string{}, true,
-                                            WidgetFlags(header.common.widget_flags), AUIK_STYLE_TAG_COLLAPSE_HEADER);
+                acul::alloc<collapse_header>(header.common.id, acul::string{}, true,
+                                             widget_flags(header.common.widget_flags), AUIK_STYLE_TAG_COLLAPSE_HEADER);
             apply_block_header_data(widget, header);
             if (!read_block_children(stream, widget))
             {
                 acul::release(widget);
-                throw acul::runtime_error("Failed to read collapse header children");
+                throw acul::runtime_error("failed to read collapse header children");
             }
 
             const auto label = detail::read_localized_string(stream);
@@ -3144,7 +3142,7 @@ namespace auik
                 .read(content_style_tag)
                 .read(trigger_style_tag);
 
-            widget->set_label(StringView{label.text.c_str(), label.translated});
+            widget->set_label(string_view{label.text.c_str(), label.translated});
             widget->set_expanded(expanded);
             widget->set_style_tag(style_tag);
             widget->set_closed_style_tag(closed_style_tag);
@@ -3153,20 +3151,20 @@ namespace auik
             return widget;
         }
 
-        void write_dummy(acul::bin_stream &stream, umbf::Block *block)
+        void write_dummy(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<Dummy *>(block);
+            auto *widget = static_cast<dummy *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->style_tag());
         }
 
-        umbf::Block *read_dummy(acul::bin_stream &stream)
+        umbf::block *read_dummy(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 style_tag = 0u;
             stream.read(style_tag);
 
-            auto *widget = acul::alloc<Dummy>(common.id, common.inline_size, WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<dummy>(common.id, common.inline_size, widget_flags(common.widget_flags));
             widget->set_style_tag(style_tag);
             detail::apply_widget_common_data(widget, common);
             return widget;
@@ -3175,13 +3173,14 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream block{read_block, write_block};
-        extern AUIK_EXPORT const umbf::registry::BlockStream draw_block{read_draw_block, write_draw_block};
-        extern AUIK_EXPORT const umbf::registry::BlockStream widget_stack{read_widget_stack, write_widget_stack};
-        extern AUIK_EXPORT const umbf::registry::BlockStream widget_ref{read_widget_ref, write_widget_ref};
-        extern AUIK_EXPORT const umbf::registry::BlockStream collapse_header{read_collapse_header, write_collapse_header};
-        extern AUIK_EXPORT const umbf::registry::BlockStream collapse_header_state{read_collapse_header_state,
-                                                                            write_collapse_header_state};
-        extern AUIK_EXPORT const umbf::registry::BlockStream dummy{read_dummy, write_dummy};
+        extern AUIK_EXPORT const umbf::registry::block_stream block{read_block, write_block};
+        extern AUIK_EXPORT const umbf::registry::block_stream draw_block{read_draw_block, write_draw_block};
+        extern AUIK_EXPORT const umbf::registry::block_stream widget_stack{read_widget_stack, write_widget_stack};
+        extern AUIK_EXPORT const umbf::registry::block_stream widget_ref{read_widget_ref, write_widget_ref};
+        extern AUIK_EXPORT const umbf::registry::block_stream collapse_header{read_collapse_header,
+                                                                              write_collapse_header};
+        extern AUIK_EXPORT const umbf::registry::block_stream collapse_header_state{read_collapse_header_state,
+                                                                                    write_collapse_header_state};
+        extern AUIK_EXPORT const umbf::registry::block_stream dummy{read_dummy, write_dummy};
     } // namespace streams
 } // namespace auik

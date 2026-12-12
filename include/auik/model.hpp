@@ -1,19 +1,18 @@
 #pragma once
 
 #include <acul/algorithm.hpp>
-#include <acul/utility.hpp>
-#include <acul/functional/unique_function.hpp>
 #include <acul/assert.hpp>
+#include <acul/functional/unique_function.hpp>
 #include <acul/hash/hashmap.hpp>
 #include <acul/hash/hashset.hpp>
 #include <acul/hash/utils.hpp>
 #include <acul/memory/alloc.hpp>
 #include <acul/scalars.hpp>
 #include <acul/string/string.hpp>
+#include <acul/utility.hpp>
 #include <acul/vector.hpp>
 #include <amal/geometric.hpp>
 #include <auik/symbol_export.h>
-
 
 #define AUIK_MODEL_RECORD_ID_INVALID 0u
 #define AUIK_MODEL_FIELD_ID_INVALID  0u
@@ -22,20 +21,20 @@ namespace auik
 {
     namespace mqa
     {
-        class ModelQueryBuilder;
+        class model_query_builder;
     }
 
-    class Widget;
-    struct Model;
-    struct ModelBinding;
-    struct ModelField;
+    class widget;
+    struct model;
+    struct model_binding;
+    struct model_field;
 
-    using ModelID = u64;
-    using ModelRecordID = u64;
-    using ModelFieldID = u32;
-    using ModelPipelineID = u64;
+    using model_id = u64;
+    using model_record_id = u64;
+    using model_field_id = u32;
+    using model_pipeline_id = u64;
 
-    enum class ModelRecordsOp : u8
+    enum class model_records_op : u8
     {
         create,
         destroy,
@@ -44,32 +43,32 @@ namespace auik
         reset
     };
 
-    struct ModelRecordsEvent
+    struct model_records_event
     {
-        ModelRecordsOp op = ModelRecordsOp::reset;
-        ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_records_op op = model_records_op::reset;
+        model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID;
         u32 from_index = 0u;
         u32 to_index = 0u;
         u32 count = 1u;
     };
 
-    struct ModelFieldChange
+    struct model_field_change
     {
-        ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID;
-        ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
+        model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
     };
 
-    struct ModelFieldChangeBatch
+    struct model_field_change_batch
     {
-        const ModelFieldChange *changes = nullptr;
+        const model_field_change *changes = nullptr;
         u32 count = 0u;
 
-        const ModelFieldChange *begin() const { return changes; }
-        const ModelFieldChange *end() const { return changes ? changes + count : nullptr; }
+        const model_field_change *begin() const { return changes; }
+        const model_field_change *end() const { return changes ? changes + count : nullptr; }
         explicit operator bool() const { return changes && count != 0u; }
     };
 
-    struct ModelBatchData
+    struct model_batch_data
     {
         const void *data = nullptr;
         const void *const *items = nullptr;
@@ -81,27 +80,27 @@ namespace auik
         explicit operator bool() const { return count != 0u && (contiguous() || indexed()); }
     };
 
-    struct ModelBinding;
-    struct ModelFieldModelBinding
+    struct model_binding;
+    struct model_field_model_binding
     {
-        ModelBinding *binding = nullptr;
-        ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_binding *binding = nullptr;
+        model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID;
     };
-    AUIK_EXPORT void dispatch_model_field(ModelField &field);
+    AUIK_EXPORT void dispatch_model_field(model_field &field);
 
-    struct ModelField
+    struct model_field
     {
-        using model_binding_container = acul::vector<ModelFieldModelBinding>;
-        using value_type = ModelFieldModelBinding;
+        using model_binding_container = acul::vector<model_field_model_binding>;
+        using value_type = model_field_model_binding;
         using iterator = model_binding_container::iterator;
         using const_iterator = model_binding_container::const_iterator;
         using model_binding_iterator = model_binding_container::iterator;
         using const_model_binding_iterator = model_binding_container::const_iterator;
 
-        ModelFieldID id = AUIK_MODEL_FIELD_ID_INVALID;
+        model_field_id id = AUIK_MODEL_FIELD_ID_INVALID;
         model_binding_container model_bindings;
 
-        virtual ~ModelField() = default;
+        virtual ~model_field() = default;
         virtual void *data() { return nullptr; }
         virtual const void *data() const { return nullptr; }
         virtual u32 size() const { return 0u; }
@@ -133,13 +132,14 @@ namespace auik
         const_model_binding_iterator model_bindings_cend() const { return model_bindings.cend(); }
     };
 
-    struct ModelRefField final : ModelField
+    struct model_ref_field final : model_field
     {
         void *ptr = nullptr;
         u32 byte_size = 0u;
 
-        ModelRefField() = default;
-        ModelRefField(ModelFieldID field_id, void *field_data, u32 field_size) : ptr(field_data), byte_size(field_size)
+        model_ref_field() = default;
+        model_ref_field(model_field_id field_id, void *field_data, u32 field_size)
+            : ptr(field_data), byte_size(field_size)
         {
             id = field_id;
         }
@@ -151,13 +151,13 @@ namespace auik
     };
 
     template <class T>
-    struct ModelValueField final : ModelField
+    struct model_value_field final : model_field
     {
         T value{};
 
-        ModelValueField() = default;
-        explicit ModelValueField(ModelFieldID field_id) { id = field_id; }
-        ModelValueField(ModelFieldID field_id, T field_value) : value(acul::move(field_value)) { id = field_id; }
+        model_value_field() = default;
+        explicit model_value_field(model_field_id field_id) { id = field_id; }
+        model_value_field(model_field_id field_id, T field_value) : value(acul::move(field_value)) { id = field_id; }
 
         template <class U>
         void set_value(U &&next)
@@ -173,19 +173,19 @@ namespace auik
     };
 
     template <class T, class... Args>
-    inline ModelValueField<T> *make_model_field(ModelFieldID field_id, Args &&...args)
+    inline model_value_field<T> *make_model_field(model_field_id field_id, Args &&...args)
     {
-        return acul::alloc<ModelValueField<T>>(field_id, T(acul::forward<Args>(args)...));
+        return acul::alloc<model_value_field<T>>(field_id, T(acul::forward<Args>(args)...));
     }
 
-    struct ModelRecord
+    struct model_record
     {
-        using field_container = acul::vector<ModelField *>;
-        using value_type = ModelField *;
+        using field_container = acul::vector<model_field *>;
+        using value_type = model_field *;
         using iterator = field_container::iterator;
         using const_iterator = field_container::const_iterator;
 
-        ModelRecordID id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_record_id id = AUIK_MODEL_RECORD_ID_INVALID;
         void *data = nullptr;
         field_container fields;
 
@@ -209,30 +209,30 @@ namespace auik
         const_iterator cend() const { return fields.cend(); }
     };
 
-    using PFN_model_record_id = ModelRecordID (*)(ModelRecord &record);
-    using PFN_model_field_data_batch = ModelBatchData (*)(const ModelRecordID *record_ids, u32 count,
-                                                          ModelFieldID field_id, void *data);
-    using PFN_present_model_record = void (*)(ModelBinding *binding, ModelRecord &record, u32 record_index,
-                                              Widget **widgets, u32 widget_count, void *data);
+    using PFN_model_record_id = model_record_id (*)(model_record &record);
+    using PFN_model_field_data_batch = model_batch_data (*)(const model_record_id *record_ids, u32 count,
+                                                            model_field_id field_id, void *data);
+    using PFN_present_model_record = void (*)(model_binding *binding, model_record &record, u32 record_index,
+                                              widget **widgets, u32 widget_count, void *data);
 
-    struct ModelRecordPresenter
+    struct model_record_presenter
     {
         void *data = nullptr;
-        acul::vector<ModelFieldID> field_ids;
+        acul::vector<model_field_id> field_ids;
         PFN_present_model_record present_record = nullptr;
     };
 
-    AUIK_EXPORT ModelRecordID make_generated_model_record_id(ModelRecord &record);
+    AUIK_EXPORT model_record_id make_generated_model_record_id(model_record &record);
 
-    AUIK_EXPORT ModelField *find_model_field(ModelRecord &record, ModelFieldID field_id);
-    AUIK_EXPORT const ModelField *find_model_field(const ModelRecord &record, ModelFieldID field_id);
+    AUIK_EXPORT model_field *find_model_field(model_record &record, model_field_id field_id);
+    AUIK_EXPORT const model_field *find_model_field(const model_record &record, model_field_id field_id);
 
-    struct Model
+    struct model
     {
-        using record_container = acul::vector<ModelRecord>;
-        using record_index_container = acul::hashmap<ModelRecordID, u32>;
-        using binding_container = acul::vector<ModelBinding *>;
-        using value_type = ModelRecord;
+        using record_container = acul::vector<model_record>;
+        using record_index_container = acul::hashmap<model_record_id, u32>;
+        using binding_container = acul::vector<model_binding *>;
+        using value_type = model_record;
         using iterator = record_container::iterator;
         using const_iterator = record_container::const_iterator;
         using binding_iterator = binding_container::iterator;
@@ -259,14 +259,14 @@ namespace auik
 
         inline u32 record_count() const { return static_cast<u32>(records.size()); }
 
-        mqa::ModelQueryBuilder query() const;
+        mqa::model_query_builder query() const;
 
-        inline ModelRecordID record_id_at(u32 index) const
+        inline model_record_id record_id_at(u32 index) const
         {
             return index < records.size() ? records[index].id : AUIK_MODEL_RECORD_ID_INVALID;
         }
 
-        inline u32 record_index(ModelRecordID record_id) const
+        inline u32 record_index(model_record_id record_id) const
         {
             const auto it = record_indices.find(record_id);
             if (it != record_indices.end()) return it->second;
@@ -275,12 +275,12 @@ namespace auik
 
         inline u32 field_count() const { return records.empty() ? 0u : static_cast<u32>(records[0].fields.size()); }
 
-        inline ModelFieldID field_id_at(u32 index) const
+        inline model_field_id field_id_at(u32 index) const
         {
             if (records.empty() || index >= records[0].fields.size()) return AUIK_MODEL_FIELD_ID_INVALID;
             return records[0].fields[index] ? records[0].fields[index]->id : AUIK_MODEL_FIELD_ID_INVALID;
         }
-        inline u32 field_index(ModelFieldID field_id) const
+        inline u32 field_index(model_field_id field_id) const
         {
             const u32 count = field_count();
             for (u32 index = 0; index < count; ++index)
@@ -288,48 +288,49 @@ namespace auik
             return 0xFFFFFFFFu;
         }
 
-        inline ModelRecord *find_record(ModelRecordID record_id)
+        inline model_record *find_record(model_record_id record_id)
         {
             const u32 index = record_index(record_id);
             return index < records.size() ? &records[index] : nullptr;
         }
 
-        inline const ModelRecord *find_record(ModelRecordID record_id) const
+        inline const model_record *find_record(model_record_id record_id) const
         {
             const u32 index = record_index(record_id);
             return index < records.size() ? &records[index] : nullptr;
         }
 
-        inline void *field_data(ModelRecordID record_id, ModelFieldID field_id)
+        inline void *field_data(model_record_id record_id, model_field_id field_id)
         {
             auto *record = find_record(record_id);
             auto *field = record ? find_model_field(*record, field_id) : nullptr;
             return field ? field->data() : nullptr;
         }
 
-        inline const void *field_data(ModelRecordID record_id, ModelFieldID field_id) const
+        inline const void *field_data(model_record_id record_id, model_field_id field_id) const
         {
             const auto *record = find_record(record_id);
             const auto *field = record ? find_model_field(*record, field_id) : nullptr;
             return field ? field->data() : nullptr;
         }
 
-        AUIK_EXPORT bool write_field(ModelRecordID record_id, ModelFieldID field_id, const void *src);
+        AUIK_EXPORT bool write_field(model_record_id record_id, model_field_id field_id, const void *src);
 
-        inline ModelBatchData field_data_batch(const ModelRecordID *record_ids, u32 count, ModelFieldID field_id) const
+        inline model_batch_data field_data_batch(const model_record_id *record_ids, u32 count,
+                                                 model_field_id field_id) const
         {
             if (field_data_batch_callback) return field_data_batch_callback(record_ids, count, field_id, data);
             return {};
         }
 
-        inline void dispatch_records(const ModelRecordsEvent &event);
+        inline void dispatch_records(const model_records_event &event);
 
-        inline ModelRecordID make_record_id(ModelRecord &record)
+        inline model_record_id make_record_id(model_record &record)
         {
             return make_record_id_cb ? make_record_id_cb(record) : record.id;
         }
 
-        inline ModelRecord &add_record(ModelRecord record)
+        inline model_record &add_record(model_record record)
         {
             record.id = make_record_id(record);
             records.push_back(acul::move(record));
@@ -340,9 +341,9 @@ namespace auik
             return records.back();
         }
 
-        inline ModelRecord &add_record(ModelRecordID record_id, void *data)
+        inline model_record &add_record(model_record_id record_id, void *data)
         {
-            ModelRecord record{};
+            model_record record{};
             record.id = record_id;
             record.data = data;
             return add_record(acul::move(record));
@@ -363,68 +364,68 @@ namespace auik
         const_binding_iterator bindings_cend() const { return bindings.cend(); }
     };
 
-    inline ModelField *add_model_field(ModelRecord &record, ModelField *field)
+    inline model_field *add_model_field(model_record &record, model_field *field)
     {
         if (!field) return nullptr;
         record.fields.push_back(field);
         return field;
     }
 
-    AUIK_EXPORT void release_model_record_fields(ModelRecord &record);
+    AUIK_EXPORT void release_model_record_fields(model_record &record);
 
     template <class T = acul::string>
-    inline ModelValueField<T> *get_value_model_field(Model *model,
-                                                     ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID,
-                                                     ModelFieldID field_id = 1u)
+    inline model_value_field<T> *get_value_model_field(model *model,
+                                                       model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID,
+                                                       model_field_id field_id = 1u)
     {
         if (!model || model->records.empty()) return nullptr;
         auto *record = record_id == AUIK_MODEL_RECORD_ID_INVALID ? &model->records[0] : model->find_record(record_id);
         auto *field = record ? find_model_field(*record, field_id) : nullptr;
-        return field ? static_cast<ModelValueField<T> *>(field) : nullptr;
+        return field ? static_cast<model_value_field<T> *>(field) : nullptr;
     }
 
     template <class T = acul::string>
-    inline const ModelValueField<T> *get_value_model_field(const Model *model,
-                                                           ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID,
-                                                           ModelFieldID field_id = 1u)
+    inline const model_value_field<T> *get_value_model_field(const model *model,
+                                                             model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID,
+                                                             model_field_id field_id = 1u)
     {
         if (!model || model->records.empty()) return nullptr;
         const auto *record =
             record_id == AUIK_MODEL_RECORD_ID_INVALID ? &model->records[0] : model->find_record(record_id);
         const auto *field = record ? find_model_field(*record, field_id) : nullptr;
-        return field ? static_cast<const ModelValueField<T> *>(field) : nullptr;
+        return field ? static_cast<const model_value_field<T> *>(field) : nullptr;
     }
 
     namespace mqa
     {
         template <class T>
-        struct ModelValueQueryAccess
+        struct model_value_query_access
         {
-            static const T *get(const ModelField *field)
+            static const T *get(const model_field *field)
             {
-                return field ? &static_cast<const ModelValueField<T> *>(field)->value : nullptr;
+                return field ? &static_cast<const model_value_field<T> *>(field)->value : nullptr;
             }
         };
 
         template <class T>
-        struct ModelRefQueryAccess
+        struct model_ref_query_access
         {
-            static const T *get(const ModelField *field)
+            static const T *get(const model_field *field)
             {
-                const auto *ref = static_cast<const ModelRefField *>(field);
+                const auto *ref = static_cast<const model_ref_field *>(field);
                 return ref && ref->ptr && ref->byte_size == sizeof(T) ? static_cast<const T *>(ref->ptr) : nullptr;
             }
         };
 
-        template <class Query>
-        inline u32 query_begin_index(const Query &query)
+        template <class Q>
+        inline u32 query_begin_index(const Q &query)
         {
             if constexpr (requires { query.begin_index(); }) return query.begin_index();
             return 0u;
         }
 
-        template <class Query>
-        inline u32 query_end_index(const Query &query, u32 record_count)
+        template <class Q>
+        inline u32 query_end_index(const Q &query, u32 record_count)
         {
             if constexpr (requires { query.end_index(); })
             {
@@ -434,47 +435,47 @@ namespace auik
             return record_count;
         }
 
-        template <class T, class Predicate, class Access = ModelValueQueryAccess<T>>
-        struct ModelFieldQuery
+        template <class T, class P, class A = model_value_query_access<T>>
+        struct model_field_query
         {
-            ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
-            Predicate predicate;
+            model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
+            P predicate;
             u32 field_index = 0xFFFFFFFFu;
 
-            void prepare(const Model &model) { field_index = model.field_index(field_id); }
+            void prepare(const model &model) { field_index = model.field_index(field_id); }
 
-            bool matches(const ModelRecord &record) const
+            bool matches(const model_record &record) const
             {
                 if (field_index >= record.fields.size()) return false;
                 const auto *field = record.fields[field_index];
                 if (!field || field->id != field_id) return false;
-                const auto *value = Access::get(field);
+                const auto *value = A::get(field);
                 return value && predicate(*value);
             }
         };
 
-        template <class Predicate>
-        struct ModelRecordIDQuery
+        template <class P>
+        struct model_record_id_query
         {
-            Predicate predicate;
+            P predicate;
 
-            void prepare(const Model &) {}
-            bool matches(const ModelRecord &record) const { return predicate(record.id); }
+            void prepare(const model &) {}
+            bool matches(const model_record &record) const { return predicate(record.id); }
         };
 
-        template <class Left, class Right>
-        struct ModelQueryAll
+        template <class L, class R>
+        struct model_query_all
         {
-            Left left;
-            Right right;
+            L left;
+            R right;
 
-            void prepare(const Model &model)
+            void prepare(const model &model)
             {
                 left.prepare(model);
                 right.prepare(model);
             }
 
-            bool matches(const ModelRecord &record) const { return left.matches(record) && right.matches(record); }
+            bool matches(const model_record &record) const { return left.matches(record) && right.matches(record); }
 
             u32 begin_index() const
             {
@@ -491,19 +492,19 @@ namespace auik
             }
         };
 
-        template <class Left, class Right>
-        struct ModelQueryAny
+        template <class L, class R>
+        struct model_query_any
         {
-            Left left;
-            Right right;
+            L left;
+            R right;
 
-            void prepare(const Model &model)
+            void prepare(const model &model)
             {
                 left.prepare(model);
                 right.prepare(model);
             }
 
-            bool matches(const ModelRecord &record) const { return left.matches(record) || right.matches(record); }
+            bool matches(const model_record &record) const { return left.matches(record) || right.matches(record); }
 
             u32 begin_index() const
             {
@@ -521,37 +522,37 @@ namespace auik
         };
 
         template <class T>
-        struct ModelQueryEqual
+        struct model_query_equal
         {
             T value;
             bool operator()(const T &candidate) const { return candidate == value; }
         };
 
         template <class T>
-        struct ModelQueryNotEqual
+        struct model_query_not_equal
         {
             T value;
             bool operator()(const T &candidate) const { return candidate != value; }
         };
 
         template <class T>
-        struct ModelQueryIn
+        struct model_query_in
         {
             acul::hashset<T> values;
             bool operator()(const T &candidate) const { return values.count(candidate) != 0u; }
         };
 
-        struct ModelRecordIDInQuery
+        struct model_record_id_in_query
         {
-            acul::hashset<ModelRecordID> values;
+            acul::hashset<model_record_id> values;
             u32 first_record = 0u;
             u32 last_record = 0u;
 
-            void prepare(const Model &model)
+            void prepare(const model &model)
             {
                 first_record = model.record_count();
                 last_record = 0u;
-                for (ModelRecordID record_id : values)
+                for (model_record_id record_id : values)
                 {
                     const u32 index = model.record_index(record_id);
                     if (index >= model.record_count()) continue;
@@ -561,78 +562,78 @@ namespace auik
                 if (first_record == model.record_count()) first_record = last_record = 0u;
             }
 
-            bool matches(const ModelRecord &record) const { return values.count(record.id) != 0u; }
+            bool matches(const model_record &record) const { return values.count(record.id) != 0u; }
             u32 begin_index() const { return first_record; }
             u32 end_index() const { return last_record; }
         };
 
-        template <class T, class Predicate, class Access = ModelValueQueryAccess<T>>
-        inline auto where(ModelFieldID field_id, Predicate predicate)
+        template <class T, class P, class A = model_value_query_access<T>>
+        inline auto where(model_field_id field_id, P predicate)
         {
-            return ModelFieldQuery<T, Predicate, Access>{field_id, acul::move(predicate)};
+            return model_field_query<T, P, A>{field_id, acul::move(predicate)};
         }
 
-        template <class T, class Predicate>
-        inline auto where_ref(ModelFieldID field_id, Predicate predicate)
+        template <class T, class P>
+        inline auto where_ref(model_field_id field_id, P predicate)
         {
-            return where<T, Predicate, ModelRefQueryAccess<T>>(field_id, acul::move(predicate));
+            return where<T, P, model_ref_query_access<T>>(field_id, acul::move(predicate));
         }
 
-        template <class Predicate>
-        inline auto where_record_id(Predicate predicate)
+        template <class P>
+        inline auto where_record_id(P predicate)
         {
-            return ModelRecordIDQuery<Predicate>{acul::move(predicate)};
-        }
-
-        template <class T>
-        inline auto equal(ModelFieldID field_id, T value)
-        {
-            return where<T>(field_id, ModelQueryEqual<T>{acul::move(value)});
+            return model_record_id_query<P>{acul::move(predicate)};
         }
 
         template <class T>
-        inline auto not_equal(ModelFieldID field_id, T value)
+        inline auto equal(model_field_id field_id, T value)
         {
-            return where<T>(field_id, ModelQueryNotEqual<T>{acul::move(value)});
+            return where<T>(field_id, model_query_equal<T>{acul::move(value)});
         }
 
-        inline auto record_id_equal(ModelRecordID record_id)
+        template <class T>
+        inline auto not_equal(model_field_id field_id, T value)
         {
-            return where_record_id(ModelQueryEqual<ModelRecordID>{record_id});
+            return where<T>(field_id, model_query_not_equal<T>{acul::move(value)});
         }
 
-        inline auto record_id_not_equal(ModelRecordID record_id)
+        inline auto record_id_equal(model_record_id record_id)
         {
-            return where_record_id(ModelQueryNotEqual<ModelRecordID>{record_id});
+            return where_record_id(model_query_equal<model_record_id>{record_id});
         }
 
-        template <class Range>
-        inline auto record_id_in(const Range &record_ids)
+        inline auto record_id_not_equal(model_record_id record_id)
         {
-            ModelRecordIDInQuery query;
-            for (ModelRecordID record_id : record_ids) query.values.emplace(record_id);
+            return where_record_id(model_query_not_equal<model_record_id>{record_id});
+        }
+
+        template <class R>
+        inline auto record_id_in(const R &record_ids)
+        {
+            model_record_id_in_query query;
+            for (model_record_id record_id : record_ids) query.values.emplace(record_id);
             return query;
         }
 
-        inline auto record_id_in(const ModelRecordID *record_ids, size_t count)
+        inline auto record_id_in(const model_record_id *record_ids, size_t count)
         {
-            ModelRecordIDInQuery query;
+            model_record_id_in_query query;
             query.values.reserve(count);
             if (record_ids)
                 for (size_t index = 0u; index < count; ++index) query.values.emplace(record_ids[index]);
             return query;
         }
 
-        template <class T, class Range>
-        inline auto field_in(ModelFieldID field_id, const Range &values)
+        template <class T, class range>
+        inline auto field_in(model_field_id field_id, const range &values)
         {
-            ModelQueryIn<T> predicate;
+            model_query_in<T> predicate;
             for (const auto &value : values) predicate.values.emplace(value);
             return where<T>(field_id, acul::move(predicate));
         }
 
-        template <class Query>
-        inline Query all(Query query)
+        template <class Q>
+        inline Q all(Q query)
         {
             return query;
         }
@@ -641,11 +642,11 @@ namespace auik
         inline auto all(First first, Second second, Rest... rest)
         {
             auto right = all(acul::move(second), acul::move(rest)...);
-            return ModelQueryAll<First, decltype(right)>{acul::move(first), acul::move(right)};
+            return model_query_all<First, decltype(right)>{acul::move(first), acul::move(right)};
         }
 
-        template <class Query>
-        inline Query any(Query query)
+        template <class Q>
+        inline Q any(Q query)
         {
             return query;
         }
@@ -654,11 +655,11 @@ namespace auik
         inline auto any(First first, Second second, Rest... rest)
         {
             auto right = any(acul::move(second), acul::move(rest)...);
-            return ModelQueryAny<First, decltype(right)>{acul::move(first), acul::move(right)};
+            return model_query_any<First, decltype(right)>{acul::move(first), acul::move(right)};
         }
 
-        template <class Query>
-        inline void select_model_records(const Model &model, Query query, acul::vector<ModelRecordID> &out)
+        template <class Q>
+        inline void select_model_records(const model &model, Q query, acul::vector<model_record_id> &out)
         {
             out.clear();
             query.prepare(model);
@@ -670,109 +671,109 @@ namespace auik
                 if (query.matches(model.records[index])) out.push_back(model.records[index].id);
         }
 
-        template <class Query>
-        inline acul::vector<ModelRecordID> select_model_records(const Model &model, Query query)
+        template <class Q>
+        inline acul::vector<model_record_id> select_model_records(const model &model, Q query)
         {
-            acul::vector<ModelRecordID> result;
+            acul::vector<model_record_id> result;
             select_model_records(model, acul::move(query), result);
             return result;
         }
 
-        template <class T, class ParentSelector, class Access = ModelValueQueryAccess<T>>
-        struct ModelRelation
+        template <class T, class P, class A = model_value_query_access<T>>
+        struct model_relation
         {
-            ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
-            ParentSelector parent_selector;
+            model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
+            P parent_selector;
             u32 field_index = 0xFFFFFFFFu;
 
-            void prepare(const Model &model) { field_index = model.field_index(field_id); }
+            void prepare(const model &model) { field_index = model.field_index(field_id); }
 
-            bool parent_id(const ModelRecord &record, ModelRecordID &out) const
+            bool parent_id(const model_record &record, model_record_id &out) const
             {
                 if (field_index >= record.fields.size()) return false;
                 const auto *field = record.fields[field_index];
                 if (!field || field->id != field_id) return false;
-                const auto *value = Access::get(field);
+                const auto *value = A::get(field);
                 if (!value) return false;
-                out = static_cast<ModelRecordID>(parent_selector(*value));
+                out = static_cast<model_record_id>(parent_selector(*value));
                 return true;
             }
         };
 
-        template <class T, class ParentSelector, class Access = ModelValueQueryAccess<T>>
-        inline auto relation(ModelFieldID field_id, ParentSelector parent_selector)
+        template <class T, class PS, class A = model_value_query_access<T>>
+        inline auto relation(model_field_id field_id, PS parent_selector)
         {
-            return ModelRelation<T, ParentSelector, Access>{field_id, acul::move(parent_selector)};
+            return model_relation<T, PS, A>{field_id, acul::move(parent_selector)};
         }
 
-        template <class Seed, class Relation>
-        struct ModelRecursiveQuery
+        template <class S, class R>
+        struct model_recursive_query
         {
-            Seed seed;
-            Relation relation;
+            S seed;
+            R relation;
             bool include_seed = true;
-            acul::hashset<ModelRecordID> records;
+            acul::hashset<model_record_id> records;
 
-            void prepare(const Model &model)
+            void prepare(const model &model)
             {
                 records.clear();
                 seed.prepare(model);
                 relation.prepare(model);
 
-                acul::hashmap<ModelRecordID, acul::vector<ModelRecordID>> children;
+                acul::hashmap<model_record_id, acul::vector<model_record_id>> children;
                 children.reserve(model.records.size());
-                acul::vector<ModelRecordID> stack;
+                acul::vector<model_record_id> stack;
                 for (const auto &record : model.records)
                 {
-                    ModelRecordID parent = AUIK_MODEL_RECORD_ID_INVALID;
+                    model_record_id parent = AUIK_MODEL_RECORD_ID_INVALID;
                     if (relation.parent_id(record, parent)) children[parent].push_back(record.id);
                     if (seed.matches(record) && records.emplace(record.id).second) stack.push_back(record.id);
                 }
 
-                acul::hashset<ModelRecordID> seed_records;
+                acul::hashset<model_record_id> seed_records;
                 if (!include_seed) seed_records = records;
                 while (!stack.empty())
                 {
-                    const ModelRecordID parent = stack.back();
+                    const model_record_id parent = stack.back();
                     stack.pop_back();
                     const auto children_it = children.find(parent);
                     if (children_it == children.end()) continue;
-                    for (ModelRecordID child : children_it->second)
+                    for (model_record_id child : children_it->second)
                         if (records.emplace(child).second) stack.push_back(child);
                 }
                 if (!include_seed)
-                    for (ModelRecordID record_id : seed_records) records.erase(record_id);
+                    for (model_record_id record_id : seed_records) records.erase(record_id);
             }
 
-            bool matches(const ModelRecord &record) const { return records.count(record.id) != 0u; }
+            bool matches(const model_record &record) const { return records.count(record.id) != 0u; }
         };
 
-        template <class Seed, class Relation>
-        inline auto recursive(Seed seed, Relation relation, bool include_seed = true)
+        template <class S, class R>
+        inline auto recursive(S seed, R relation, bool include_seed = true)
         {
-            return ModelRecursiveQuery<Seed, Relation>{acul::move(seed), acul::move(relation), include_seed};
+            return model_recursive_query<S, R>{acul::move(seed), acul::move(relation), include_seed};
         }
 
-        template <class Relation>
-        struct ModelOrderedRecursiveQuery
+        template <class R>
+        struct model_ordered_recursive_query
         {
-            acul::vector<ModelRecordID> roots;
-            Relation relation;
+            acul::vector<model_record_id> roots;
+            R relation;
             bool include_roots = true;
-            acul::hashset<ModelRecordID> records;
+            acul::hashset<model_record_id> records;
             u32 first_record = 0u;
             u32 last_record = 0u;
 
-            void prepare(const Model &model)
+            void prepare(const model &model)
             {
                 records.clear();
                 first_record = model.record_count();
                 last_record = 0u;
                 relation.prepare(model);
-                acul::hashset<ModelRecordID> visited;
+                acul::hashset<model_record_id> visited;
                 visited.reserve(roots.size());
 
-                for (ModelRecordID root : roots)
+                for (model_record_id root : roots)
                 {
                     const u32 root_index = model.record_index(root);
                     if (root_index >= model.records.size() || !visited.emplace(root).second) continue;
@@ -783,7 +784,7 @@ namespace auik
                     for (u32 index = root_index + 1u; index < model.records.size(); ++index)
                     {
                         const auto &record = model.records[index];
-                        ModelRecordID parent = AUIK_MODEL_RECORD_ID_INVALID;
+                        model_record_id parent = AUIK_MODEL_RECORD_ID_INVALID;
                         if (!relation.parent_id(record, parent) || visited.count(parent) == 0u) break;
                         visited.emplace(record.id);
                         records.emplace(record.id);
@@ -794,34 +795,34 @@ namespace auik
                 if (first_record == model.record_count()) first_record = last_record = 0u;
             }
 
-            bool matches(const ModelRecord &record) const { return records.count(record.id) != 0u; }
+            bool matches(const model_record &record) const { return records.count(record.id) != 0u; }
             u32 begin_index() const { return first_record; }
             u32 end_index() const { return last_record; }
         };
 
-        template <class Relation>
-        inline auto recursive_ordered(ModelRecordID root, Relation relation, bool include_root = true)
+        template <class R>
+        inline auto recursive_ordered(model_record_id root, R relation, bool include_root = true)
         {
-            acul::vector<ModelRecordID> roots{root};
-            return ModelOrderedRecursiveQuery<Relation>{acul::move(roots), acul::move(relation), include_root};
+            acul::vector<model_record_id> roots{root};
+            return model_ordered_recursive_query<R>{acul::move(roots), acul::move(relation), include_root};
         }
 
-        template <class Relation>
-        inline auto recursive_ordered(acul::vector<ModelRecordID> roots, Relation relation, bool include_roots = true)
+        template <class R>
+        inline auto recursive_ordered(acul::vector<model_record_id> roots, R relation, bool include_roots = true)
         {
-            return ModelOrderedRecursiveQuery<Relation>{acul::move(roots), acul::move(relation), include_roots};
+            return model_ordered_recursive_query<R>{acul::move(roots), acul::move(relation), include_roots};
         }
 
-        template <class Relation>
-        inline void select_model_records(const Model &model, ModelOrderedRecursiveQuery<Relation> query,
-                                         acul::vector<ModelRecordID> &out)
+        template <class R>
+        inline void select_model_records(const model &model, model_ordered_recursive_query<R> query,
+                                         acul::vector<model_record_id> &out)
         {
             out.clear();
             query.relation.prepare(model);
 
             acul::vector<u32> root_indices;
             root_indices.reserve(query.roots.size());
-            for (ModelRecordID root : query.roots)
+            for (model_record_id root : query.roots)
             {
                 const u32 index = model.record_index(root);
                 if (index < model.record_count()) root_indices.push_back(index);
@@ -836,7 +837,7 @@ namespace auik
                 u32 subtree_end = root_index + 1u;
                 while (subtree_end < model.record_count())
                 {
-                    ModelRecordID parent_id = AUIK_MODEL_RECORD_ID_INVALID;
+                    model_record_id parent_id = AUIK_MODEL_RECORD_ID_INVALID;
                     if (!query.relation.parent_id(model.records[subtree_end], parent_id)) break;
                     const u32 parent_index = model.record_index(parent_id);
                     if (parent_index < root_index || parent_index >= subtree_end) break;
@@ -850,40 +851,40 @@ namespace auik
             }
         }
 
-        template <class Relation>
-        inline acul::vector<ModelRecordID> select_model_records(const Model &model,
-                                                                ModelOrderedRecursiveQuery<Relation> query)
+        template <class R>
+        inline acul::vector<model_record_id> select_model_records(const model &model,
+                                                                  model_ordered_recursive_query<R> query)
         {
-            acul::vector<ModelRecordID> result;
+            acul::vector<model_record_id> result;
             select_model_records(model, acul::move(query), result);
             return result;
         }
 
-        template <class Query>
-        struct ModelQueryUntil
+        template <class Q>
+        struct model_query_until
         {
-            Query query;
+            Q query;
             bool inclusive = false;
 
-            void prepare(const Model &model) { query.prepare(model); }
-            bool matches(const ModelRecord &record) const { return query.matches(record); }
+            void prepare(const model &model) { query.prepare(model); }
+            bool matches(const model_record &record) const { return query.matches(record); }
         };
 
-        template <class Query>
-        inline auto until(Query query)
+        template <class Q>
+        inline auto until(Q query)
         {
-            return ModelQueryUntil<Query>{acul::move(query), false};
+            return model_query_until<Q>{acul::move(query), false};
         }
 
-        template <class Query>
-        inline auto through(Query query)
+        template <class Q>
+        inline auto through(Q query)
         {
-            return ModelQueryUntil<Query>{acul::move(query), true};
+            return model_query_until<Q>{acul::move(query), true};
         }
 
-        template <class Query, class Stop>
-        inline void select_model_records(const Model &model, Query query, ModelQueryUntil<Stop> stop,
-                                         acul::vector<ModelRecordID> &out)
+        template <class Q, class S>
+        inline void select_model_records(const model &model, Q query, model_query_until<S> stop,
+                                         acul::vector<model_record_id> &out)
         {
             out.clear();
             query.prepare(model);
@@ -904,17 +905,17 @@ namespace auik
             }
         }
 
-        template <class Query, class Stop>
-        inline acul::vector<ModelRecordID> select_model_records(const Model &model, Query query,
-                                                                ModelQueryUntil<Stop> stop)
+        template <class Q, class S>
+        inline acul::vector<model_record_id> select_model_records(const model &model, Q query,
+                                                                  model_query_until<S> stop)
         {
-            acul::vector<ModelRecordID> result;
+            acul::vector<model_record_id> result;
             select_model_records(model, acul::move(query), acul::move(stop), result);
             return result;
         }
 
-        template <class Query>
-        inline ModelRecordID select_first_model_record(const Model &model, Query query)
+        template <class Q>
+        inline model_record_id select_first_model_record(const model &model, Q query)
         {
             query.prepare(model);
             const u32 begin = query_begin_index(query);
@@ -926,104 +927,109 @@ namespace auik
 
         namespace field
         {
-            struct RecordID
+            struct record_id
             {
             };
 
             template <class T>
-            struct Value
+            struct value
             {
-                ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
+                model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
             };
 
-            inline constexpr RecordID id{};
+            inline constexpr record_id id{};
 
             template <class T>
-            inline Value<T> value(ModelFieldID field_id)
+            inline value<T> get_value(model_field_id field_id)
             {
                 return {field_id};
             }
         } // namespace field
 
-        class ModelRecordIDWhereBuilder
+        class model_record_id_where_builder
         {
         public:
-            explicit ModelRecordIDWhereBuilder(const Model &model) : _model(model) {}
+            explicit model_record_id_where_builder(const model &model) : _model(model) {}
 
-            template <class Range>
-            acul::vector<ModelRecordID> in(const Range &record_ids) const
+            template <class range>
+            acul::vector<model_record_id> in(const range &record_ids) const
             {
                 return select_model_records(_model, record_id_in(record_ids));
             }
 
-            acul::vector<ModelRecordID> in(const ModelRecordID *record_ids, size_t count) const
+            acul::vector<model_record_id> in(const model_record_id *record_ids, size_t count) const
             {
                 return select_model_records(_model, record_id_in(record_ids, count));
             }
 
         private:
-            const Model &_model;
+            const model &_model;
         };
 
         template <class T>
-        class ModelFieldWhereBuilder
+        class model_field_where_builder
         {
         public:
-            ModelFieldWhereBuilder(const Model &model, ModelFieldID field_id) : _model(model), _field_id(field_id) {}
+            model_field_where_builder(const model &model, model_field_id field_id) : _model(model), _field_id(field_id)
+            {
+            }
 
-            template <class Range>
-            acul::vector<ModelRecordID> in(const Range &values) const
+            template <class range>
+            acul::vector<model_record_id> in(const range &values) const
             {
                 return select_model_records(_model, field_in<T>(_field_id, values));
             }
 
         private:
-            const Model &_model;
-            ModelFieldID _field_id = AUIK_MODEL_FIELD_ID_INVALID;
+            const model &_model;
+            model_field_id _field_id = AUIK_MODEL_FIELD_ID_INVALID;
         };
 
-        class ModelQueryBuilder
+        class model_query_builder
         {
         public:
-            explicit ModelQueryBuilder(const Model &model) : _model(model) {}
+            explicit model_query_builder(const model &model) : _model(model) {}
 
-            ModelQueryBuilder all() const { return *this; }
-            ModelRecordIDWhereBuilder where(field::RecordID) const { return ModelRecordIDWhereBuilder(_model); }
+            model_query_builder all() const { return *this; }
+            model_record_id_where_builder where(field::record_id) const
+            {
+                return model_record_id_where_builder(_model);
+            }
 
             template <class T>
-            ModelFieldWhereBuilder<T> where(field::Value<T> value) const
+            model_field_where_builder<T> where(field::value<T> value) const
             {
-                return ModelFieldWhereBuilder<T>(_model, value.field_id);
+                return model_field_where_builder<T>(_model, value.field_id);
             }
 
         private:
-            const Model &_model;
+            const model &_model;
         };
     } // namespace mqa
 
-    inline mqa::ModelQueryBuilder Model::query() const { return mqa::ModelQueryBuilder(*this); }
+    inline mqa::model_query_builder model::query() const { return mqa::model_query_builder(*this); }
 
     using PFN_model_pipeline_process = bool (*)(void *data, const void *src, void *dst);
-    struct ModelPipelineNode
+    struct model_pipeline_node
     {
-        ModelPipelineID id = 0u;
+        model_pipeline_id id = 0u;
         PFN_model_pipeline_process process = nullptr;
         PFN_model_pipeline_process process_reverse = nullptr;
         u32 src_size = 0u;
         u32 dst_size = 0u;
         void *data = nullptr;
-        ModelPipelineNode *next = nullptr;
+        model_pipeline_node *next = nullptr;
     };
 
-    struct ModelPipelineCacheKey
+    struct model_pipeline_cache_key
     {
-        ModelID model_id = 0u;
-        ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID;
-        ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
-        ModelPipelineID pipeline_id = 0u;
+        model_id model_id = 0u;
+        model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
+        model_pipeline_id pipeline_id = 0u;
     };
 
-    inline bool operator==(const ModelPipelineCacheKey &a, const ModelPipelineCacheKey &b)
+    inline bool operator==(const model_pipeline_cache_key &a, const model_pipeline_cache_key &b)
     {
         return a.model_id == b.model_id && a.record_id == b.record_id && a.field_id == b.field_id &&
                a.pipeline_id == b.pipeline_id;
@@ -1031,36 +1037,36 @@ namespace auik
 
     using PFN_destroy_model_pipeline_cache_value = void (*)(void *);
 
-    struct ModelPipelineCacheEntry
+    struct model_pipeline_cache_entry
     {
-        ModelPipelineCacheKey key;
+        model_pipeline_cache_key key;
         void *data = nullptr;
         u32 size = 0u;
         PFN_destroy_model_pipeline_cache_value destroy = nullptr;
     };
 
-    using PFN_destroy_model = void (*)(Model *);
-    using PFN_destroy_model_pipeline = void (*)(ModelPipelineNode *);
+    using PFN_destroy_model = void (*)(model *);
+    using PFN_destroy_model_pipeline = void (*)(model_pipeline_node *);
 
-    struct ModelDB
+    struct model_db
     {
-        struct ModelEntry
+        struct model_entry
         {
-            ModelID id = 0u;
-            Model model;
+            model_id id = 0u;
+            model model;
             PFN_destroy_model destroy = nullptr;
         };
 
-        struct PipelineEntry
+        struct pipeline_entry
         {
             u64 id = 0u;
-            ModelPipelineNode *pipeline = nullptr;
+            model_pipeline_node *pipeline = nullptr;
             PFN_destroy_model_pipeline destroy = nullptr;
         };
 
-        using model_container = acul::hashmap<ModelID, ModelEntry>;
-        using pipeline_container = acul::hashmap<u64, PipelineEntry>;
-        using binding_container = acul::vector<ModelBinding *>;
+        using model_container = acul::hashmap<model_id, model_entry>;
+        using pipeline_container = acul::hashmap<u64, pipeline_entry>;
+        using binding_container = acul::vector<model_binding *>;
         using model_iterator = model_container::iterator;
         using const_model_iterator = model_container::const_iterator;
         using pipeline_iterator = pipeline_container::iterator;
@@ -1069,18 +1075,18 @@ namespace auik
         model_container models;
         pipeline_container pipelines;
         acul::vector<u8> _pipeline_allocation_pool;
-        acul::vector<ModelPipelineCacheEntry> _pipeline_cache_entries;
+        acul::vector<model_pipeline_cache_entry> _pipeline_cache_entries;
         u32 _pipeline_allocation_input_stride = 0u;
         u32 _pipeline_allocation_count = 0u;
         u32 _pipeline_cache_scope_depth = 0u;
         bool synced = false;
 
-        ~ModelDB() { clear(); }
+        ~model_db() { clear(); }
 
         AUIK_EXPORT void clear();
-        // Takes ownership of binding and activates it for this database.
-        AUIK_EXPORT bool register_binding(ModelBinding *binding);
-        AUIK_EXPORT bool unregister_binding(ModelBinding *binding);
+        // takes ownership of binding and activates it for this database.
+        AUIK_EXPORT bool register_binding(struct model_binding *binding);
+        AUIK_EXPORT bool unregister_binding(struct model_binding *binding);
 
     private:
         binding_container _bindings;
@@ -1101,73 +1107,74 @@ namespace auik
         const_pipeline_iterator pipelines_cend() const { return pipelines.cend(); }
     };
 
-    struct ModelFieldAccess
+    struct model_field_access
     {
-        ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID;
-        ModelFieldID field_id = AUIK_MODEL_FIELD_ID_INVALID;
-        ModelPipelineNode *pipeline = nullptr;
+        model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_field_id field_id = AUIK_MODEL_FIELD_ID_INVALID;
+        model_pipeline_node *pipeline = nullptr;
     };
 
-    using PFN_model_binding_dispatch = void (*)(ModelBinding *, const ModelRecordsEvent &);
-    using PFN_model_binding_field_dispatch = void (*)(ModelBinding *, ModelRecordID, ModelFieldID);
-    using PFN_model_binding_field_batch_dispatch = void (*)(ModelBinding *, const ModelFieldChangeBatch &);
-    using PFN_model_binding_access_field = bool (*)(ModelBinding *, ModelRecordID, ModelFieldID, ModelFieldAccess *);
+    using PFN_model_binding_dispatch = void (*)(model_binding *, const model_records_event &);
+    using PFN_model_binding_field_dispatch = void (*)(model_binding *, model_record_id, model_field_id);
+    using PFN_model_binding_field_batch_dispatch = void (*)(model_binding *, const model_field_change_batch &);
+    using PFN_model_binding_access_field = bool (*)(model_binding *, model_record_id, model_field_id,
+                                                    model_field_access *);
 
-    struct ModelBinding
+    struct model_binding
     {
-        ModelDB *db = nullptr;
-        ModelID model_id = 0u;
-        acul::vector<ModelRecordID> records;
+        model_db *db = nullptr;
+        model_id model_id = 0u;
+        acul::vector<model_record_id> records;
         void *access_data = nullptr;
-        ModelFieldAccess default_access;
-        ModelRecordPresenter presenter;
-        acul::unique_function<void(const ModelRecordsEvent &)> on_records = nullptr;
-        acul::unique_function<void(ModelRecordID, ModelFieldID)> on_field_change = nullptr;
-        acul::unique_function<void(const ModelFieldChangeBatch &)> on_field_change_batch = nullptr;
+        model_field_access default_access;
+        model_record_presenter presenter;
+        acul::unique_function<void(const model_records_event &)> on_records = nullptr;
+        acul::unique_function<void(model_record_id, model_field_id)> on_field_change = nullptr;
+        acul::unique_function<void(const model_field_change_batch &)> on_field_change_batch = nullptr;
         PFN_model_binding_dispatch on_dispatch = nullptr;
         PFN_model_binding_field_dispatch on_field_dispatch = nullptr;
         PFN_model_binding_field_batch_dispatch on_field_batch_dispatch = nullptr;
         PFN_model_binding_access_field access_field = nullptr;
     };
 
-    inline Model *find_model(const ModelDB *db, ModelID id)
+    inline model *find_model(const model_db *db, model_id id)
     {
         if (!db) return nullptr;
         const auto it = db->models.find(id);
-        return it != db->models.end() ? const_cast<Model *>(&it->second.model) : nullptr;
+        return it != db->models.end() ? const_cast<model *>(&it->second.model) : nullptr;
     }
 
-    inline const Model *find_const_model(const ModelDB *db, ModelID id)
+    inline const model *find_const_model(const model_db *db, model_id id)
     {
         if (!db) return nullptr;
         const auto it = db->models.find(id);
         return it != db->models.end() ? &it->second.model : nullptr;
     }
 
-    inline ModelPipelineNode *find_model_pipeline(const ModelDB *db, u64 id)
+    inline model_pipeline_node *find_model_pipeline(const model_db *db, u64 id)
     {
         if (!db) return nullptr;
         const auto it = db->pipelines.find(id);
         return it != db->pipelines.end() ? it->second.pipeline : nullptr;
     }
 
-    AUIK_EXPORT bool register_model(ModelDB *db, ModelID id, Model model, PFN_destroy_model destroy = nullptr);
-    AUIK_EXPORT bool unregister_model(ModelDB *db, ModelID id);
-    AUIK_EXPORT bool register_model_pipeline(ModelDB *db, u64 id, ModelPipelineNode *pipeline,
+    AUIK_EXPORT bool register_model(model_db *db, model_id id, model model, PFN_destroy_model destroy = nullptr);
+    AUIK_EXPORT bool unregister_model(model_db *db, model_id id);
+    AUIK_EXPORT bool register_model_pipeline(model_db *db, u64 id, model_pipeline_node *pipeline,
                                              PFN_destroy_model_pipeline destroy = nullptr);
-    AUIK_EXPORT void destroy_model_fields(Model *model);
-    AUIK_EXPORT ModelID make_generated_model_id();
+    AUIK_EXPORT void destroy_model_fields(model *model);
+    AUIK_EXPORT model_id make_generated_model_id();
 
     template <class T>
-    inline Model *make_value_model(ModelDB *db, ModelID model_id = 0u, ModelFieldID field_id = 1u, T value = {})
+    inline model *make_value_model(model_db *db, model_id model_id = 0u, model_field_id field_id = 1u, T value = {})
     {
         if (!db) return nullptr;
         if (model_id == 0u) model_id = make_generated_model_id();
         if (find_model(db, model_id)) return nullptr;
-        Model model{};
+        model model{};
         model.make_record_id_cb = make_generated_model_record_id;
 
-        ModelRecord record{};
+        model_record record{};
         auto *field = make_model_field<T>(field_id, acul::move(value));
         add_model_field(record, field);
         model.add_record(acul::move(record));
@@ -1180,74 +1187,77 @@ namespace auik
         return find_model(db, model_id);
     }
 
-    AUIK_EXPORT u32 get_model_pipeline_intermediate_stride(ModelPipelineNode *pipeline);
-    AUIK_EXPORT void sync_model_db(ModelDB *db);
-    AUIK_EXPORT void clear_model_db(ModelDB *db);
-    AUIK_EXPORT bool model_pipeline_cache_active(const ModelDB *db);
-    AUIK_EXPORT void begin_model_pipeline_cache(ModelDB *db);
-    AUIK_EXPORT void end_model_pipeline_cache(ModelDB *db);
-    AUIK_EXPORT const ModelPipelineCacheEntry *find_model_pipeline_cache_entry(const ModelDB *db,
-                                                                               const ModelPipelineCacheKey &key);
+    AUIK_EXPORT u32 get_model_pipeline_intermediate_stride(model_pipeline_node *pipeline);
+    AUIK_EXPORT void sync_model_db(model_db *db);
+    AUIK_EXPORT void clear_model_db(model_db *db);
+    AUIK_EXPORT bool model_pipeline_cache_active(const model_db *db);
+    AUIK_EXPORT void begin_model_pipeline_cache(model_db *db);
+    AUIK_EXPORT void end_model_pipeline_cache(model_db *db);
+    AUIK_EXPORT const model_pipeline_cache_entry *find_model_pipeline_cache_entry(const model_db *db,
+                                                                                  const model_pipeline_cache_key &key);
 
     template <class T>
-    inline const T *find_model_pipeline_cache_value(const ModelDB *db, const ModelPipelineCacheKey &key)
+    inline const T *find_model_pipeline_cache_value(const model_db *db, const model_pipeline_cache_key &key)
     {
         const auto *entry = find_model_pipeline_cache_entry(db, key);
         return entry && entry->data && entry->size == sizeof(T) ? static_cast<const T *>(entry->data) : nullptr;
     }
 
     template <class T>
-    inline void store_model_pipeline_cache_value(ModelDB *db, const ModelPipelineCacheKey &key, const T &value)
+    inline void store_model_pipeline_cache_value(model_db *db, const model_pipeline_cache_key &key, const T &value)
     {
         if (!model_pipeline_cache_active(db) || find_model_pipeline_cache_entry(db, key)) return;
         auto *data = acul::alloc<T>(value);
         if (!data) return;
-        db->_pipeline_cache_entries.push_back(ModelPipelineCacheEntry{
+        db->_pipeline_cache_entries.push_back(model_pipeline_cache_entry{
             key,
             data,
             sizeof(T),
             [](void *ptr) { acul::release(static_cast<T *>(ptr)); },
         });
     }
-    AUIK_EXPORT bool is_model_binding_valid(const ModelBinding &binding);
-    AUIK_EXPORT bool is_model_field_access_valid(ModelDB *db, ModelID model_id, const ModelFieldAccess &access);
-    AUIK_EXPORT void *get_model_field_access_data(ModelDB *db, ModelID model_id, const ModelFieldAccess &access);
-    AUIK_EXPORT const void *get_model_field_access_data(const ModelDB *db, ModelID model_id,
-                                                        const ModelFieldAccess &access);
-    AUIK_EXPORT bool write_model_field_access(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
+    AUIK_EXPORT bool is_model_binding_valid(const model_binding &binding);
+    AUIK_EXPORT bool is_model_field_access_valid(model_db *db, model_id model_id, const model_field_access &access);
+    AUIK_EXPORT void *get_model_field_access_data(model_db *db, model_id model_id, const model_field_access &access);
+    AUIK_EXPORT const void *get_model_field_access_data(const model_db *db, model_id model_id,
+                                                        const model_field_access &access);
+    AUIK_EXPORT bool write_model_field_access(model_db *db, model_id model_id, const model_field_access &access,
                                               const void *src);
-    AUIK_EXPORT ModelField *resolve_model_field(ModelDB *db, ModelID model_id, const ModelFieldAccess &access);
-    AUIK_EXPORT const ModelField *resolve_model_field(const ModelDB *db, ModelID model_id,
-                                                      const ModelFieldAccess &access);
-    AUIK_EXPORT bool process_model_field_access(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
+    AUIK_EXPORT model_field *resolve_model_field(model_db *db, model_id model_id, const model_field_access &access);
+    AUIK_EXPORT const model_field *resolve_model_field(const model_db *db, model_id model_id,
+                                                       const model_field_access &access);
+    AUIK_EXPORT bool process_model_field_access(model_db *db, model_id model_id, const model_field_access &access,
                                                 void *dst);
-    AUIK_EXPORT bool process_model_field_access_reverse(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
-                                                        const void *src);
+    AUIK_EXPORT bool process_model_field_access_reverse(model_db *db, model_id model_id,
+                                                        const model_field_access &access, const void *src);
 
     template <class T>
-    inline ModelValueField<T> *get_model_value_field(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
+    inline model_value_field<T> *get_model_value_field(model_db *db, model_id model_id,
+                                                       const model_field_access &access)
     {
         auto *field = resolve_model_field(db, model_id, access);
-        return field ? static_cast<ModelValueField<T> *>(field) : nullptr;
+        return field ? static_cast<model_value_field<T> *>(field) : nullptr;
     }
 
     template <class T>
-    inline const ModelValueField<T> *get_model_value_field(const ModelDB *db, ModelID model_id,
-                                                           const ModelFieldAccess &access)
+    inline const model_value_field<T> *get_model_value_field(const model_db *db, model_id model_id,
+                                                             const model_field_access &access)
     {
         const auto *field = resolve_model_field(db, model_id, access);
-        return field ? static_cast<const ModelValueField<T> *>(field) : nullptr;
+        return field ? static_cast<const model_value_field<T> *>(field) : nullptr;
     }
 
     template <class T>
-    inline const T *get_model_field_access_value(const ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
+    inline const T *get_model_field_access_value(const model_db *db, model_id model_id,
+                                                 const model_field_access &access)
     {
         const auto *field = resolve_model_field(db, model_id, access);
         return field ? field->template as<T>() : nullptr;
     }
 
     template <class T, class U>
-    inline bool write_model_field_access_value(ModelDB *db, ModelID model_id, const ModelFieldAccess &access, U &&value)
+    inline bool write_model_field_access_value(model_db *db, model_id model_id, const model_field_access &access,
+                                               U &&value)
     {
         if (access.pipeline)
         {
@@ -1261,30 +1271,31 @@ namespace auik
     }
 
     template <class T, class U>
-    inline bool set_model_field_access_value(ModelDB *db, ModelID model_id, const ModelFieldAccess &access, U &&value)
+    inline bool set_model_field_access_value(model_db *db, model_id model_id, const model_field_access &access,
+                                             U &&value)
     {
         if (!write_model_field_access_value<T>(db, model_id, access, acul::forward<U>(value))) return false;
         if (auto *field = resolve_model_field(db, model_id, access)) dispatch_model_field(*field);
         return true;
     }
 
-    AUIK_EXPORT ModelRecordID first_model_record_id(ModelDB *db, ModelID model_id);
-    AUIK_EXPORT bool default_access_model_binding_field(ModelBinding *binding, ModelRecordID record_id,
-                                                        ModelFieldID field_id, ModelFieldAccess *out);
-    AUIK_EXPORT bool access_model_binding_field(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id,
-                                                ModelFieldAccess &out);
-    AUIK_EXPORT bool access_model_binding_field(ModelBinding &binding, ModelFieldAccess &out);
-    AUIK_EXPORT void dispatch_model_field(ModelField &field);
-    AUIK_EXPORT bool process_model_pipeline(ModelDB *db, ModelPipelineNode *pipeline, const void *src, void *dst);
-    AUIK_EXPORT bool process_model_pipeline_reverse(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
+    AUIK_EXPORT model_record_id first_model_record_id(model_db *db, model_id model_id);
+    AUIK_EXPORT bool default_access_model_binding_field(model_binding *binding, model_record_id record_id,
+                                                        model_field_id field_id, model_field_access *out);
+    AUIK_EXPORT bool access_model_binding_field(model_binding &binding, model_record_id record_id,
+                                                model_field_id field_id, model_field_access &out);
+    AUIK_EXPORT bool access_model_binding_field(model_binding &binding, model_field_access &out);
+    AUIK_EXPORT void dispatch_model_field(model_field &field);
+    AUIK_EXPORT bool process_model_pipeline(model_db *db, model_pipeline_node *pipeline, const void *src, void *dst);
+    AUIK_EXPORT bool process_model_pipeline_reverse(model_db *db, model_pipeline_node *pipeline, const void *src,
                                                     void *dst);
 
     template <class T>
-    inline bool read_model_field_access_value(ModelDB *db, ModelID model_id, const ModelFieldAccess &access, T &out)
+    inline bool read_model_field_access_value(model_db *db, model_id model_id, const model_field_access &access, T &out)
     {
         if (access.pipeline)
         {
-            const ModelPipelineCacheKey key{model_id, access.record_id, access.field_id, access.pipeline->id};
+            const model_pipeline_cache_key key{model_id, access.record_id, access.field_id, access.pipeline->id};
             if (access.pipeline->id != 0u)
                 if (const auto *cached = find_model_pipeline_cache_value<T>(db, key))
                 {
@@ -1302,62 +1313,63 @@ namespace auik
     }
 
     template <class T>
-    inline bool read_model_binding_value(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id, T &out)
+    inline bool read_model_binding_value(model_binding &binding, model_record_id record_id, model_field_id field_id,
+                                         T &out)
     {
-        ModelFieldAccess access{};
+        model_field_access access{};
         return access_model_binding_field(binding, record_id, field_id, access) &&
                read_model_field_access_value(binding.db, binding.model_id, access, out);
     }
 
     template <class T>
-    inline bool read_model_binding_value(ModelBinding &binding, T &out)
+    inline bool read_model_binding_value(model_binding &binding, T &out)
     {
-        ModelFieldAccess access{};
+        model_field_access access{};
         return access_model_binding_field(binding, access) &&
                read_model_field_access_value(binding.db, binding.model_id, access, out);
     }
 
     template <class T, class U>
-    inline bool set_model_binding_value(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id,
+    inline bool set_model_binding_value(model_binding &binding, model_record_id record_id, model_field_id field_id,
                                         U &&value)
     {
-        ModelFieldAccess access{};
+        model_field_access access{};
         return access_model_binding_field(binding, record_id, field_id, access) &&
                set_model_field_access_value<T>(binding.db, binding.model_id, access, acul::forward<U>(value));
     }
 
     template <class T, class U>
-    inline bool set_model_binding_value(ModelBinding &binding, U &&value)
+    inline bool set_model_binding_value(model_binding &binding, U &&value)
     {
-        ModelFieldAccess access{};
+        model_field_access access{};
         return access_model_binding_field(binding, access) &&
                set_model_field_access_value<T>(binding.db, binding.model_id, access, acul::forward<U>(value));
     }
 
-    inline ModelBinding *make_model_binding(ModelID model_id)
+    inline model_binding *make_model_binding(model_id model_id)
     {
-        auto *binding = acul::alloc<ModelBinding>();
+        auto *binding = acul::alloc<model_binding>();
         binding->model_id = model_id;
         binding->access_field = default_access_model_binding_field;
         return binding;
     }
 
-    inline ModelBinding *make_model_binding(ModelID model_id, ModelRecordID record_id, ModelFieldID field_id,
-                                            ModelPipelineNode *pipeline = nullptr)
+    inline model_binding *make_model_binding(model_id model_id, model_record_id record_id, model_field_id field_id,
+                                             model_pipeline_node *pipeline = nullptr)
     {
         auto *binding = make_model_binding(model_id);
         binding->default_access = {record_id, field_id, pipeline};
         return binding;
     }
 
-    inline ModelBinding *make_value_model_binding(ModelID model_id, ModelFieldID field_id = 1u,
-                                                  ModelRecordID record_id = AUIK_MODEL_RECORD_ID_INVALID,
-                                                  ModelPipelineNode *pipeline = nullptr)
+    inline model_binding *make_value_model_binding(model_id model_id, model_field_id field_id = 1u,
+                                                   model_record_id record_id = AUIK_MODEL_RECORD_ID_INVALID,
+                                                   model_pipeline_node *pipeline = nullptr)
     {
         return make_model_binding(model_id, record_id, field_id, pipeline);
     }
 
-    AUIK_EXPORT void attach_model_binding(ModelBinding &binding);
+    AUIK_EXPORT void attach_model_binding(model_binding &binding);
 
     template <class T>
     inline void erase_model_binding_ptr(acul::vector<T *> &items, T *value)
@@ -1369,61 +1381,60 @@ namespace auik
         }
     }
 
-    AUIK_EXPORT void detach_model_binding(ModelBinding &binding);
+    AUIK_EXPORT void detach_model_binding(model_binding &binding);
 
-    AUIK_EXPORT ModelRecordID *find_model_binding_record(ModelBinding &binding, ModelRecordID record_id);
+    AUIK_EXPORT model_record_id *find_model_binding_record(model_binding &binding, model_record_id record_id);
 
-    inline void bind_model_record(ModelBinding &binding, ModelRecordID record_id)
+    inline void bind_model_record(model_binding &binding, model_record_id record_id)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         binding.records.push_back(record_id);
     }
 
-    AUIK_EXPORT void rebuild_model_binding_records(ModelBinding &binding);
-    AUIK_EXPORT void default_dispatch_model_binding(ModelBinding *binding, const ModelRecordsEvent &event);
-    AUIK_EXPORT void default_dispatch_model_binding_field(ModelBinding *binding, ModelRecordID record_id,
-                                                          ModelFieldID field_id);
-    AUIK_EXPORT void default_dispatch_model_binding_field_batch(ModelBinding *binding,
-                                                                const ModelFieldChangeBatch &batch);
+    AUIK_EXPORT void rebuild_model_binding_records(model_binding &binding);
+    AUIK_EXPORT void default_dispatch_model_binding(model_binding *binding, const model_records_event &event);
+    AUIK_EXPORT void default_dispatch_model_binding_field(model_binding *binding, model_record_id record_id,
+                                                          model_field_id field_id);
+    AUIK_EXPORT void default_dispatch_model_binding_field_batch(model_binding *binding,
+                                                                const model_field_change_batch &batch);
 
-    inline void dispatch_model_binding(ModelBinding &binding, const ModelRecordsEvent &event)
+    inline void dispatch_model_binding(model_binding &binding, const model_records_event &event)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         if (binding.on_dispatch) binding.on_dispatch(&binding, event);
         else default_dispatch_model_binding(&binding, event);
     }
 
-    inline void dispatch_model_binding_field(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id)
+    inline void dispatch_model_binding_field(model_binding &binding, model_record_id record_id, model_field_id field_id)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         if (binding.on_field_dispatch) binding.on_field_dispatch(&binding, record_id, field_id);
         else default_dispatch_model_binding_field(&binding, record_id, field_id);
     }
 
-    inline void dispatch_model_binding_field_batch(ModelBinding &binding, const ModelFieldChangeBatch &batch)
+    inline void dispatch_model_binding_field_batch(model_binding &binding, const model_field_change_batch &batch)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         if (!batch) return;
         if (binding.on_field_batch_dispatch) binding.on_field_batch_dispatch(&binding, batch);
         else if (binding.on_field_dispatch)
-            for (const auto &change : batch)
-                binding.on_field_dispatch(&binding, change.record_id, change.field_id);
+            for (const auto &change : batch) binding.on_field_dispatch(&binding, change.record_id, change.field_id);
         else default_dispatch_model_binding_field_batch(&binding, batch);
     }
 
-    inline void Model::dispatch_records(const ModelRecordsEvent &event)
+    inline void model::dispatch_records(const model_records_event &event)
     {
         for (auto *binding : bindings)
             if (binding) dispatch_model_binding(*binding, event);
     }
 
-    AUIK_EXPORT ModelRecord *append_model_record(ModelDB *db, ModelID model_id, ModelRecord record);
-    AUIK_EXPORT bool erase_model_record(ModelDB *db, ModelID model_id, ModelRecordID record_id,
+    AUIK_EXPORT model_record *append_model_record(model_db *db, model_id model_id, model_record record);
+    AUIK_EXPORT bool erase_model_record(model_db *db, model_id model_id, model_record_id record_id,
                                         bool release_fields = false);
-    AUIK_EXPORT bool move_model_record(ModelDB *db, ModelID model_id, ModelRecordID record_id, u32 to_index);
-    AUIK_EXPORT void reset_model_records(ModelDB *db, ModelID model_id);
-    AUIK_EXPORT bool process_model_pipeline_batch(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
+    AUIK_EXPORT bool move_model_record(model_db *db, model_id model_id, model_record_id record_id, u32 to_index);
+    AUIK_EXPORT void reset_model_records(model_db *db, model_id model_id);
+    AUIK_EXPORT bool process_model_pipeline_batch(model_db *db, model_pipeline_node *pipeline, const void *src,
                                                   u32 src_stride, void *dst, u32 dst_stride, u32 count);
-    AUIK_EXPORT bool process_model_binding_field_batch(ModelBinding &binding, ModelFieldID field_id,
-                                                       ModelPipelineNode *pipeline, void *dst, u32 dst_stride);
+    AUIK_EXPORT bool process_model_binding_field_batch(model_binding &binding, model_field_id field_id,
+                                                       model_pipeline_node *pipeline, void *dst, u32 dst_stride);
 } // namespace auik

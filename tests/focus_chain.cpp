@@ -3,37 +3,39 @@
 
 namespace
 {
-    struct FocusNode : auik::Widget
+    struct focus_node : auik::widget
     {
         int gains = 0, losses = 0;
         bool accepts_press = true;
-        explicit FocusNode(u32 id) : Widget(id, auik::WidgetFlagBits::visible | auik::WidgetFlagBits::hittable,
-                                            auik::EventFlagBits::focus) {}
-        auik::StyleUpdateFlags update_style() override { return {}; }
-        void draw(auik::DrawCtx &) override {}
-        bool accepts_focus_on_mouse_press(auik::ElementID) const override { return accepts_press; }
+        explicit focus_node(u32 id)
+            : widget(id, auik::widget_flags::visible | auik::widget_flags::hittable, auik::event_flags::focus)
+        {
+        }
+        auik::style_update_flags update_style() override { return {}; }
+        void draw(auik::draw_ctx &) override {}
+        bool accepts_focus_on_mouse_press(auik::element_id) const override { return accepts_press; }
         void on_focus(bool value) override
         {
             if (value) ++gains;
             else ++losses;
         }
     };
-}
+} // namespace
 
 void test_focus_chain()
 {
     using namespace auik;
-    detail::Context ctx{};
-    detail::WindowContext window{};
-    Viewport viewport{};
-    Theme theme;
+    detail::context ctx{};
+    detail::window_context window{};
+    viewport viewport{};
+    theme theme;
     ctx.window_ctx = &window;
     ctx.main_viewport = &viewport;
     ctx.theme = &theme;
     detail::g_context = &ctx;
     {
-        FocusNode root(9900), combo(9901), popup(9902), scroll(9903), thumb(9904), item(9905),
-                  outside(9906), outside_scroll(9907), textbox(9908), nested(9909);
+        focus_node root(9900), combo(9901), popup(9902), scroll(9903), thumb(9904), item(9905), outside(9906),
+            outside_scroll(9907), textbox(9908), nested(9909);
         combo.set_focus_parent(&root);
         popup.set_focus_parent(&combo);
         scroll.set_focus_parent(&popup);
@@ -44,14 +46,14 @@ void test_focus_chain()
         textbox.set_focus_parent(&root);
         nested.set_focus_parent(&popup);
         scroll.accepts_press = thumb.accepts_press = outside_scroll.accepts_press = false;
-        for (Widget *node : {&root, &combo, &popup, &scroll, &thumb, &item,
-                             &outside, &outside_scroll, &textbox, &nested})
+        for (widget *node :
+             {&root, &combo, &popup, &scroll, &thumb, &item, &outside, &outside_scroll, &textbox, &nested})
             ctx.id_map[node->id()] = node;
-        auto press = [&](Widget *target) {
+        auto press = [&](widget *target) {
             window.time += 1.0;
-            ctx.hover_id = target ? target->get_rect().id : ElementID{};
-            detail::on_mouse_click_event(MouseKey::left, KeyPressState::press);
-            detail::on_mouse_click_event(MouseKey::left, KeyPressState::release);
+            ctx.hover_id = target ? target->rect().id : element_id{};
+            detail::on_mouse_click_event(mouse_key::left, key_press_state::press);
+            detail::on_mouse_click_event(mouse_key::left, key_press_state::release);
             ctx.disposal_queue.discard();
         };
         focus_widget(&combo);
@@ -73,7 +75,7 @@ void test_focus_chain()
         press(&outside);
         ACUL_ASSERT(combo.losses == 1 && root.losses == 0 && ctx.focus_id == outside.id());
 
-        // Technical hits preserve keyboard focus, for popups as well as text editing.
+        // technical hits preserve keyboard focus, for popups as well as text editing.
         focus_widget(&combo);
         press(&outside_scroll);
         ACUL_ASSERT(combo.losses == 1 && ctx.focus_id == combo.id());
@@ -90,7 +92,7 @@ void test_focus_chain()
         ACUL_ASSERT(nested.losses == 0 && combo.losses == combo_losses && ctx.focus_id == nested.id());
         focus_widget(&combo);
         press(nullptr);
-        ACUL_ASSERT(ctx.focus_id == 0 && !auik_test::is_in_focus_chain(&combo));
+        ACUL_ASSERT(ctx.focus_id == 0 && !test::is_in_focus_chain(&combo));
         ctx.id_map.clear();
         ctx.disposal_queue.discard();
     }

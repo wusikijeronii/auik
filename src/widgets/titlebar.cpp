@@ -1,5 +1,5 @@
-#include <auik/auik.hpp>
 #include <acul/assert.hpp>
+#include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/platform.hpp>
 #include <auik/pipelines.hpp>
@@ -7,6 +7,7 @@
 #include <auik/widgets/menu.hpp>
 #include <auik/widgets/titlebar.hpp>
 #include "../core/session_stream_utils.hpp"
+
 #ifdef _WIN32
     #include <windowsx.h>
 #endif
@@ -22,17 +23,17 @@
 namespace auik
 {
 #ifdef _WIN32
-    static bool update_win32_titlebar_metrics(TitlebarState &base_state, UINT dpi = 0u);
+    static bool update_win32_titlebar_metrics(titlebar_state &base_state, UINT dpi = 0u);
 #endif
 
-    inline void destroy_titlebar_state(TitlebarState *state)
+    inline void destroy_titlebar_state(titlebar_state *state)
     {
         ACUL_ASSERT(state && state->destroy && "destroy function is null");
         state->destroy(state);
     }
 
-    static void destroy_titlebar_icon(Image *&icon, acul::vector<Widget *> &children,
-                                      detail::ImageTextureResource &icon_texture)
+    static void destroy_titlebar_icon(image *&icon, acul::vector<class widget *> &children,
+                                      detail::image_texture_resource &icon_texture)
     {
         if (icon)
         {
@@ -70,31 +71,32 @@ namespace auik
         return index < AUIK_WINDOW_CAPTION_BTN_COUNT ? ids[index] : 0u;
     }
 
-    static void refresh_caption_button_style(TitlebarState &state, i32 index)
+    static void refresh_caption_button_style(titlebar_state &state, i32 index)
     {
         if (index < 0 || index >= AUIK_WINDOW_CAPTION_BTN_COUNT) return;
         auto *button = state.caption_button_widgets[index];
         if (!button) return;
         const bool active = state.active_button == index;
         const bool hover = state.hover_button == index;
-        const StyleState next_state = active ? StyleState::active : (hover ? StyleState::hover : StyleState::normal);
+        const enum style_state next_state =
+            active ? style_state::active : (hover ? style_state::hover : style_state::normal);
         if (!button->set_style_state(next_state)) return;
 
-        const StyleUpdateFlags flags = button->update_style_invalidated();
-        if (flags & StyleUpdateFlagBits::layout)
+        const style_update_flags flags = button->update_style_invalidated();
+        if (flags & style_update_flags::layout)
         {
             if (state.titlebar) state.titlebar->update_layout(false);
-            if (state.titlebar) state.titlebar->update_draw_commands(DrawReasonBits::layout);
+            if (state.titlebar) state.titlebar->update_draw_commands(draw_reason_flags::layout);
         }
         else button->update_draw_commands(get_draw_reason_from_style_update(flags));
 
         auto &ctx = detail::get_context();
-        ctx.dirty_flags |= DirtyFlagBits::redraw;
+        ctx.dirty_flags |= dirty_flags::redraw;
         mark_host_refresh_request();
     }
 
     static void update_titlebar_child_depths(const amal::vec2 &parent_depth_range,
-                                             const acul::vector<Widget *> &children)
+                                             const acul::vector<class widget *> &children)
     {
         const amal::vec2 work_range = detail::depth_work_range(parent_depth_range);
         for (auto *child : children)
@@ -105,7 +107,7 @@ namespace auik
     }
 
     static void update_titlebar_caption_button_depths(const amal::vec2 &parent_depth_range,
-                                                      ImageButton *const (&buttons)[AUIK_WINDOW_CAPTION_BTN_COUNT])
+                                                      image_button *const (&buttons)[AUIK_WINDOW_CAPTION_BTN_COUNT])
     {
         const amal::vec2 work_range = detail::depth_foreground_range(parent_depth_range);
         for (auto *button : buttons)
@@ -120,12 +122,12 @@ namespace auik
         return amal::max(amal::round(offset + size) - offset, 0.0f);
     }
 
-    Titlebar::Titlebar(u32 id, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, AUIK_TAG_TITLEBAR)
+    titlebar::titlebar(u32 id, struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::none, {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, AUIK_TAG_TITLEBAR)
     {
     }
 
-    void Titlebar::set_show_icon(bool value)
+    void titlebar::set_show_icon(bool value)
     {
         if (_show_icon == value) return;
         _show_icon = value;
@@ -133,33 +135,32 @@ namespace auik
         mark_host_refresh_request();
     }
 
-
-    void Titlebar::set_menu_popup_viewport(Viewport *viewport)
+    void titlebar::set_menu_popup_viewport(struct viewport *viewport)
     {
         _menu_popup_viewport = viewport;
         for (auto *child : _children)
         {
             if (child && child->signature() == AUIK_TAG_MENU_BAR)
-                static_cast<MenuBar *>(child)->set_popup_viewport(viewport);
+                static_cast<menu_bar *>(child)->set_popup_viewport(viewport);
         }
     }
 
-    void Titlebar::add_child(Widget *child)
+    void titlebar::add_child(widget *child)
     {
         ACUL_ASSERT(child && "titlebar child is null");
         child->set_parent(this);
         child->set_focus_parent(this);
         if (child->signature() == AUIK_TAG_MENU_BAR)
         {
-            auto *menu = static_cast<MenuBar *>(child);
+            auto *menu = static_cast<menu_bar *>(child);
             menu->set_popup_parent(this);
             menu->set_popup_viewport(_menu_popup_viewport);
         }
         _children.push_back(child);
-        if (is_attached() && (child->widget_flags & WidgetFlagBits::attachable)) child->on_attach();
+        if (attached() && (child->widget_flags & widget_flags::attachable)) child->on_attach();
     }
 
-    void Titlebar::add_children(const acul::vector<Widget *> &children)
+    void titlebar::add_children(const acul::vector<class widget *> &children)
     {
         for (auto *child : children)
         {
@@ -168,7 +169,7 @@ namespace auik
         }
     }
 
-    void Titlebar::ensure_icon_widget()
+    void titlebar::ensure_icon_widget()
     {
         if (!_show_icon)
         {
@@ -178,7 +179,7 @@ namespace auik
 
         if (_icon) return;
 
-        umbf::Image2D icon_image{};
+        umbf::image2d icon_image{};
         if (!detail::get_window_icon_image(detail::get_window_context(), icon_image)) return;
 
         if (!detail::create_image_texture(detail::get_context().gpu_ctx, &_icon_texture, icon_image))
@@ -189,7 +190,7 @@ namespace auik
 
         const amal::vec2 icon_size{static_cast<f32>(_icon_texture.width), static_cast<f32>(_icon_texture.height)};
         auto *icon = make_image(AUIK_TITLEBAR_ICON_ID, _icon_texture.texture_id, icon_size);
-        // The native icon is recreated with a live texture when the titlebar is laid out.
+        // the native icon is recreated with a live texture when the titlebar is laid out.
         icon->unset_cache_snapshot();
         cache_image(icon);
         icon->set_parent(this);
@@ -199,10 +200,10 @@ namespace auik
         update_titlebar_child_depths(depth_range(), _children);
         acul::release(icon_image.pixels);
     }
-    void Titlebar::ensure_caption_buttons()
+    void titlebar::ensure_caption_buttons()
     {
         if (!_state) return;
-        const bool maximized = detail::get_context().window_ctx->host_state == HostWindowState::maximized;
+        const bool maximized = detail::get_context().window_ctx->host_state == host_window_state::maximized;
         for (u32 i = 0; i < AUIK_WINDOW_CAPTION_BTN_COUNT; ++i)
         {
             const u32 icon_id = caption_button_icon_id(i, maximized);
@@ -213,8 +214,8 @@ namespace auik
                 const u32 style_tag = i == AUIK_WINDOW_CAPTION_BTN_CLOSE ? AUIK_STYLE_TAG_WINDOW_CAPTION_CLOSE_BUTTON
                                                                          : AUIK_STYLE_TAG_WINDOW_CAPTION_BUTTON;
                 _caption_buttons[i] =
-                    acul::alloc<ImageButton>(caption_button_widget_id(i), image, amal::vec2{0.0f, 0.0f},
-                                             amal::vec2{0.0f, 0.0f}, WidgetFlagBits::visible, style_tag);
+                    acul::alloc<image_button>(caption_button_widget_id(i), image, amal::vec2{0.0f, 0.0f},
+                                              amal::vec2{0.0f, 0.0f}, widget_flags::visible, style_tag);
                 _caption_buttons[i]->set_parent(this);
                 _caption_buttons[i]->set_focus_parent(this);
             }
@@ -224,7 +225,7 @@ namespace auik
         update_titlebar_caption_button_depths(depth_range(), _caption_buttons);
     }
 
-    void Titlebar::set_caption_hover_button(i32 index)
+    void titlebar::set_caption_hover_button(i32 index)
     {
         if (!_state || _state->hover_button == index) return;
         const i32 prev = _state->hover_button;
@@ -233,7 +234,7 @@ namespace auik
         refresh_caption_button_style(*_state, _state->hover_button);
     }
 
-    void Titlebar::set_caption_active_button(i32 index)
+    void titlebar::set_caption_active_button(i32 index)
     {
         if (!_state || _state->active_button == index) return;
         const i32 prev = _state->active_button;
@@ -242,9 +243,9 @@ namespace auik
         refresh_caption_button_style(*_state, _state->active_button);
     }
 
-    StyleUpdateFlags Titlebar::update_style()
+    style_update_flags titlebar::update_style()
     {
-        StyleUpdateFlags out = resolve_style_selector(_style, id(), 0, style_state());
+        style_update_flags out = resolve_style_selector(_style, id(), 0, style_state());
         out |= resolve_style_selector(_icon_style, _icon_style.tag_id, 0, style_state());
         for (auto *child : _children)
         {
@@ -259,13 +260,13 @@ namespace auik
         return out;
     }
 
-    void Titlebar::update_layout_min_size_force()
+    void titlebar::update_layout_min_size_force()
     {
         const f32 resolved_height = _state && _state->height > 0.0f ? _state->height : AUIK_TITLEBAR_HEIGHT_DEFAULT;
         set_required_size({size().x, resolved_height});
     }
 
-    void Titlebar::update_layout(bool min_size_known)
+    void titlebar::update_layout(bool min_size_known)
     {
         ensure_icon_widget();
         ensure_caption_buttons();
@@ -275,7 +276,7 @@ namespace auik
         const f32 resolved_width = size().x > 0.0f ? size().x : display.x;
         set_layout_size({resolved_width, resolved_height});
         set_required_size(size());
-        Widget::update_layout(true);
+        widget::update_layout(true);
 
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
 
@@ -299,15 +300,15 @@ namespace auik
         }
         const amal::vec4 icon_margin = get_theme()->get_style(_icon_style.id).margin();
 
-        struct ChildLayoutMeasure
+        struct child_layout_measure
         {
-            Widget *child = nullptr;
+            widget *child = nullptr;
             amal::vec2 required{};
             f32 width = 0.0f;
-            bool fill_width = false;
+            bool width_fill = false;
         };
 
-        acul::vector<ChildLayoutMeasure> child_measures;
+        acul::vector<child_layout_measure> child_measures;
         child_measures.reserve(_children.size());
         f32 fixed_children_width = 0.0f;
         f32 fill_children_min_width = 0.0f;
@@ -316,13 +317,13 @@ namespace auik
         {
             if (!child) continue;
             child->update_layout_min_size();
-            ChildLayoutMeasure measure{};
+            child_layout_measure measure{};
             measure.child = child;
             measure.required = child->required_size();
-            measure.fill_width = child->fill_width() && child != _icon;
+            measure.width_fill = child->width_fill() && child != _icon;
 
             if (child == _icon) fixed_children_width += icon_margin.x + measure.required.x + icon_margin.z;
-            else if (measure.fill_width)
+            else if (measure.width_fill)
             {
                 fill_children_min_width += measure.required.x;
                 ++fill_child_count;
@@ -341,7 +342,7 @@ namespace auik
                 : 0.0f;
         for (auto &measure : child_measures)
         {
-            if (!measure.fill_width)
+            if (!measure.width_fill)
             {
                 measure.width = measure.required.x;
                 continue;
@@ -379,8 +380,8 @@ namespace auik
             }
             else
             {
-                const bool fill_child_height = child->fill_height();
-                const bool fill_child_width = measure.fill_width;
+                const bool fill_child_height = child->height_fill();
+                const bool fill_child_width = measure.width_fill;
                 const f32 child_h = fill_child_height ? size().y : measured_required.y;
                 const f32 outer_y =
                     fill_child_height
@@ -404,44 +405,44 @@ namespace auik
         }
     }
 
-    void Titlebar::update_depth(const amal::vec2 &depth_range)
+    void titlebar::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         update_titlebar_child_depths(this->depth_range(), _children);
         update_titlebar_caption_button_depths(this->depth_range(), _caption_buttons);
     }
 
-    void Titlebar::back_hit_depth()
+    void titlebar::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         for (auto *child : _children)
             if (child) child->back_hit_depth();
         for (auto *button : _caption_buttons)
             if (button) button->back_hit_depth();
     }
 
-    void Titlebar::restore_hit_depth()
+    void titlebar::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         for (auto *child : _children)
             if (child) child->restore_hit_depth();
         for (auto *button : _caption_buttons)
             if (button) button->restore_hit_depth();
     }
 
-    void Titlebar::reset_clip_rect_records()
+    void titlebar::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         for (auto *button : _caption_buttons)
             if (button) button->reset_clip_rect_records();
         for (auto *child : _children)
             if (child) child->reset_clip_rect_records();
     }
 
-    void Titlebar::rebuild_clip_rects()
+    void titlebar::rebuild_clip_rects()
     {
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
-        DrawDataID *hit_ids[] = {&_bg_hit};
+        draw_data_id *hit_ids[] = {&_bg_hit};
         invalidate_hit_rect_batch(hit_ids, 1);
         for (auto *button : _caption_buttons)
         {
@@ -457,9 +458,9 @@ namespace auik
         }
     }
 
-    void Titlebar::reset_draw_records()
+    void titlebar::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         _bg = {};
         _bg_hit = {};
         for (auto *button : _caption_buttons)
@@ -468,18 +469,18 @@ namespace auik
             if (child) child->reset_draw_records();
     }
 
-    void Titlebar::invalidate_style()
+    void titlebar::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto *button : _caption_buttons)
             if (button) button->invalidate_style();
         for (auto *child : _children)
             if (child) child->invalidate_style();
     }
 
-    bool Titlebar::update_locale()
+    bool titlebar::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto *button : _caption_buttons)
             if (button) changed |= button->update_locale();
         for (auto *child : _children)
@@ -487,10 +488,10 @@ namespace auik
         return changed;
     }
 
-    void Titlebar::add_state_flags_inherit(WidgetStateFlags flags)
+    void titlebar::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto *child : _children)
             if (child) child->add_state_flags_inherit(flags);
         if (_icon) _icon->add_state_flags_inherit(flags);
@@ -498,9 +499,9 @@ namespace auik
             if (button) button->add_state_flags_inherit(flags);
     }
 
-    void Titlebar::remove_state_flags_inherit(WidgetStateFlags flags)
+    void titlebar::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto *child : _children)
             if (child) child->remove_state_flags_inherit(flags);
         if (_icon) _icon->remove_state_flags_inherit(flags);
@@ -508,20 +509,20 @@ namespace auik
             if (button) button->remove_state_flags_inherit(flags);
     }
 
-    void Titlebar::draw(DrawCtx &ctx)
+    void titlebar::draw(draw_ctx &ctx)
     {
         auto *theme = get_theme();
         auto *quads_stream = get_primary_quads_stream();
         const amal::vec2 background_range = detail::depth_background_range(depth_range());
         const f32 titlebar_bg_z = background_range.x;
 
-        QuadsInstanceData bg_data{};
+        quads_instance_data bg_data{};
         bg_data.rect = bounds();
         bg_data.z_order = titlebar_bg_z;
         const bool bg_visible = fill_quads_instance_by_style(theme->get_style(_style.id), clip_id(), bg_data);
-        emit_quads_instance(ctx, quads_stream, _bg, bg_data, get_rect(), bg_visible, false);
+        emit_quads_instance(ctx, quads_stream, _bg, bg_data, rect(), bg_visible, false);
 
-        auto hit = get_rect();
+        auto hit = rect();
         hit.bounds.offset.x += _content_width;
         hit.bounds.size.x = amal::max(size().x - _content_width - _caption_buttons_width, 0.0f);
         emit_quads_instance(ctx, quads_stream, _bg_hit, bg_data, hit, false,
@@ -530,7 +531,7 @@ namespace auik
         for (auto *child : _children)
         {
             if (!child) continue;
-            DrawCtx child_ctx = ctx;
+            draw_ctx child_ctx = ctx;
             child->draw_local(child_ctx);
         }
 
@@ -542,21 +543,21 @@ namespace auik
             {
                 const bool active = _state->active_button == static_cast<i32>(i);
                 const bool hover = _state->hover_button == static_cast<i32>(i);
-                const StyleState button_state =
-                    active ? StyleState::active : (hover ? StyleState::hover : StyleState::normal);
+                const enum style_state button_state =
+                    active ? style_state::active : (hover ? style_state::hover : style_state::normal);
                 button->set_style_state(button_state);
                 button->update_style_invalidated();
             }
-            DrawCtx button_ctx = ctx;
-            button_ctx.is_hit_allowed = false;
+            draw_ctx button_ctx = ctx;
+            button_ctx.hit_allowed = false;
             button->draw_local(button_ctx);
         }
     }
 
-    void Titlebar::translate(const amal::vec2 &delta)
+    void titlebar::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto *child : _children)
         {
             if (!child) continue;
@@ -566,34 +567,34 @@ namespace auik
             if (button) button->translate(delta);
     }
 
-    void Titlebar::on_attach()
+    void titlebar::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         for (auto *child : _children)
-            if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_attach();
+            if (child && (child->widget_flags & widget_flags::attachable)) child->on_attach();
         for (auto *button : _caption_buttons)
-            if (button && (button->widget_flags & WidgetFlagBits::attachable)) button->on_attach();
+            if (button && (button->widget_flags & widget_flags::attachable)) button->on_attach();
     }
 
-    void Titlebar::on_detach()
+    void titlebar::on_detach()
     {
-        Widget::on_detach();
+        widget::on_detach();
         for (auto *child : _children)
-            if (child && (child->widget_flags & WidgetFlagBits::attachable)) child->on_detach();
+            if (child && (child->widget_flags & widget_flags::attachable)) child->on_detach();
         for (auto *button : _caption_buttons)
-            if (button && (button->widget_flags & WidgetFlagBits::attachable)) button->on_detach();
+            if (button && (button->widget_flags & widget_flags::attachable)) button->on_detach();
     }
 
 #ifdef _WIN32
-    struct Win32TitlebarState : TitlebarState
+    struct win32_titlebar_state : titlebar_state
     {
         HWND hwnd = nullptr;
         WNDPROC prev_proc = nullptr;
     };
 
-    static bool update_win32_titlebar_metrics(TitlebarState &base_state, UINT dpi)
+    static bool update_win32_titlebar_metrics(titlebar_state &base_state, UINT dpi)
     {
-        auto &state = static_cast<Win32TitlebarState &>(base_state);
+        auto &state = static_cast<win32_titlebar_state &>(base_state);
         if (dpi == 0u) dpi = GetDpiForWindow(state.hwnd);
         const auto previous_frame = state.frame;
         const i32 previous_padding = state.padding;
@@ -602,7 +603,7 @@ namespace auik
         state.frame.x = GetSystemMetricsForDpi(SM_CXFRAME, dpi);
         state.frame.y = GetSystemMetricsForDpi(SM_CYFRAME, dpi);
         state.padding = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
-        // The menu and project tabs share the full-height caption button row.
+        // the menu and project tabs share the full-height caption button row.
         const i32 height =
             amal::max(GetSystemMetricsForDpi(SM_CYCAPTION, dpi), MulDiv(AUIK_WIN32_TITLEBAR_HEIGHT_DIP, dpi, 96));
         const i32 button_width = MulDiv(AUIK_WIN32_CAPTION_WIDTH_DIP, dpi, 96);
@@ -612,7 +613,7 @@ namespace auik
                previous_button_size != state.caption_button_size || previous_height != state.height;
     }
 
-    static i32 hit_test_caption_button_index(const TitlebarState &state, const amal::ivec2 &pos, i32 client_width)
+    static i32 hit_test_caption_button_index(const titlebar_state &state, const amal::ivec2 &pos, i32 client_width)
     {
         if (state.caption_button_size.x <= 0.0f || state.caption_button_size.y <= 0.0f) return -1;
         if (pos.y < 0 || pos.y >= static_cast<i32>(state.caption_button_size.y)) return -1;
@@ -643,7 +644,7 @@ namespace auik
         }
     }
 
-    static LRESULT hit_test_titlebar_drag_area(const TitlebarState &state, const amal::ivec2 &pos, i32 client_width)
+    static LRESULT hit_test_titlebar_drag_area(const titlebar_state &state, const amal::ivec2 &pos, i32 client_width)
     {
         if (state.height <= 0.0f) return HTCLIENT;
         if (pos.y < 0 || pos.y >= static_cast<i32>(state.height)) return HTCLIENT;
@@ -665,7 +666,7 @@ namespace auik
 
     static LRESULT CALLBACK titlebar_window_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     {
-        auto *state = reinterpret_cast<Win32TitlebarState *>(GetPropW(hwnd, AUIK_TITLEBAR_STATE));
+        auto *state = reinterpret_cast<win32_titlebar_state *>(GetPropW(hwnd, AUIK_TITLEBAR_STATE));
         const WNDPROC prev_proc = state ? state->prev_proc : nullptr;
 
         switch (msg)
@@ -825,9 +826,9 @@ namespace auik
                          : DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
-    static void destroy_win32_titlebar_state(TitlebarState *state)
+    static void destroy_win32_titlebar_state(titlebar_state *state)
     {
-        auto *win32_state = static_cast<Win32TitlebarState *>(state);
+        auto *win32_state = static_cast<win32_titlebar_state *>(state);
         HWND hwnd = win32_state->hwnd;
         if (hwnd && GetPropW(hwnd, AUIK_TITLEBAR_STATE) == state)
         {
@@ -838,14 +839,14 @@ namespace auik
         acul::release(state);
     }
 
-    static bool add_window_caption_button_icons(const FontRegistry &fonts, f32 dpi)
+    static bool add_window_caption_button_icons(const font_registry &fonts, f32 dpi)
     {
-        FontInfo *font_info = nullptr;
-        if (detail::is_win_11_or_greater()) font_info = get_font_info_by_family(fonts, "Segoe Fluent Icons");
-        if (!font_info) font_info = get_font_info_by_family(fonts, "Segoe MDL2 Assets");
+        font_info *font_info = nullptr;
+        if (detail::is_win_11_or_greater()) font_info = get_font_info_by_family(fonts, "segoe fluent icons");
+        if (!font_info) font_info = get_font_info_by_family(fonts, "segoe MDL2 assets");
         if (!font_info) return false;
 
-        Font font;
+        font font;
         const u32 size = round_font_px(9.5f * dpi);
         const acul::vector<u32> codepoints{0xE921u, 0xE922u, 0xE923u, 0xE8BBu};
         const acul::vector<u32> ids{AUIK_ICON_CAP_MINIMIZE, AUIK_ICON_CAP_MAXIMIZE, AUIK_ICON_CAP_RESTORE,
@@ -875,7 +876,7 @@ namespace auik
         return true;
     }
 
-    static bool bind_win32_titlebar_state(Win32TitlebarState *state)
+    static bool bind_win32_titlebar_state(win32_titlebar_state *state)
     {
         if (!state || state->prev_proc) return true;
         HWND hwnd = state->hwnd;
@@ -889,7 +890,7 @@ namespace auik
     }
 #endif
 
-    bool Titlebar::reload_caption_button_icons(f32 dpi, const FontRegistry &fonts)
+    bool titlebar::reload_caption_button_icons(f32 dpi, const font_registry &fonts)
     {
 #ifdef _WIN32
         if (!_state || dpi <= 0.0f) return false;
@@ -904,7 +905,7 @@ namespace auik
 #endif
     }
 
-    bool adjust_window_by_titlebar_settings(Titlebar *titlebar, TitlebarCreateFlags flags, const FontRegistry &fonts)
+    bool adjust_window_by_titlebar_settings(titlebar *titlebar, titlebar_create_flags flags, const font_registry &fonts)
     {
 #ifdef _WIN32
         auto *wnd_ctx = detail::get_context().window_ctx;
@@ -916,12 +917,12 @@ namespace auik
         const f32 dpi = static_cast<f32>(dpi_value) / 96.0f;
         if (!add_window_caption_button_icons(fonts, dpi)) return false;
 
-        auto *state = acul::alloc<Win32TitlebarState>();
+        auto *state = acul::alloc<win32_titlebar_state>();
         state->flags = flags;
         state->hwnd = hwnd;
         state->destroy = &destroy_win32_titlebar_state;
-        state->caption_buttons[AUIK_WINDOW_CAPTION_BTN_MIN] = flags & TitlebarCreateFlagBits::minimize_box;
-        state->caption_buttons[AUIK_WINDOW_CAPTION_BTN_MAX] = flags & TitlebarCreateFlagBits::maximize_box;
+        state->caption_buttons[AUIK_WINDOW_CAPTION_BTN_MIN] = flags & titlebar_create_flags::minimize_box;
+        state->caption_buttons[AUIK_WINDOW_CAPTION_BTN_MAX] = flags & titlebar_create_flags::maximize_box;
         state->caption_buttons[AUIK_WINDOW_CAPTION_BTN_CLOSE] = true;
         update_win32_titlebar_metrics(*state, dpi_value);
 
@@ -935,7 +936,7 @@ namespace auik
         return true;
     }
 
-    Titlebar::~Titlebar()
+    titlebar::~titlebar()
     {
         if (_state) destroy_titlebar_state(_state);
         destroy_titlebar_icon(_icon, _children, _icon_texture);
@@ -954,51 +955,47 @@ namespace auik
         _children.clear();
     }
 
-    struct TitlebarStreamAccess
+    struct titlebar_stream_access
     {
-        static const acul::vector<Widget *> &children(const Titlebar &titlebar) { return titlebar._children; }
+        static const acul::vector<class widget *> &children(const titlebar &titlebar) { return titlebar._children; }
     };
 
     namespace
     {
-        void write_titlebar(acul::bin_stream &stream, umbf::Block *block)
+        void write_titlebar(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *titlebar = static_cast<Titlebar *>(block);
+            auto *titlebar = static_cast<class titlebar *>(block);
             detail::write_widget_common_data(stream, *titlebar);
             stream.write(titlebar->show_icon());
 
-            acul::vector<Widget *> children;
-            const auto &source_children = TitlebarStreamAccess::children(*titlebar);
+            acul::vector<class widget *> children;
+            const auto &source_children = titlebar_stream_access::children(*titlebar);
             children.reserve(source_children.size());
             for (auto *child : source_children)
-                if (child && (child->widget_flags & WidgetFlagBits::cache_snapshot)) children.push_back(child);
+                if (child && (child->widget_flags & widget_flags::cache_snapshot)) children.push_back(child);
             stream.write(children);
         }
 
-        umbf::Block *read_titlebar(acul::bin_stream &stream)
+        umbf::block *read_titlebar(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             bool show_icon = false;
             stream.read(show_icon);
 
-            acul::vector<Widget *> children;
+            acul::vector<class widget *> children;
             stream.read(children);
 
-            auto *titlebar = acul::alloc<Titlebar>(common.id, WidgetFlags(common.widget_flags));
+            auto *titlebar = acul::alloc<class titlebar>(common.id, widget_flags(common.widget_flags));
             detail::apply_widget_common_data(titlebar, common);
             titlebar->set_show_icon(show_icon);
             for (auto *child : children)
-            {
-                auto *widget = dynamic_cast<Widget *>(child);
-                if (widget) titlebar->add_child(widget);
-                else if (child) acul::release(child);
-            }
+                if (child) titlebar->add_child(child);
             return titlebar;
         }
     } // namespace
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream titlebar{read_titlebar, write_titlebar};
+        extern AUIK_EXPORT const umbf::registry::block_stream titlebar{read_titlebar, write_titlebar};
     }
 } // namespace auik

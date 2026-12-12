@@ -7,7 +7,7 @@ namespace auik::detail
 {
     namespace
     {
-        static inline amal::rect make_uv_rect(const amal::irect &rect, const umbf::Image2D &image)
+        static inline amal::rect make_uv_rect(const amal::irect &rect, const umbf::image2d &image)
         {
             const f32 inv_width = 1.0f / static_cast<f32>(image.width);
             const f32 inv_height = 1.0f / static_cast<f32>(image.height);
@@ -15,7 +15,7 @@ namespace auik::detail
                     {rect.size.x * inv_width, rect.size.y * inv_height}};
         }
 
-        static void destroy_page(AtlasPage &page, GPUContext *gpu_ctx)
+        static void destroy_page(atlas_page &page, gpu_context *gpu_ctx)
         {
             destroy_atlas_texture(gpu_ctx, &page.texture);
             acul::release(page.surface.pixels);
@@ -27,7 +27,8 @@ namespace auik::detail
             page.texture = {};
         }
 
-        static bool init_surface(umbf::Image2D &surface, const amal::ivec2 &size, umbf::ImageFormat format, u32 channel_count)
+        static bool init_surface(umbf::image2d &surface, const amal::ivec2 &size, umbf::image_format format,
+                                 u32 channel_count)
         {
             surface.width = static_cast<u32>(size.x);
             surface.height = static_cast<u32>(size.y);
@@ -40,7 +41,7 @@ namespace auik::detail
             return surface.pixels != nullptr;
         }
 
-        static void copy_full_surface(const umbf::Image2D &src, umbf::Image2D &dst)
+        static void copy_full_surface(const umbf::image2d &src, umbf::image2d &dst)
         {
             const size_t row_bytes =
                 static_cast<size_t>(src.width) * src.channels.size() * src.format.bytes_per_channel;
@@ -52,35 +53,35 @@ namespace auik::detail
                 memcpy(dst_pixels + y * dst_row_bytes, src_pixels + y * row_bytes, row_bytes);
         }
 
-        static bool is_atlas_compatible_image(const umbf::Image2D &image)
+        static bool is_atlas_compatible_image(const umbf::image2d &image)
         {
             return image.pixels != nullptr && image.width > 0 && image.height > 0 &&
-                   image.format.type == umbf::ImageFormat::Type::uint && image.format.bytes_per_channel == 1 &&
+                   image.format.type == umbf::image_type::uint && image.format.bytes_per_channel == 1 &&
                    (image.channels.size() == 1 || image.channels.size() == 4);
         }
 
-        static bool create_page_texture(AtlasPage &page, GPUContext *gpu_ctx)
+        static bool create_page_texture(atlas_page &page, gpu_context *gpu_ctx)
         {
             return create_atlas_texture(gpu_ctx, &page.texture, page.surface);
         }
 
-        static bool upload_full_page(AtlasPage &page, GPUContext *gpu_ctx)
+        static bool upload_full_page(atlas_page &page, gpu_context *gpu_ctx)
         {
-            return upload_atlas_texture(gpu_ctx, &page.texture, page.surface, page.surface.width, page.surface.height, 0,
-                                        0);
+            return upload_atlas_texture(gpu_ctx, &page.texture, page.surface, page.surface.width, page.surface.height,
+                                        0, 0);
         }
 
-        static bool can_fit_after_growth(const AtlasPage &page, const amal::ivec2 &new_size, amal::irect &probe_rect,
-                                         umbf::SkylinePacker &grown_packer, i32 padding)
+        static bool can_fit_after_growth(const atlas_page &page, const amal::ivec2 &new_size, amal::irect &probe_rect,
+                                         umbf::skyline_packer &grown_packer, i32 padding)
         {
             grown_packer.reset(new_size, padding);
             for (const auto &locked : page.rects)
                 if (!grown_packer.add_locked(locked)) return false;
-            return grown_packer.pack_rect(probe_rect, umbf::SkylineHeuristic::bottom_left);
+            return grown_packer.pack_rect(probe_rect, umbf::skyline_heuristic::bottom_left);
         }
 
-        static bool grow_page(AtlasPage &page, const amal::irect &incoming_rect, const amal::ivec2 &max_size,
-                              i32 padding, GPUContext *gpu_ctx)
+        static bool grow_page(atlas_page &page, const amal::irect &incoming_rect, const amal::ivec2 &max_size,
+                              i32 padding, gpu_context *gpu_ctx)
         {
             amal::ivec2 current_size{static_cast<i32>(page.surface.width), static_cast<i32>(page.surface.height)};
             amal::ivec2 next_size = current_size;
@@ -91,10 +92,10 @@ namespace auik::detail
                 if (next_size.y < max_size.y) next_size.y = amal::min(next_size.y * 2, max_size.y);
 
                 amal::irect probe = incoming_rect;
-                umbf::SkylinePacker grown_packer;
+                umbf::skyline_packer grown_packer;
                 if (!can_fit_after_growth(page, next_size, probe, grown_packer, padding)) continue;
 
-                umbf::Image2D grown_surface;
+                umbf::image2d grown_surface;
                 if (!init_surface(grown_surface, next_size, page.surface.format,
                                   static_cast<u32>(page.surface.channels.size())))
                     return false;
@@ -113,7 +114,7 @@ namespace auik::detail
             return false;
         }
 
-        static AtlasPage *find_page(AtlasState &state, u32 atlas_id)
+        static atlas_page *find_page(atlas_state &state, u32 atlas_id)
         {
             for (auto *page : state.pages)
             {
@@ -123,8 +124,8 @@ namespace auik::detail
             return nullptr;
         }
 
-        static AtlasPage *create_page(AtlasState &state, const amal::ivec2 &required_size, GPUContext *gpu_ctx,
-                                      umbf::ImageFormat format, u32 channel_count)
+        static atlas_page *create_page(atlas_state &state, const amal::ivec2 &required_size, gpu_context *gpu_ctx,
+                                       umbf::image_format format, u32 channel_count)
         {
             amal::ivec2 page_size = state.initial_size;
             while ((page_size.x < required_size.x || page_size.y < required_size.y) &&
@@ -136,7 +137,7 @@ namespace auik::detail
 
             if (page_size.x < required_size.x || page_size.y < required_size.y) return nullptr;
 
-            auto *page = acul::alloc<AtlasPage>();
+            auto *page = acul::alloc<atlas_page>();
             page->atlas_id = state.next_atlas_id++;
             page->packer.reset(page_size, state.padding);
             if (!init_surface(page->surface, page_size, format, channel_count) || !create_page_texture(*page, gpu_ctx))
@@ -151,7 +152,7 @@ namespace auik::detail
         }
     } // namespace
 
-    bool init_atlas_state(AtlasState &state)
+    bool init_atlas_state(atlas_state &state)
     {
         state.pages.clear();
         state.initial_size = {256, 256};
@@ -161,7 +162,7 @@ namespace auik::detail
         return true;
     }
 
-    void destroy_atlas_state(AtlasState &state)
+    void destroy_atlas_state(atlas_state &state)
     {
         if (!g_context || !g_context->gpu_ctx) return;
         for (auto *page : state.pages)
@@ -174,24 +175,24 @@ namespace auik::detail
         state.next_atlas_id = 0;
     }
 
-    bool allocate_atlas_region(const umbf::Image2D &image, AtlasAllocation &out)
+    bool allocate_atlas_region(const umbf::image2d &image, atlas_allocation &out)
     {
-        acul::vector<umbf::Image2D> images;
+        acul::vector<umbf::image2d> images;
         images.push_back(image);
-        acul::vector<AtlasAllocation> allocations;
+        acul::vector<atlas_allocation> allocations;
         if (!allocate_atlas_regions(images, allocations) || allocations.empty()) return false;
         out = allocations.front();
         return true;
     }
 
-    static inline void mark_page_touched(AtlasPage *page, acul::vector<AtlasPage *> &touched_pages)
+    static inline void mark_page_touched(atlas_page *page, acul::vector<atlas_page *> &touched_pages)
     {
         for (auto *it : touched_pages)
             if (it == page) return;
         touched_pages.push_back(page);
     }
 
-    bool allocate_atlas_regions(const acul::vector<umbf::Image2D> &images, acul::vector<AtlasAllocation> &out)
+    bool allocate_atlas_regions(const acul::vector<umbf::image2d> &images, acul::vector<atlas_allocation> &out)
     {
         out.clear();
         if (images.empty()) return true;
@@ -200,12 +201,12 @@ namespace auik::detail
         auto &state = g_context->atlas_state;
         auto *gpu_ctx = g_context->gpu_ctx;
         out.resize(images.size());
-        acul::vector<AtlasPage *> touched_pages;
+        acul::vector<atlas_page *> touched_pages;
 
         for (size_t i = 0; i < images.size(); ++i)
         {
             const auto &source = images[i];
-            ACUL_ASSERT(is_atlas_compatible_image(source) && "auik atlas expects atlas-native R8 images");
+            ACUL_ASSERT(is_atlas_compatible_image(source) && "auik atlas expects atlas-native r8 images");
             if (!is_atlas_compatible_image(source))
             {
                 out.clear();
@@ -213,7 +214,7 @@ namespace auik::detail
             }
             const u32 source_channels = static_cast<u32>(source.channels.size());
             const amal::ivec2 required_size{static_cast<i32>(source.width), static_cast<i32>(source.height)};
-            AtlasPage *target_page = nullptr;
+            atlas_page *target_page = nullptr;
             amal::irect rect{{0, 0}, required_size};
 
             for (auto *page : state.pages)
@@ -223,10 +224,10 @@ namespace auik::detail
                 if (page->surface.channels.size() != source.channels.size()) continue;
 
                 rect = {{0, 0}, required_size};
-                if (!page->packer.pack_rect(rect, umbf::SkylineHeuristic::bottom_left))
+                if (!page->packer.pack_rect(rect, umbf::skyline_heuristic::bottom_left))
                 {
                     if (!grow_page(*page, rect, state.max_size, state.padding, gpu_ctx)) continue;
-                    if (!page->packer.pack_rect(rect, umbf::SkylineHeuristic::bottom_left))
+                    if (!page->packer.pack_rect(rect, umbf::skyline_heuristic::bottom_left))
                     {
                         out.clear();
                         return false;
@@ -247,7 +248,7 @@ namespace auik::detail
                 }
 
                 rect = {{0, 0}, required_size};
-                if (!target_page->packer.pack_rect(rect, umbf::SkylineHeuristic::bottom_left))
+                if (!target_page->packer.pack_rect(rect, umbf::skyline_heuristic::bottom_left))
                 {
                     out.clear();
                     return false;
@@ -275,7 +276,7 @@ namespace auik::detail
         return true;
     }
 
-    TextureID get_atlas_texture(u32 atlas_id)
+    texture_id get_atlas_texture(u32 atlas_id)
     {
         if (!g_context) return AUIK_INVALID_TEXTURE_ID;
         auto *page = find_page(g_context->atlas_state, atlas_id);

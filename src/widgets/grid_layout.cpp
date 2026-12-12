@@ -14,39 +14,38 @@ namespace auik
 
         f32 resize_helper_depth(const amal::vec2 &grid_depth_range)
         {
-            return next_depth(resize_helper_depth_range(grid_depth_range));
+            return detail::next_depth(resize_helper_depth_range(grid_depth_range));
         }
 
         f32 active_resize_helper_depth(const amal::vec2 &grid_depth_range)
         {
-            return next_depth(detail::depth_foreground_range(resize_helper_depth_range(grid_depth_range)));
+            return detail::next_depth(detail::depth_foreground_range(resize_helper_depth_range(grid_depth_range)));
         }
 
-        amal::vec2 align_pos(const amal::rect &bounds, const amal::vec2 &size, ChildLayoutFlags layout)
+        amal::vec2 align_pos(const amal::rect &bounds, const amal::vec2 &size, child_layout_flags layout)
         {
             amal::vec2 pos = bounds.offset;
-            if (layout & ChildLayoutFlagBits::aright) pos.x += amal::max(bounds.size.x - size.x, 0.0f);
-            else if (layout & ChildLayoutFlagBits::hcenter)
+            if (layout & child_layout_flags::aright) pos.x += amal::max(bounds.size.x - size.x, 0.0f);
+            else if (layout & child_layout_flags::hcenter)
                 pos.x += amal::floor(amal::max(bounds.size.x - size.x, 0.0f) * 0.5f);
 
-            if (layout & ChildLayoutFlagBits::bottom) pos.y += amal::max(bounds.size.y - size.y, 0.0f);
-            else if (layout & ChildLayoutFlagBits::vcenter)
+            if (layout & child_layout_flags::bottom) pos.y += amal::max(bounds.size.y - size.y, 0.0f);
+            else if (layout & child_layout_flags::vcenter)
                 pos.y += amal::floor(amal::max(bounds.size.y - size.y, 0.0f) * 0.5f);
             return pos;
         }
 
-        StyleState resolve_resize_helper_state(const detail::RectData &rect)
+        style_state resolve_resize_helper_state(const detail::rect_data &rect)
         {
             const auto &ctx = detail::get_context();
-            if (ctx.io.drag_id == rect.id) return StyleState::active;
-            if (ctx.hover_id == rect.id) return StyleState::hover;
-            return StyleState::normal;
+            if (ctx.io.drag_id == rect.id) return style_state::active;
+            if (ctx.hover_id == rect.id) return style_state::hover;
+            return style_state::normal;
         }
     } // namespace
 
-    GridLayout::GridLayout(u32 id, size_t rows, size_t columns, amal::vec2 inline_size, WidgetFlags flags)
-        : Widget(id, flags, EventFlagBits::hover | EventFlagBits::drag, {{0.0f, 0.0f}, inline_size},
-                 AUIK_TAG_GRID_LAYOUT),
+    grid_layout::grid_layout(u32 id, size_t rows, size_t columns, amal::vec2 inline_size, struct widget_flags flags)
+        : widget(id, flags, event_flags::hover | event_flags::drag, {{0.0f, 0.0f}, inline_size}, AUIK_TAG_GRID_LAYOUT),
           _rows(rows),
           _columns(columns)
     {
@@ -57,7 +56,7 @@ namespace auik
         _column_sizes.assign(_columns, 0.0f);
     }
 
-    GridLayout::~GridLayout()
+    grid_layout::~grid_layout()
     {
         for (auto &cell : _cells)
         {
@@ -68,7 +67,7 @@ namespace auik
         }
     }
 
-    void GridLayout::set_cell(size_t row, size_t column, Widget *widget, ChildLayoutFlags layout)
+    void grid_layout::set_cell(size_t row, size_t column, widget *widget, child_layout_flags layout)
     {
         if (row >= _rows || column >= _columns) return;
         auto &cell = _cells[cell_index(row, column)];
@@ -78,7 +77,7 @@ namespace auik
         attach_cell(cell);
     }
 
-    void GridLayout::clear_cell(size_t row, size_t column)
+    void grid_layout::clear_cell(size_t row, size_t column)
     {
         if (row >= _rows || column >= _columns) return;
         auto &cell = _cells[cell_index(row, column)];
@@ -86,7 +85,7 @@ namespace auik
         cell = {};
     }
 
-    void GridLayout::clear()
+    void grid_layout::clear()
     {
         for (auto &cell : _cells)
         {
@@ -95,19 +94,19 @@ namespace auik
         }
     }
 
-    void GridLayout::set_column_resizable(bool value) { _column_resizable = value; }
-    void GridLayout::set_row_resizable(bool value) { _row_resizable = value; }
-    void GridLayout::set_track_min_size(amal::vec2 value) { _track_min_size = value; }
-    void GridLayout::set_resize_helper_style_tag(u32 tag_id)
+    void grid_layout::set_column_resizable(bool value) { _column_resizable = value; }
+    void grid_layout::set_row_resizable(bool value) { _row_resizable = value; }
+    void grid_layout::set_track_min_size(amal::vec2 value) { _track_min_size = value; }
+    void grid_layout::set_resize_helper_style_tag(u32 tag_id)
     {
         if (_resize_helper_style.tag_id == tag_id) return;
-        _resize_helper_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _resize_helper_style = {theme::STYLE_ID_INVALID, tag_id};
     }
 
-    StyleUpdateFlags GridLayout::update_style()
+    style_update_flags grid_layout::update_style()
     {
-        StyleUpdateFlags flags = resolve_style_selector(_resize_helper_style, id(), id(), StyleState::normal);
-        flags |= resolve_style_selector(_resize_helper_drag_style, id(), id(), StyleState::normal);
+        style_update_flags flags = resolve_style_selector(_resize_helper_style, id(), id(), style_state::normal);
+        flags |= resolve_style_selector(_resize_helper_drag_style, id(), id(), style_state::normal);
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.prev_id.widget_id == id() || transition.current_id.widget_id == id())
         {
@@ -115,14 +114,14 @@ namespace auik
                 transition.prev_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_H ||
                 transition.current_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_V ||
                 transition.current_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_H)
-                flags |= StyleUpdateFlagBits::redraw;
+                flags |= style_update_flags::redraw;
         }
         for (auto &cell : _cells)
-            if (cell.widget && cell.widget->is_visible()) flags |= cell.widget->update_style_invalidated();
+            if (cell.widget && cell.widget->visible()) flags |= cell.widget->update_style_invalidated();
         return flags;
     }
 
-    void GridLayout::update_layout_min_size_force()
+    void grid_layout::update_layout_min_size_force()
     {
         acul::vector<f32> column_required(_columns, _track_min_size.x);
         acul::vector<f32> row_required(_rows, _track_min_size.y);
@@ -131,7 +130,7 @@ namespace auik
             for (size_t column = 0u; column < _columns; ++column)
             {
                 auto &cell = _cells[cell_index(row, column)];
-                if (!cell.widget || !cell.widget->is_visible()) continue;
+                if (!cell.widget || !cell.widget->visible()) continue;
                 cell.widget->update_layout_min_size();
                 const amal::vec2 cell_required = cell.widget->required_size();
                 column_required[column] = amal::max(column_required[column], cell_required.x);
@@ -142,16 +141,16 @@ namespace auik
         amal::vec2 required{};
         for (const f32 value : column_required) required.x += value;
         for (const f32 value : row_required) required.y += value;
-        if (is_size_concrete(style_size().x)) required.x = amal::max(required.x, style_size().x);
-        if (is_size_concrete(style_size().y)) required.y = amal::max(required.y, style_size().y);
+        if (size_concrete(style_size().x)) required.x = amal::max(required.x, style_size().x);
+        if (size_concrete(style_size().y)) required.y = amal::max(required.y, style_size().y);
         set_required_size(required);
     }
 
-    void GridLayout::update_layout(bool min_size_known)
+    void grid_layout::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
         set_layout_size(resolve_layout_size_from_required());
-        Widget::update_layout(true);
+        widget::update_layout(true);
         set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
 
         resolve_tracks(_column_weights, _column_sizes, size().x, _track_min_size.x);
@@ -171,89 +170,88 @@ namespace auik
         update_resize_helpers();
     }
 
-    void GridLayout::translate(const amal::vec2 &delta)
+    void grid_layout::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->translate(delta);
         for (auto &helper : _helpers) helper.rect.bounds.offset += delta;
         if (clip_id() != 0xFFFFu) update_clip_rect(clip_id(), {position().x, position().y, size().x, size().y});
     }
 
-    void GridLayout::reset_clip_rect_records()
+    void grid_layout::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->reset_clip_rect_records();
     }
 
-    void GridLayout::rebuild_clip_rects()
+    void grid_layout::rebuild_clip_rects()
     {
         set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
         for (auto &cell : _cells)
-            if (cell.widget && cell.widget->is_visible()) cell.widget->rebuild_clip_rects();
+            if (cell.widget && cell.widget->visible()) cell.widget->rebuild_clip_rects();
         update_resize_helpers();
     }
 
-    void GridLayout::reset_draw_records()
+    void grid_layout::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->reset_draw_records();
         for (auto &helper : _helpers) helper.draw = {};
     }
 
-    void GridLayout::invalidate_style()
+    void grid_layout::invalidate_style()
     {
-        Widget::invalidate_style();
+        widget::invalidate_style();
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->invalidate_style();
     }
 
-    bool GridLayout::update_locale()
+    bool grid_layout::update_locale()
     {
-        bool changed = Widget::update_locale();
+        bool changed = widget::update_locale();
         for (auto &cell : _cells)
             if (cell.widget) changed |= cell.widget->update_locale();
         return changed;
     }
 
-    void GridLayout::add_state_flags_inherit(WidgetStateFlags flags)
+    void grid_layout::add_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::add_state_flags_inherit(flags);
-        if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+        widget::add_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->add_state_flags_inherit(flags);
     }
 
-    void GridLayout::remove_state_flags_inherit(WidgetStateFlags flags)
+    void grid_layout::remove_state_flags_inherit(widget_state_flags flags)
     {
-        Widget::remove_state_flags_inherit(flags);
+        widget::remove_state_flags_inherit(flags);
         for (auto &cell : _cells)
             if (cell.widget) cell.widget->remove_state_flags_inherit(flags);
     }
 
-    u32 GridLayout::get_depth_requirement() const
+    u32 grid_layout::depth_requirement() const
     {
         u32 requirement = 1u;
         for (const auto &cell : _cells)
-            if (cell.widget && cell.widget->is_visible())
-                requirement += amal::max(cell.widget->get_depth_requirement(), 1u);
+            if (cell.widget && cell.widget->visible()) requirement += amal::max(cell.widget->depth_requirement(), 1u);
         return requirement + 1u;
     }
 
-    void GridLayout::update_depth(const amal::vec2 &depth_range)
+    void grid_layout::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         u32 content_requirement = 0u;
         for (const auto &cell : _cells)
-            if (cell.widget && cell.widget->is_visible())
-                content_requirement += amal::max(cell.widget->get_depth_requirement(), 1u);
-        DepthCursor cursor(detail::depth_work_range(this->depth_range()), amal::max(content_requirement, 1u));
+            if (cell.widget && cell.widget->visible())
+                content_requirement += amal::max(cell.widget->depth_requirement(), 1u);
+        detail::depth_cursor cursor(detail::depth_work_range(this->depth_range()), amal::max(content_requirement, 1u));
         for (auto &cell : _cells)
-            if (cell.widget && cell.widget->is_visible())
-                cell.widget->update_depth(cursor.next(amal::max(cell.widget->get_depth_requirement(), 1u)));
+            if (cell.widget && cell.widget->visible())
+                cell.widget->update_depth(cursor.next(amal::max(cell.widget->depth_requirement(), 1u)));
         const f32 helper_depth = resize_helper_depth(this->depth_range());
         for (size_t i = 0u; i < _helpers.size(); ++i)
         {
@@ -264,30 +262,31 @@ namespace auik
         }
     }
 
-    void GridLayout::draw(DrawCtx &ctx)
+    void grid_layout::draw(draw_ctx &ctx)
     {
-        if (!is_visible() && !(ctx.reason & DrawReasonBits::invalidate)) return;
+        if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
         const amal::vec4 content_clip = detail::child_culling_rect(*this, ctx);
         for (auto &cell : _cells)
-            if (cell.widget && (cell.widget->is_visible() || (ctx.reason & DrawReasonBits::invalidate)))
+            if (cell.widget && (cell.widget->visible() || (ctx.reason & draw_reason_flags::invalidate)))
                 detail::draw_child_in_clip(cell.widget, ctx, content_clip);
 
         auto *stream = get_primary_quads_stream();
         if (!stream) return;
         for (auto &helper : _helpers)
         {
-            const StyleState state = resolve_resize_helper_state(helper.rect);
-            const bool active = state == StyleState::active;
+            const enum style_state state = resolve_resize_helper_state(helper.rect);
+            const bool active = state == style_state::active;
             const u32 style_tag = active ? _resize_helper_drag_style.tag_id : _resize_helper_style.tag_id;
-            const StyleID style_id = get_theme()->get_resolved_style(style_tag, style_tag, id(), state);
-            const Style &style = get_theme()->get_style(style_id);
-            QuadsInstanceData data{};
+            const style_id style_id = get_theme()->get_resolved_style(style_tag, style_tag, id(), state);
+            const class style &style = get_theme()->get_style(style_id);
+            quads_instance_data data{};
             data.rect = helper.rect.bounds;
             const auto axis = helper.axis == amal::axis::x ? 0 : 1;
             const f32 thickness = style.size()[axis];
             if (thickness > 0.0f && thickness < data.rect.size[axis])
             {
-                data.rect.offset[axis] = amal::floor(data.rect.offset[axis] + (data.rect.size[axis] - thickness) * 0.5f);
+                data.rect.offset[axis] =
+                    amal::floor(data.rect.offset[axis] + (data.rect.size[axis] - thickness) * 0.5f);
                 data.rect.size[axis] = thickness;
             }
             data.z_order = helper.rect.depth;
@@ -296,22 +295,22 @@ namespace auik
         }
     }
 
-    void GridLayout::on_hover(HoverState state)
+    void grid_layout::on_hover(hover_state state)
     {
         auto &ctx = detail::get_context();
-        detail::CursorID::enum_type cursor = detail::CursorID::arrow;
-        if (state != HoverState::leave && ctx.hover_id.widget_id == id())
+        detail::cursor cursor = detail::cursor::arrow;
+        if (state != hover_state::leave && ctx.hover_id.widget_id == id())
         {
-            if (ctx.hover_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_V) cursor = detail::CursorID::resize_ew;
-            else if (ctx.hover_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_H) cursor = detail::CursorID::resize_ns;
+            if (ctx.hover_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_V) cursor = detail::cursor::resize_ew;
+            else if (ctx.hover_id.tag_id == AUIK_TAG_GRID_LAYOUT_RESIZE_HELPER_H) cursor = detail::cursor::resize_ns;
         }
         detail::set_window_cursor(cursor, ctx.window_ctx);
     }
 
-    void GridLayout::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void grid_layout::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         auto &ctx = detail::get_context();
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             _resizing_helper = static_cast<size_t>(-1);
             _resize_drag_accum = {};
@@ -327,15 +326,14 @@ namespace auik
             const f32 active_depth = active_resize_helper_depth(this->depth_range());
             helper->rect.depth = active_depth;
             helper->rect.hit_depth = active_depth;
-            detail::set_window_cursor(helper->axis == amal::axis::x ? detail::CursorID::resize_ew
-                                                                    : detail::CursorID::resize_ns,
-                                      ctx.window_ctx);
-            detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
-            update_draw_commands(DrawReasonBits::external);
+            detail::set_window_cursor(
+                helper->axis == amal::axis::x ? detail::cursor::resize_ew : detail::cursor::resize_ns, ctx.window_ctx);
+            detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
+            update_draw_commands(draw_reason_flags::external);
             mark_host_refresh_request();
         }
 
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
             const bool was_resizing = _resizing_helper != static_cast<size_t>(-1);
             if (was_resizing)
@@ -349,12 +347,12 @@ namespace auik
             _resizing_helper = static_cast<size_t>(-1);
             _resize_drag_accum = {};
             _resize_basis.clear();
-            detail::set_window_cursor(detail::CursorID::arrow, ctx.window_ctx);
+            detail::set_window_cursor(detail::cursor::arrow, ctx.window_ctx);
             if (was_resizing)
             {
                 update_layout(false);
-                update_draw_commands(DrawReasonBits::layout);
-                detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+                update_draw_commands(draw_reason_flags::layout);
+                detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             }
             mark_host_refresh_request();
             return;
@@ -382,53 +380,53 @@ namespace auik
         normalize_weights(weights);
         detail::mark_fast_update_dirty();
         update_layout(true);
-        update_draw_commands(DrawReasonBits::layout);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        update_draw_commands(draw_reason_flags::layout);
+        detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         mark_host_refresh_request();
     }
 
-    void GridLayout::on_attach()
+    void grid_layout::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         for (auto &cell : _cells)
-            if (cell.widget && (cell.widget->widget_flags & WidgetFlagBits::attachable)) cell.widget->on_attach();
+            if (cell.widget && (cell.widget->widget_flags & widget_flags::attachable)) cell.widget->on_attach();
     }
 
-    void GridLayout::on_detach()
+    void grid_layout::on_detach()
     {
         for (auto &cell : _cells)
-            if (cell.widget && (cell.widget->widget_flags & WidgetFlagBits::attachable)) cell.widget->on_detach();
-        Widget::on_detach();
+            if (cell.widget && (cell.widget->widget_flags & widget_flags::attachable)) cell.widget->on_detach();
+        widget::on_detach();
     }
 
-    void GridLayout::attach_cell(Cell &cell)
+    void grid_layout::attach_cell(cell &cell)
     {
         if (!cell.widget) return;
         cell.widget->set_parent(this);
         cell.widget->set_focus_parent(this);
         cell.widget->update_style_invalidated();
         if (detail::get_context().id_map.find(id()) != detail::get_context().id_map.end() &&
-            (cell.widget->widget_flags & WidgetFlagBits::attachable))
+            (cell.widget->widget_flags & widget_flags::attachable))
             cell.widget->on_attach();
     }
 
-    void GridLayout::detach_cell(Cell &cell)
+    void grid_layout::detach_cell(cell &cell)
     {
         if (!cell.widget) return;
         if (detail::get_context().id_map.find(cell.widget->id()) != detail::get_context().id_map.end() &&
-            (cell.widget->widget_flags & WidgetFlagBits::attachable))
+            (cell.widget->widget_flags & widget_flags::attachable))
             cell.widget->on_detach();
         cell.widget->set_parent(nullptr);
         cell.widget->set_focus_parent(nullptr);
     }
 
-    void GridLayout::layout_cell(const amal::rect &bounds, Cell &cell)
+    void grid_layout::layout_cell(const amal::rect &bounds, cell &cell)
     {
         if (!cell.widget) return;
         const amal::vec2 required = cell.widget->required_size();
         amal::vec2 layout_size = required;
-        if (cell.widget->fill_width()) layout_size.x = bounds.size.x;
-        if (cell.widget->fill_height()) layout_size.y = bounds.size.y;
+        if (cell.widget->width_fill()) layout_size.x = bounds.size.x;
+        if (cell.widget->height_fill()) layout_size.y = bounds.size.y;
         layout_size = amal::min(layout_size, bounds.size);
         cell.widget->set_position(align_pos(bounds, layout_size, cell.layout));
         cell.widget->set_layout_size(layout_size);
@@ -436,8 +434,8 @@ namespace auik
         cell.widget->rebuild_clip_rects();
     }
 
-    void GridLayout::resolve_tracks(const acul::vector<f32> &weights, acul::vector<f32> &sizes, f32 available,
-                                    f32 min_size)
+    void grid_layout::resolve_tracks(const acul::vector<f32> &weights, acul::vector<f32> &sizes, f32 available,
+                                     f32 min_size)
     {
         if (weights.empty()) return;
         min_size = amal::max(min_size, 0.0f);
@@ -491,7 +489,7 @@ namespace auik
         }
     }
 
-    void GridLayout::normalize_weights(acul::vector<f32> &weights)
+    void grid_layout::normalize_weights(acul::vector<f32> &weights)
     {
         f32 sum = 0.0f;
         for (const f32 value : weights) sum += amal::max(value, 0.0f);
@@ -499,7 +497,7 @@ namespace auik
         for (auto &value : weights) value = amal::max(value, 0.0f) / sum;
     }
 
-    void GridLayout::update_resize_helpers()
+    void grid_layout::update_resize_helpers()
     {
         const size_t column_helpers = _column_resizable && _columns > 1u ? _columns - 1u : 0u;
         const size_t row_helpers = _row_resizable && _rows > 1u ? _rows - 1u : 0u;
@@ -545,13 +543,13 @@ namespace auik
         }
     }
 
-    GridLayout::ResizeHelper *GridLayout::helper_from_element(u32 element_id)
+    grid_layout::resize_helper *grid_layout::helper_from_element(u32 element_id)
     {
         if (element_id >= _helpers.size()) return nullptr;
         return &_helpers[element_id];
     }
 
-    const GridLayout::ResizeHelper *GridLayout::helper_from_element(u32 element_id) const
+    const grid_layout::resize_helper *grid_layout::helper_from_element(u32 element_id) const
     {
         if (element_id >= _helpers.size()) return nullptr;
         return &_helpers[element_id];

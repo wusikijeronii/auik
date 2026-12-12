@@ -1,7 +1,7 @@
 #pragma once
 
-// Text-editing interface adapted from stb_textedit.h via Dear ImGui's
-// imstb_textedit.h. The implementation has been reworked for AUIK.
+// text-editing interface adapted from stb_textedit.h via dear im_gui's
+// imstb_textedit.h. the implementation has been reworked for AUIK.
 
 #include <acul/scalars.hpp>
 #include <acul/vector.hpp>
@@ -28,29 +28,25 @@
 
 namespace auik::detail
 {
-    using TextEditChar = int;
-    using TextEditPosition = int;
-    using TextEditKey = int;
-
-    struct TextEditUndoRecord
+    struct text_edit_undo_record
     {
-        TextEditPosition where = 0;
-        TextEditPosition insert_length = 0;
-        TextEditPosition delete_length = 0;
+        int where = 0;
+        int insert_length = 0;
+        int delete_length = 0;
         int char_storage = 0;
     };
 
-    struct TextEditUndoState
+    struct text_edit_undo_state
     {
-        TextEditUndoRecord undo_rec[AUIK_TEXT_EDIT_UNDO_STATE_COUNT]{};
-        TextEditChar undo_char[AUIK_TEXT_EDIT_UNDO_CHAR_COUNT]{};
+        text_edit_undo_record undo_rec[AUIK_TEXT_EDIT_UNDO_STATE_COUNT]{};
+        int undo_char[AUIK_TEXT_EDIT_UNDO_CHAR_COUNT]{};
         short undo_point = 0;
         short redo_point = 0;
         int undo_char_point = 0;
         int redo_char_point = 0;
     };
 
-    struct TextEditRow
+    struct text_edit_row
     {
         f32 x0 = 0.0f;
         f32 x1 = 0.0f;
@@ -60,7 +56,7 @@ namespace auik::detail
         int num_chars = 0;
     };
 
-    struct TextEditCursor
+    struct text_edit_cursor
     {
         int cursor = 0;
         int select_start = 0;
@@ -72,43 +68,42 @@ namespace auik::detail
         bool has_selection() const { return select_start != select_end; }
     };
 
-    struct TextEditState
+    struct text_edit_state
     {
-        acul::vector<TextEditCursor> cursors;
-        TextEditUndoState undostate{};
+        acul::vector<text_edit_cursor> cursors;
+        text_edit_undo_state undostate{};
         unsigned char insert_mode = 0;
         unsigned char single_line = 0;
         int row_count_per_page = 0;
 
         bool has_selection() const;
         void clear_cursors();
-        TextEditCursor &primary_cursor();
-        const TextEditCursor &primary_cursor() const;
+        text_edit_cursor &primary_cursor();
+        const text_edit_cursor &primary_cursor() const;
     };
 
-    struct TextEditString
+    struct text_edit_string
     {
         void *user_data = nullptr;
 
         int (*string_len)(void *user_data) = nullptr;
-        void (*layout_row)(TextEditRow *row, void *user_data, int line_start_idx) = nullptr;
+        void (*layout_row)(text_edit_row *row, void *user_data, int line_start_idx) = nullptr;
         f32 (*get_width)(void *user_data, int line_start_idx, int char_idx) = nullptr;
-        TextEditChar (*get_char)(void *user_data, int char_idx) = nullptr;
-        bool (*insert_chars)(void *user_data, int pos, const TextEditChar *text, int text_len) = nullptr;
+        int (*get_char)(void *user_data, int char_idx) = nullptr;
+        bool (*insert_chars)(void *user_data, int pos, const int *text, int text_len) = nullptr;
         void (*delete_chars)(void *user_data, int pos, int count) = nullptr;
-        bool (*replace_chars)(void *user_data, int pos, int delete_count, const TextEditChar *text,
-                              int text_len) = nullptr;
-        int (*key_to_text)(TextEditKey key) = nullptr;
-        bool (*is_space)(TextEditChar ch) = nullptr;
+        bool (*replace_chars)(void *user_data, int pos, int delete_count, const int *text, int text_len) = nullptr;
+        int (*key_to_text)(int key) = nullptr;
+        bool (*is_space)(int ch) = nullptr;
         int (*next_char_index)(void *user_data, int idx) = nullptr;
         int (*prev_char_index)(void *user_data, int idx) = nullptr;
     };
 
-    void text_edit_initialize_state(TextEditState *state, bool is_single_line);
-    void text_edit_click(TextEditString *str, TextEditState *state, f32 x, f32 y);
-    void text_edit_drag(TextEditString *str, TextEditState *state, f32 x, f32 y);
-    bool text_edit_cut(TextEditString *str, TextEditState *state);
-    bool text_edit_paste(TextEditString *str, TextEditState *state, const TextEditChar *text, int text_len);
-    void text_edit_key(TextEditString *str, TextEditState *state, TextEditKey key);
-    void text_edit_text(TextEditString *str, TextEditState *state, const TextEditChar *text, int text_len);
+    void text_edit_initialize_state(text_edit_state *state, bool is_single_line);
+    void text_edit_click(text_edit_string *str, text_edit_state *state, f32 x, f32 y);
+    void text_edit_drag(text_edit_string *str, text_edit_state *state, f32 x, f32 y);
+    bool text_edit_cut(text_edit_string *str, text_edit_state *state);
+    bool text_edit_paste(text_edit_string *str, text_edit_state *state, const int *text, int text_len);
+    void text_edit_key(text_edit_string *str, text_edit_state *state, int key);
+    void text_edit_text(text_edit_string *str, text_edit_state *state, const int *text, int text_len);
 } // namespace auik::detail

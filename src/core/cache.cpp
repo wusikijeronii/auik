@@ -38,18 +38,18 @@ namespace auik
 {
     namespace detail
     {
-        SnapshotTree::~SnapshotTree() { clear(); }
+        snapshot_tree::~snapshot_tree() { clear(); }
 
-        void SnapshotTree::clear()
+        void snapshot_tree::clear()
         {
             if (owns_roots)
                 for (auto *root : roots) acul::release(root);
             roots.clear();
         }
 
-        acul::vector<Widget *> SnapshotTree::take_roots()
+        acul::vector<class widget *> snapshot_tree::take_roots()
         {
-            acul::vector<Widget *> out;
+            acul::vector<class widget *> out;
             out.swap(roots);
             owns_roots = false;
             return out;
@@ -59,7 +59,7 @@ namespace auik
     namespace
     {
         template <class T>
-        acul::unique_ptr<T> cache_block_from_file(const acul::shared_ptr<umbf::ReadDescriptor> &cache, u32 signature)
+        acul::unique_ptr<T> cache_block_from_file(const acul::shared_ptr<umbf::read_descriptor> &cache, u32 signature)
         {
             if (!cache || !cache->file) return nullptr;
             for (auto block = cache->begin(); block != cache->end(); ++block)
@@ -73,24 +73,24 @@ namespace auik
             return nullptr;
         }
 
-        bool is_cache_file(const acul::shared_ptr<umbf::ReadDescriptor> &cache)
+        bool is_cache_file(const acul::shared_ptr<umbf::read_descriptor> &cache)
         {
             return cache && cache->file && cache->file->vendor_sign == AUIK_VENDOR_ID &&
                    cache->file->type_sign == AUIK_SIGN_TYPE_CACHE;
         }
 
-        void detach_and_release_roots(acul::vector<Widget *> &roots)
+        void detach_and_release_roots(acul::vector<class widget *> &roots)
         {
             for (auto *root : roots)
             {
                 if (!root) continue;
-                if (root->is_attached()) root->on_detach();
+                if (root->attached()) root->on_detach();
                 acul::release(root);
             }
             roots.clear();
         }
 
-        void attach_snapshot_root(Widget *root)
+        void attach_snapshot_root(widget *root)
         {
             if (!root) return;
             if (!root->viewport()) root->attach_to_viewport(get_main_viewport());
@@ -100,23 +100,23 @@ namespace auik
 
     } // namespace
 
-    acul::shared_ptr<umbf::WriteDescriptor> make_cache()
+    acul::shared_ptr<umbf::write_descriptor> make_cache()
     {
-        umbf::Header header;
+        umbf::header header;
         header.vendor_sign = AUIK_VENDOR_ID;
         header.vendor_version = 0u;
         header.spec_version = 0u;
         header.type_sign = AUIK_SIGN_TYPE_CACHE;
-        auto file = acul::make_shared<umbf::WriteDescriptor>();
+        auto file = acul::make_shared<umbf::write_descriptor>();
         if (!umbf::create_write_descriptor(header, *file).success()) return nullptr;
         file->default_segment_signature = UMBF_SEGMENT_COMPRESSED;
 
-        auto tree = acul::make_shared<detail::SnapshotTree>();
+        auto tree = acul::make_shared<detail::snapshot_tree>();
         tree->owns_roots = false;
         tree->roots = detail::get_context().widget_tree;
         if (!umbf::add_block(*file, tree.get())) return nullptr;
 
-        auto global = acul::make_shared<detail::GlobalCache>();
+        auto global = acul::make_shared<detail::global_cache>();
         const auto &global_cache = detail::get_context().global_cache;
         global->entries.reserve(global_cache.size());
         for (const auto &[widget_id, state] : global_cache)
@@ -128,17 +128,17 @@ namespace auik
         return file;
     }
 
-    bool assign_global_cache(const acul::shared_ptr<umbf::ReadDescriptor> &cache)
+    bool assign_global_cache(const acul::shared_ptr<umbf::read_descriptor> &cache)
     {
         if (!is_cache_file(cache)) return false;
-        auto global = cache_block_from_file<detail::GlobalCache>(cache, AUIK_TAG_GLOBAL_UI_CACHE);
+        auto global = cache_block_from_file<detail::global_cache>(cache, AUIK_TAG_GLOBAL_UI_CACHE);
         if (!global) return false;
-        acul::hashmap<u32, acul::shared_ptr<detail::WidgetStateData>> entries;
+        acul::hashmap<u32, acul::shared_ptr<detail::widget_state_data>> entries;
         entries.reserve(global->entries.size());
         for (const auto &entry : global->entries)
         {
             if (!entry) continue;
-            auto state = acul::dynamic_pointer_cast<detail::WidgetStateData>(entry);
+            auto state = acul::dynamic_pointer_cast<detail::widget_state_data>(entry);
             if (!state) continue;
             entries[state->widget_id] = state;
         }
@@ -146,14 +146,14 @@ namespace auik
         return true;
     }
 
-    bool assign_snapshot(const acul::shared_ptr<umbf::ReadDescriptor> &cache)
+    bool assign_snapshot(const acul::shared_ptr<umbf::read_descriptor> &cache)
     {
         if (!is_cache_file(cache)) return false;
-        auto tree = cache_block_from_file<detail::SnapshotTree>(cache, AUIK_TAG_SNAPSHOT_TREE);
+        auto tree = cache_block_from_file<detail::snapshot_tree>(cache, AUIK_TAG_SNAPSHOT_TREE);
         if (!tree || !tree->owns_roots) return false;
 
         auto &ctx = detail::get_context();
-        acul::vector<Widget *> next_roots = tree->take_roots();
+        acul::vector<class widget *> next_roots = tree->take_roots();
         detach_and_release_roots(ctx.widget_tree);
         ctx.widget_tree.swap(next_roots);
         detach_and_release_roots(next_roots);
@@ -165,11 +165,11 @@ namespace auik
         detail::cancel_unbounded_mouse_drag();
         ctx.io.drag_id = {};
         ctx.io.drag_key_flags = {};
-        ctx.dirty_flags |= DirtyFlagBits::layout | DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+        ctx.dirty_flags |= dirty_flags::layout | dirty_flags::redraw | dirty_flags::hit_rect_update;
 
         for (auto *root : ctx.widget_tree)
         {
-            detail::register_root_widget(root, root->get_depth_zone());
+            detail::register_root_widget(root, root->depth_zone());
             attach_snapshot_root(root);
             detail::update_registered_depth(root);
         }
@@ -180,9 +180,9 @@ namespace auik
         return true;
     }
 
-    acul::shared_ptr<umbf::ReadDescriptor> load_cache(const acul::path &path)
+    acul::shared_ptr<umbf::read_descriptor> load_cache(const acul::path &path)
     {
-        auto file = acul::make_shared<umbf::ReadDescriptor>();
+        auto file = acul::make_shared<umbf::read_descriptor>();
         if (!umbf::create_read_descriptor(path, *file).success()) return nullptr;
         if (!is_cache_file(file)) return nullptr;
         return file;
@@ -190,20 +190,20 @@ namespace auik
 
     namespace
     {
-        void write_snapshot_tree(acul::bin_stream &stream, umbf::Block *block)
+        void write_snapshot_tree(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *tree = static_cast<detail::SnapshotTree *>(block);
-            acul::vector<Widget *> blocks;
+            auto *tree = static_cast<detail::snapshot_tree *>(block);
+            acul::vector<class widget *> blocks;
             blocks.reserve(tree->roots.size());
             for (auto *root : tree->roots)
-                if (root && (root->widget_flags & WidgetFlagBits::cache_snapshot)) blocks.push_back(root);
+                if (root && (root->widget_flags & widget_flags::cache_snapshot)) blocks.push_back(root);
             stream.write(blocks);
         }
 
-        umbf::Block *read_snapshot_tree(acul::bin_stream &stream)
+        umbf::block *read_snapshot_tree(acul::bin_stream &stream)
         {
-            auto *tree = acul::alloc<detail::SnapshotTree>();
-            acul::vector<Widget *> blocks;
+            auto *tree = acul::alloc<detail::snapshot_tree>();
+            acul::vector<class widget *> blocks;
             stream.read(blocks);
 
             for (auto *block : blocks)
@@ -212,16 +212,16 @@ namespace auik
                 for (auto *value : blocks)
                     if (value) acul::release(value);
                 acul::release(tree);
-                throw acul::runtime_error("Failed to read AUIK snapshot widget");
+                throw acul::runtime_error("failed to read AUIK snapshot widget");
             }
 
             tree->roots.swap(blocks);
             return tree;
         }
 
-        void write_global_cache(acul::bin_stream &stream, umbf::Block *block)
+        void write_global_cache(acul::bin_stream &stream, umbf::block *block)
         {
-            const auto *cache = static_cast<detail::GlobalCache *>(block);
+            const auto *cache = static_cast<detail::global_cache *>(block);
             stream.write(static_cast<u64>(cache->entries.size()));
             for (const auto &entry : cache->entries)
             {
@@ -230,18 +230,18 @@ namespace auik
             }
         }
 
-        umbf::Block *read_global_cache(acul::bin_stream &stream)
+        umbf::block *read_global_cache(acul::bin_stream &stream)
         {
-            auto *cache = acul::alloc<detail::GlobalCache>();
+            auto *cache = acul::alloc<detail::global_cache>();
             u64 count = 0u;
             stream.read(count);
             cache->entries.reserve(static_cast<size_t>(count));
             for (u64 i = 0u; i < count; ++i)
             {
-                acul::unique_ptr<umbf::Block> block;
+                acul::unique_ptr<umbf::block> block;
                 if (!umbf::read_block_from_stream(stream, block) || !block)
-                    throw acul::runtime_error("Failed to read AUIK widget state");
-                cache->entries.emplace_back(static_cast<detail::WidgetStateData *>(block.release()));
+                    throw acul::runtime_error("failed to read AUIK widget state");
+                cache->entries.emplace_back(static_cast<detail::widget_state_data *>(block.release()));
             }
             return cache;
         }
@@ -249,11 +249,11 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream snapshot_tree{read_snapshot_tree, write_snapshot_tree};
-        extern AUIK_EXPORT const umbf::registry::BlockStream global_cache{read_global_cache, write_global_cache};
+        extern AUIK_EXPORT const umbf::registry::block_stream snapshot_tree{read_snapshot_tree, write_snapshot_tree};
+        extern AUIK_EXPORT const umbf::registry::block_stream global_cache{read_global_cache, write_global_cache};
     } // namespace streams
 
-    void insert_umbf_streams(umbf::registry::HashResolver &resolver)
+    void insert_umbf_streams(umbf::registry::hashmap_resolver &resolver)
     {
         resolver.block_streams[AUIK_TAG_SNAPSHOT_TREE] = &streams::snapshot_tree;
         resolver.block_streams[AUIK_TAG_GLOBAL_UI_CACHE] = &streams::global_cache;
@@ -302,8 +302,8 @@ namespace auik
         resolver.block_streams[AUIK_TAG_GRADIENT_COLOR_PICKER] = &streams::gradient_color_picker;
         resolver.block_streams[AUIK_TAG_SQUARE_COLOR_PICKER] = &streams::square_color_picker;
         resolver.block_streams[AUIK_TAG_MODAL_QUEUE] = &streams::modal_queue;
-        resolver.block_streams[AUIK_TAG_WLINE] = &streams::w_line;
-        resolver.block_streams[AUIK_TAG_WRECT] = &streams::w_rect;
+        resolver.block_streams[AUIK_TAG_LINE_WIDGET] = &streams::line_widget;
+        resolver.block_streams[AUIK_TAG_RECT_WIDGET] = &streams::rect_widget;
         resolver.block_streams[AUIK_TAG_TITLEBAR] = &streams::titlebar;
     }
 } // namespace auik

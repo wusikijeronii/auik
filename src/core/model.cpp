@@ -5,23 +5,23 @@
 
 namespace auik
 {
-    static void clear_model_pipeline_cache(ModelDB *db);
+    static void clear_model_pipeline_cache(model_db *db);
 
-    AUIK_EXPORT ModelField *find_model_field(ModelRecord &record, ModelFieldID field_id)
+    AUIK_EXPORT model_field *find_model_field(model_record &record, model_field_id field_id)
     {
         for (auto *field : record.fields)
             if (field && field->id == field_id) return field;
         return nullptr;
     }
 
-    AUIK_EXPORT const ModelField *find_model_field(const ModelRecord &record, ModelFieldID field_id)
+    AUIK_EXPORT const model_field *find_model_field(const model_record &record, model_field_id field_id)
     {
         for (const auto *field : record.fields)
             if (field && field->id == field_id) return field;
         return nullptr;
     }
 
-    AUIK_EXPORT bool Model::write_field(ModelRecordID record_id, ModelFieldID field_id, const void *src)
+    AUIK_EXPORT bool model::write_field(model_record_id record_id, model_field_id field_id, const void *src)
     {
         auto *record = find_record(record_id);
         auto *field = record ? find_model_field(*record, field_id) : nullptr;
@@ -32,43 +32,43 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT ModelRecordID make_generated_model_record_id(ModelRecord &record)
+    AUIK_EXPORT model_record_id make_generated_model_record_id(model_record &record)
     {
         if (record.id != AUIK_MODEL_RECORD_ID_INVALID) return record.id;
         static acul::id_gen gen{};
-        ModelRecordID id = AUIK_MODEL_RECORD_ID_INVALID;
+        model_record_id id = AUIK_MODEL_RECORD_ID_INVALID;
         while (id == AUIK_MODEL_RECORD_ID_INVALID) id = gen();
         return id;
     }
 
-    AUIK_EXPORT void release_model_record_fields(ModelRecord &record)
+    AUIK_EXPORT void release_model_record_fields(model_record &record)
     {
         for (auto *field : record)
             if (field) field->release();
         record.fields.clear();
     }
 
-    static void rebuild_model_record_indices(Model &model)
+    static void rebuild_model_record_indices(model &model)
     {
         model.record_indices.clear();
         for (u32 index = 0u; index < model.records.size(); ++index)
         {
-            const ModelRecordID record_id = model.records[index].id;
+            const model_record_id record_id = model.records[index].id;
             if (record_id == AUIK_MODEL_RECORD_ID_INVALID) continue;
             model.record_indices.emplace(record_id, index);
         }
     }
 
-    AUIK_EXPORT bool register_model(ModelDB *db, ModelID id, Model model, PFN_destroy_model destroy)
+    AUIK_EXPORT bool register_model(model_db *db, model_id id, model model, PFN_destroy_model destroy)
     {
         if (!db || id == 0u || find_model(db, id)) return false;
         rebuild_model_record_indices(model);
-        db->models.emplace(id, ModelDB::ModelEntry{id, acul::move(model), destroy});
+        db->models.emplace(id, model_db::model_entry{id, acul::move(model), destroy});
         db->synced = false;
         return true;
     }
 
-    AUIK_EXPORT bool unregister_model(ModelDB *db, ModelID id)
+    AUIK_EXPORT bool unregister_model(model_db *db, model_id id)
     {
         if (!db) return false;
         const auto it = db->models.find(id);
@@ -79,17 +79,17 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT bool register_model_pipeline(ModelDB *db, u64 id, ModelPipelineNode *pipeline,
+    AUIK_EXPORT bool register_model_pipeline(model_db *db, u64 id, model_pipeline_node *pipeline,
                                              PFN_destroy_model_pipeline destroy)
     {
         if (!db || id == 0u || !pipeline || find_model_pipeline(db, id)) return false;
         pipeline->id = id;
-        db->pipelines.emplace(id, ModelDB::PipelineEntry{id, pipeline, destroy});
+        db->pipelines.emplace(id, model_db::pipeline_entry{id, pipeline, destroy});
         db->synced = false;
         return true;
     }
 
-    AUIK_EXPORT void destroy_model_fields(Model *model)
+    AUIK_EXPORT void destroy_model_fields(model *model)
     {
         if (!model) return;
         for (auto &record : *model)
@@ -97,18 +97,18 @@ namespace auik
                 if (field) field->release();
     }
 
-    AUIK_EXPORT ModelID make_generated_model_id()
+    AUIK_EXPORT model_id make_generated_model_id()
     {
         static acul::id_gen gen{};
-        ModelID id = 0u;
+        model_id id = 0u;
         while (id == 0u) id = gen();
         return id;
     }
 
-    AUIK_EXPORT u32 get_model_pipeline_intermediate_stride(ModelPipelineNode *pipeline)
+    AUIK_EXPORT u32 get_model_pipeline_intermediate_stride(model_pipeline_node *pipeline)
     {
         u32 stride = 0u;
-        for (ModelPipelineNode *node = pipeline; node; node = node->next)
+        for (model_pipeline_node *node = pipeline; node; node = node->next)
         {
             if (node->next) stride = stride > node->dst_size ? stride : node->dst_size;
             if (node != pipeline) stride = stride > node->src_size ? stride : node->src_size;
@@ -116,7 +116,7 @@ namespace auik
         return stride;
     }
 
-    AUIK_EXPORT void sync_model_db(ModelDB *db)
+    AUIK_EXPORT void sync_model_db(model_db *db)
     {
         if (!db) return;
         db->synced = false;
@@ -141,7 +141,7 @@ namespace auik
         db->synced = true;
     }
 
-    AUIK_EXPORT void ModelDB::clear()
+    AUIK_EXPORT void model_db::clear()
     {
         for (auto *binding : _bindings)
         {
@@ -166,17 +166,17 @@ namespace auik
         synced = false;
     }
 
-    AUIK_EXPORT void clear_model_db(ModelDB *db)
+    AUIK_EXPORT void clear_model_db(model_db *db)
     {
         if (db) db->clear();
     }
 
-    AUIK_EXPORT bool model_pipeline_cache_active(const ModelDB *db)
+    AUIK_EXPORT bool model_pipeline_cache_active(const model_db *db)
     {
         return db && db->_pipeline_cache_scope_depth != 0u;
     }
 
-    static void clear_model_pipeline_cache(ModelDB *db)
+    static void clear_model_pipeline_cache(model_db *db)
     {
         if (!db) return;
         for (auto &entry : db->_pipeline_cache_entries)
@@ -184,20 +184,20 @@ namespace auik
         db->_pipeline_cache_entries.clear();
     }
 
-    AUIK_EXPORT void begin_model_pipeline_cache(ModelDB *db)
+    AUIK_EXPORT void begin_model_pipeline_cache(model_db *db)
     {
         if (!db) return;
         if (db->_pipeline_cache_scope_depth++ == 0u) clear_model_pipeline_cache(db);
     }
 
-    AUIK_EXPORT void end_model_pipeline_cache(ModelDB *db)
+    AUIK_EXPORT void end_model_pipeline_cache(model_db *db)
     {
         if (!db || db->_pipeline_cache_scope_depth == 0u) return;
         if (--db->_pipeline_cache_scope_depth == 0u) clear_model_pipeline_cache(db);
     }
 
-    AUIK_EXPORT const ModelPipelineCacheEntry *find_model_pipeline_cache_entry(const ModelDB *db,
-                                                                               const ModelPipelineCacheKey &key)
+    AUIK_EXPORT const model_pipeline_cache_entry *find_model_pipeline_cache_entry(const model_db *db,
+                                                                               const model_pipeline_cache_key &key)
     {
         if (!model_pipeline_cache_active(db)) return nullptr;
         for (const auto &entry : db->_pipeline_cache_entries)
@@ -205,19 +205,19 @@ namespace auik
         return nullptr;
     }
 
-    AUIK_EXPORT bool is_model_binding_valid(const ModelBinding &binding)
+    AUIK_EXPORT bool is_model_binding_valid(const model_binding &binding)
     {
         return binding.db && binding.db->synced && find_model(binding.db, binding.model_id) != nullptr;
     }
 
-    AUIK_EXPORT bool is_model_field_access_valid(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
+    AUIK_EXPORT bool is_model_field_access_valid(model_db *db, model_id model_id, const model_field_access &access)
     {
         return db && db->synced && find_model(db, model_id) && access.record_id != AUIK_MODEL_RECORD_ID_INVALID &&
                access.field_id != AUIK_MODEL_FIELD_ID_INVALID;
     }
 
-    static void erase_model_field_model_binding(acul::vector<ModelFieldModelBinding> &items, ModelBinding *binding,
-                                                ModelRecordID record_id)
+    static void erase_model_field_model_binding(acul::vector<model_field_model_binding> &items, struct model_binding *binding,
+                                                model_record_id record_id)
     {
         for (size_t i = 0; i < items.size();)
         {
@@ -226,35 +226,35 @@ namespace auik
         }
     }
 
-    static void attach_model_binding_record_fields(ModelBinding &binding, ModelRecordID record_id)
+    static void attach_model_binding_record_fields(model_binding &binding, model_record_id record_id)
     {
         if (!binding.db || !binding.db->synced || record_id == AUIK_MODEL_RECORD_ID_INVALID) return;
         auto *model = find_model(binding.db, binding.model_id);
         auto *record = model ? model->find_record(record_id) : nullptr;
         if (!record) return;
         for (auto *field : *record)
-            if (field) field->model_bindings.push_back(ModelFieldModelBinding{&binding, record_id});
+            if (field) field->model_bindings.push_back(model_field_model_binding{&binding, record_id});
     }
 
-    static void attach_model_binding_default_access(ModelBinding &binding)
+    static void attach_model_binding_default_access(model_binding &binding)
     {
         if (!binding.db || !binding.db->synced) return;
-        ModelFieldAccess access{};
+        model_field_access access{};
         if (!access_model_binding_field(binding, access)) return;
         auto *field = resolve_model_field(binding.db, binding.model_id, access);
-        if (field) field->model_bindings.push_back(ModelFieldModelBinding{&binding, access.record_id});
+        if (field) field->model_bindings.push_back(model_field_model_binding{&binding, access.record_id});
     }
 
-    static void detach_model_binding_default_access(ModelBinding &binding)
+    static void detach_model_binding_default_access(model_binding &binding)
     {
         if (!binding.db || !binding.db->synced) return;
-        ModelFieldAccess access{};
+        model_field_access access{};
         if (!access_model_binding_field(binding, access)) return;
         auto *field = resolve_model_field(binding.db, binding.model_id, access);
         if (field) erase_model_field_model_binding(field->model_bindings, &binding, access.record_id);
     }
 
-    static void detach_model_binding_record_fields(ModelBinding &binding, ModelRecordID record_id)
+    static void detach_model_binding_record_fields(model_binding &binding, model_record_id record_id)
     {
         if (!binding.db || !binding.db->synced || record_id == AUIK_MODEL_RECORD_ID_INVALID) return;
         auto *model = find_model(binding.db, binding.model_id);
@@ -264,32 +264,32 @@ namespace auik
             if (field) erase_model_field_model_binding(field->model_bindings, &binding, record_id);
     }
 
-    static void detach_model_binding_fields(ModelBinding &binding)
+    static void detach_model_binding_fields(model_binding &binding)
     {
         if (!binding.db || !binding.db->synced) return;
         detach_model_binding_default_access(binding);
         const auto records = binding.records;
-        for (ModelRecordID record_id : records) detach_model_binding_record_fields(binding, record_id);
+        for (model_record_id record_id : records) detach_model_binding_record_fields(binding, record_id);
     }
 
-    AUIK_EXPORT void *get_model_field_access_data(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
+    AUIK_EXPORT void *get_model_field_access_data(model_db *db, model_id model_id, const model_field_access &access)
     {
         ACUL_ENSURE(db && db->synced, nullptr);
         auto *model = is_model_field_access_valid(db, model_id, access) ? find_model(db, model_id) : nullptr;
         return model ? model->field_data(access.record_id, access.field_id) : nullptr;
     }
 
-    AUIK_EXPORT const void *get_model_field_access_data(const ModelDB *db, ModelID model_id,
-                                                        const ModelFieldAccess &access)
+    AUIK_EXPORT const void *get_model_field_access_data(const model_db *db, model_id model_id,
+                                                        const model_field_access &access)
     {
         ACUL_ENSURE(db && db->synced, nullptr);
-        const auto *model = is_model_field_access_valid(const_cast<ModelDB *>(db), model_id, access)
+        const auto *model = is_model_field_access_valid(const_cast<model_db *>(db), model_id, access)
                                 ? find_const_model(db, model_id)
                                 : nullptr;
         return model ? model->field_data(access.record_id, access.field_id) : nullptr;
     }
 
-    AUIK_EXPORT bool write_model_field_access(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
+    AUIK_EXPORT bool write_model_field_access(model_db *db, model_id model_id, const model_field_access &access,
                                               const void *src)
     {
         ACUL_ENSURE(db && db->synced, false);
@@ -297,7 +297,7 @@ namespace auik
         return model && model->write_field(access.record_id, access.field_id, src);
     }
 
-    AUIK_EXPORT ModelField *resolve_model_field(ModelDB *db, ModelID model_id, const ModelFieldAccess &access)
+    AUIK_EXPORT model_field *resolve_model_field(model_db *db, model_id model_id, const model_field_access &access)
     {
         ACUL_ENSURE(db && db->synced, nullptr);
         auto *model = is_model_field_access_valid(db, model_id, access) ? find_model(db, model_id) : nullptr;
@@ -305,51 +305,51 @@ namespace auik
         return record ? find_model_field(*record, access.field_id) : nullptr;
     }
 
-    AUIK_EXPORT const ModelField *resolve_model_field(const ModelDB *db, ModelID model_id,
-                                                      const ModelFieldAccess &access)
+    AUIK_EXPORT const model_field *resolve_model_field(const model_db *db, model_id model_id,
+                                                      const model_field_access &access)
     {
         ACUL_ENSURE(db && db->synced, nullptr);
-        const auto *model = is_model_field_access_valid(const_cast<ModelDB *>(db), model_id, access)
+        const auto *model = is_model_field_access_valid(const_cast<model_db *>(db), model_id, access)
                                 ? find_const_model(db, model_id)
                                 : nullptr;
         const auto *record = model ? model->find_record(access.record_id) : nullptr;
         return record ? find_model_field(*record, access.field_id) : nullptr;
     }
 
-    AUIK_EXPORT ModelRecordID first_model_record_id(ModelDB *db, ModelID model_id)
+    AUIK_EXPORT model_record_id first_model_record_id(model_db *db, model_id model_id)
     {
         auto *model = find_model(db, model_id);
         return model && model->record_count() != 0u ? model->record_id_at(0) : AUIK_MODEL_RECORD_ID_INVALID;
     }
 
-    AUIK_EXPORT bool default_access_model_binding_field(ModelBinding *binding, ModelRecordID record_id,
-                                                        ModelFieldID field_id, ModelFieldAccess *out)
+    AUIK_EXPORT bool default_access_model_binding_field(model_binding *binding, model_record_id record_id,
+                                                        model_field_id field_id, model_field_access *out)
     {
         if (!binding || !out || !is_model_binding_valid(*binding)) return false;
 
         auto *access =
-            binding->access_data ? static_cast<ModelFieldAccess *>(binding->access_data) : &binding->default_access;
+            binding->access_data ? static_cast<model_field_access *>(binding->access_data) : &binding->default_access;
         if (record_id == AUIK_MODEL_RECORD_ID_INVALID) record_id = access->record_id;
         if (field_id == AUIK_MODEL_FIELD_ID_INVALID) field_id = access->field_id;
         if (record_id == AUIK_MODEL_RECORD_ID_INVALID || field_id == AUIK_MODEL_FIELD_ID_INVALID) return false;
-        *out = ModelFieldAccess{record_id, field_id, access->pipeline};
+        *out = model_field_access{record_id, field_id, access->pipeline};
         return resolve_model_field(binding->db, binding->model_id, *out) != nullptr;
     }
 
-    AUIK_EXPORT bool access_model_binding_field(ModelBinding &binding, ModelRecordID record_id, ModelFieldID field_id,
-                                                ModelFieldAccess &out)
+    AUIK_EXPORT bool access_model_binding_field(model_binding &binding, model_record_id record_id, model_field_id field_id,
+                                                model_field_access &out)
     {
         ACUL_ENSURE(binding.db && binding.db->synced, false);
         if (binding.access_field) return binding.access_field(&binding, record_id, field_id, &out);
         return default_access_model_binding_field(&binding, record_id, field_id, &out);
     }
 
-    AUIK_EXPORT bool access_model_binding_field(ModelBinding &binding, ModelFieldAccess &out)
+    AUIK_EXPORT bool access_model_binding_field(model_binding &binding, model_field_access &out)
     {
         return access_model_binding_field(binding, AUIK_MODEL_RECORD_ID_INVALID, AUIK_MODEL_FIELD_ID_INVALID, out);
     }
 
-    AUIK_EXPORT void dispatch_model_field(ModelField &field)
+    AUIK_EXPORT void dispatch_model_field(model_field &field)
     {
         for (auto it = field.model_bindings_begin(); it != field.model_bindings_end(); ++it)
             if (it->binding) begin_model_pipeline_cache(it->binding->db);
@@ -361,14 +361,14 @@ namespace auik
             if (it->binding) end_model_pipeline_cache(it->binding->db);
     }
 
-    AUIK_EXPORT bool process_model_pipeline(ModelDB *db, ModelPipelineNode *pipeline, const void *src, void *dst)
+    AUIK_EXPORT bool process_model_pipeline(model_db *db, model_pipeline_node *pipeline, const void *src, void *dst)
     {
         ACUL_ASSERT(db && db->synced);
         if (!db || !db->synced || !pipeline || !src || !dst) return false;
 
         const void *current_src = src;
         u32 scratch_index = 0u;
-        for (ModelPipelineNode *node = pipeline; node; node = node->next)
+        for (model_pipeline_node *node = pipeline; node; node = node->next)
         {
             if (!node->process) return false;
             const bool last = node->next == nullptr;
@@ -386,21 +386,21 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT bool process_model_pipeline_reverse(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
+    AUIK_EXPORT bool process_model_pipeline_reverse(model_db *db, model_pipeline_node *pipeline, const void *src,
                                                     void *dst)
     {
         ACUL_ASSERT(db && db->synced);
         if (!db || !db->synced || !pipeline || !src || !dst) return false;
 
-        acul::vector<ModelPipelineNode *> nodes;
-        for (ModelPipelineNode *node = pipeline; node; node = node->next) nodes.push_back(node);
+        acul::vector<model_pipeline_node *> nodes;
+        for (model_pipeline_node *node = pipeline; node; node = node->next) nodes.push_back(node);
         if (nodes.empty()) return false;
 
         const void *current_src = src;
         u32 scratch_index = 0u;
         for (u32 i = static_cast<u32>(nodes.size()); i-- > 0u;)
         {
-            ModelPipelineNode *node = nodes[i];
+            model_pipeline_node *node = nodes[i];
             if (!node->process_reverse) return false;
             const bool last = i == 0u;
             void *current_dst = dst;
@@ -417,7 +417,7 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT bool process_model_field_access(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
+    AUIK_EXPORT bool process_model_field_access(model_db *db, model_id model_id, const model_field_access &access,
                                                 void *dst)
     {
         auto *field = resolve_model_field(db, model_id, access);
@@ -427,14 +427,14 @@ namespace auik
         return process_model_pipeline(db, access.pipeline, src, dst);
     }
 
-    AUIK_EXPORT bool process_model_field_access_reverse(ModelDB *db, ModelID model_id, const ModelFieldAccess &access,
+    AUIK_EXPORT bool process_model_field_access_reverse(model_db *db, model_id model_id, const model_field_access &access,
                                                         const void *src)
     {
         void *dst = get_model_field_access_data(db, model_id, access);
         return dst && process_model_pipeline_reverse(db, access.pipeline, src, dst);
     }
 
-    AUIK_EXPORT ModelRecordID *find_model_binding_record(ModelBinding &binding, ModelRecordID record_id)
+    AUIK_EXPORT model_record_id *find_model_binding_record(model_binding &binding, model_record_id record_id)
     {
         ACUL_ENSURE(binding.db && binding.db->synced, nullptr);
         for (auto &record : binding.records)
@@ -442,7 +442,7 @@ namespace auik
         return nullptr;
     }
 
-    AUIK_EXPORT void attach_model_binding(ModelBinding &binding)
+    AUIK_EXPORT void attach_model_binding(model_binding &binding)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         auto *model = find_model(binding.db, binding.model_id);
@@ -450,17 +450,17 @@ namespace auik
         erase_model_binding_ptr(model->bindings, &binding);
         model->bindings.push_back(&binding);
         attach_model_binding_default_access(binding);
-        for (ModelRecordID record_id : binding.records) attach_model_binding_record_fields(binding, record_id);
+        for (model_record_id record_id : binding.records) attach_model_binding_record_fields(binding, record_id);
     }
 
-    AUIK_EXPORT void detach_model_binding(ModelBinding &binding)
+    AUIK_EXPORT void detach_model_binding(model_binding &binding)
     {
         if (!binding.db || !binding.db->synced) return;
         detach_model_binding_fields(binding);
         if (auto *model = find_model(binding.db, binding.model_id)) erase_model_binding_ptr(model->bindings, &binding);
     }
 
-    AUIK_EXPORT bool ModelDB::register_binding(ModelBinding *binding)
+    AUIK_EXPORT bool model_db::register_binding(struct model_binding *binding)
     {
         if (!binding || binding->db || !find_model(this, binding->model_id)) return false;
         for (auto *registered : _bindings)
@@ -480,7 +480,7 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT bool ModelDB::unregister_binding(ModelBinding *binding)
+    AUIK_EXPORT bool model_db::unregister_binding(struct model_binding *binding)
     {
         if (!binding || binding->db != this) return false;
         for (size_t index = 0; index < _bindings.size(); ++index)
@@ -495,7 +495,7 @@ namespace auik
         return false;
     }
 
-    AUIK_EXPORT void rebuild_model_binding_records(ModelBinding &binding)
+    AUIK_EXPORT void rebuild_model_binding_records(model_binding &binding)
     {
         ACUL_ENSURE(binding.db && binding.db->synced);
         detach_model_binding_fields(binding);
@@ -506,19 +506,19 @@ namespace auik
         binding.records.reserve(count);
         for (u32 index = 0; index < count; ++index)
         {
-            const ModelRecordID record_id = model->record_id_at(index);
+            const model_record_id record_id = model->record_id_at(index);
             if (record_id == AUIK_MODEL_RECORD_ID_INVALID) continue;
             binding.records.push_back(record_id);
             attach_model_binding_record_fields(binding, record_id);
         }
     }
 
-    AUIK_EXPORT void default_dispatch_model_binding(ModelBinding *binding, const ModelRecordsEvent &event)
+    AUIK_EXPORT void default_dispatch_model_binding(model_binding *binding, const model_records_event &event)
     {
         ACUL_ENSURE(binding && binding->db && binding->db->synced);
         switch (event.op)
         {
-            case ModelRecordsOp::create:
+            case model_records_op::create:
                 if (event.record_id != AUIK_MODEL_RECORD_ID_INVALID &&
                     !find_model_binding_record(*binding, event.record_id))
                 {
@@ -529,33 +529,33 @@ namespace auik
                     attach_model_binding_record_fields(*binding, event.record_id);
                 }
                 break;
-            case ModelRecordsOp::destroy:
+            case model_records_op::destroy:
                 detach_model_binding_record_fields(*binding, event.record_id);
                 if (auto *record = find_model_binding_record(*binding, event.record_id)) binding->records.erase(record);
                 break;
-            case ModelRecordsOp::move:
-            case ModelRecordsOp::order:
-            case ModelRecordsOp::reset:
+            case model_records_op::move:
+            case model_records_op::order:
+            case model_records_op::reset:
                 rebuild_model_binding_records(*binding);
                 break;
         }
         if (binding->on_records) binding->on_records(event);
     }
 
-    AUIK_EXPORT void default_dispatch_model_binding_field(ModelBinding *binding, ModelRecordID record_id,
-                                                          ModelFieldID field_id)
+    AUIK_EXPORT void default_dispatch_model_binding_field(model_binding *binding, model_record_id record_id,
+                                                          model_field_id field_id)
     {
         ACUL_ENSURE(binding && binding->db && binding->db->synced);
         if (binding->on_field_change) binding->on_field_change(record_id, field_id);
         else if (binding->on_field_change_batch)
         {
-            const ModelFieldChange change{record_id, field_id};
-            binding->on_field_change_batch(ModelFieldChangeBatch{&change, 1u});
+            const model_field_change change{record_id, field_id};
+            binding->on_field_change_batch(model_field_change_batch{&change, 1u});
         }
     }
 
-    AUIK_EXPORT void default_dispatch_model_binding_field_batch(ModelBinding *binding,
-                                                                const ModelFieldChangeBatch &batch)
+    AUIK_EXPORT void default_dispatch_model_binding_field_batch(model_binding *binding,
+                                                                const model_field_change_batch &batch)
     {
         ACUL_ENSURE(binding && binding->db && binding->db->synced);
         if (!batch) return;
@@ -568,18 +568,18 @@ namespace auik
             for (const auto &change : batch) binding->on_field_change(change.record_id, change.field_id);
     }
 
-    AUIK_EXPORT ModelRecord *append_model_record(ModelDB *db, ModelID model_id, ModelRecord record)
+    AUIK_EXPORT model_record *append_model_record(model_db *db, model_id model_id, model_record record)
     {
         auto *model = find_model(db, model_id);
         if (!db || !model) return nullptr;
         const u32 index = model->record_count();
         auto &stored = model->add_record(acul::move(record));
         sync_model_db(db);
-        model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::create, stored.id, index, index, 1u});
+        model->dispatch_records(model_records_event{model_records_op::create, stored.id, index, index, 1u});
         return &stored;
     }
 
-    AUIK_EXPORT bool erase_model_record(ModelDB *db, ModelID model_id, ModelRecordID record_id, bool release_fields)
+    AUIK_EXPORT bool erase_model_record(model_db *db, model_id model_id, model_record_id record_id, bool release_fields)
     {
         auto *model = find_model(db, model_id);
         if (!db || !model) return false;
@@ -590,33 +590,33 @@ namespace auik
         if (release_fields) release_model_record_fields(model->records[index]);
         model->records.erase(model->records.begin() + index);
         sync_model_db(db);
-        model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::destroy, record_id, index, index, 1u});
+        model->dispatch_records(model_records_event{model_records_op::destroy, record_id, index, index, 1u});
         return true;
     }
 
-    AUIK_EXPORT bool move_model_record(ModelDB *db, ModelID model_id, ModelRecordID record_id, u32 to_index)
+    AUIK_EXPORT bool move_model_record(model_db *db, model_id model_id, model_record_id record_id, u32 to_index)
     {
         auto *model = find_model(db, model_id);
         if (!db || !model) return false;
         const u32 from_index = model->record_index(record_id);
         if (from_index == 0xFFFFFFFFu || from_index == to_index || to_index >= model->records.size()) return false;
-        ModelRecord record = acul::move(model->records[from_index]);
+        model_record record = acul::move(model->records[from_index]);
         model->records.erase(model->records.begin() + from_index);
         model->records.insert(model->records.begin() + to_index, acul::move(record));
         rebuild_model_record_indices(*model);
-        model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::move, record_id, from_index, to_index, 1u});
+        model->dispatch_records(model_records_event{model_records_op::move, record_id, from_index, to_index, 1u});
         return true;
     }
 
-    AUIK_EXPORT void reset_model_records(ModelDB *db, ModelID model_id)
+    AUIK_EXPORT void reset_model_records(model_db *db, model_id model_id)
     {
         auto *model = find_model(db, model_id);
         if (!db || !model) return;
         sync_model_db(db);
-        model->dispatch_records(ModelRecordsEvent{ModelRecordsOp::reset});
+        model->dispatch_records(model_records_event{model_records_op::reset});
     }
 
-    AUIK_EXPORT bool process_model_pipeline_batch(ModelDB *db, ModelPipelineNode *pipeline, const void *src,
+    AUIK_EXPORT bool process_model_pipeline_batch(model_db *db, model_pipeline_node *pipeline, const void *src,
                                                   u32 src_stride, void *dst, u32 dst_stride, u32 count)
     {
         ACUL_ASSERT(db && db->synced);
@@ -627,7 +627,7 @@ namespace auik
         const void *current_src = src;
         u32 current_src_stride = src_stride;
         u32 scratch_index = 0u;
-        for (ModelPipelineNode *node = pipeline; node; node = node->next)
+        for (model_pipeline_node *node = pipeline; node; node = node->next)
         {
             const bool last = node->next == nullptr;
             void *current_dst = dst;
@@ -655,8 +655,8 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT bool process_model_binding_field_batch(ModelBinding &binding, ModelFieldID field_id,
-                                                       ModelPipelineNode *pipeline, void *dst, u32 dst_stride)
+    AUIK_EXPORT bool process_model_binding_field_batch(model_binding &binding, model_field_id field_id,
+                                                       model_pipeline_node *pipeline, void *dst, u32 dst_stride)
     {
         ACUL_ENSURE(binding.db && binding.db->synced, false);
         auto *model = find_model(binding.db, binding.model_id);
@@ -666,7 +666,7 @@ namespace auik
 
         if (binding.access_field == default_access_model_binding_field)
         {
-            ModelBatchData batch =
+            model_batch_data batch =
                 model->field_data_batch(binding.records.data(), static_cast<u32>(binding.records.size()), field_id);
             if (batch.contiguous())
                 return process_model_pipeline_batch(binding.db, pipeline, batch.data, batch.stride, dst, dst_stride,
@@ -675,7 +675,7 @@ namespace auik
 
         for (u32 i = 0; i < binding.records.size(); ++i)
         {
-            ModelFieldAccess access{};
+            model_field_access access{};
             if (!access_model_binding_field(binding, binding.records[i], field_id, access)) return false;
             const void *src = get_model_field_access_data(binding.db, binding.model_id, access);
             if (!src) return false;

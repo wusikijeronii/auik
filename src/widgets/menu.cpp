@@ -13,47 +13,47 @@
 
 namespace auik
 {
-    static acul::vector<StringView> make_string_views(acul::initializer_list<const char *> items)
+    static acul::vector<string_view> make_string_views(acul::initializer_list<const char *> items)
     {
-        acul::vector<StringView> out;
+        acul::vector<string_view> out;
         out.reserve(items.size());
-        for (const char *item : items) out.push_back(StringView{item});
+        for (const char *item : items) out.push_back(string_view{item});
         return out;
     }
 
     static inline amal::vec2 get_menu_popup_depth_range(const amal::vec2 &parent_range)
     {
         amal::vec2 overlay_range{};
-        assign_next_depth(parent_range, overlay_range);
+        detail::assign_next_depth(parent_range, overlay_range);
         amal::vec2 popup_range{};
-        assign_next_depth(overlay_range, popup_range);
+        detail::assign_next_depth(overlay_range, popup_range);
         return popup_range;
     }
 
-    static void sync_widget_after_style_update(Widget *widget, StyleUpdateFlags style_flags)
+    static void sync_widget_after_style_update(class widget *widget, style_update_flags style_flags)
     {
-        if (!widget || style_flags == StyleUpdateFlagBits::none) return;
+        if (!widget || style_flags == style_update_flags::none) return;
 
         auto &ctx = detail::get_context();
-        if (style_flags & StyleUpdateFlagBits::parent_layout)
+        if (style_flags & style_update_flags::parent_layout)
         {
-            Widget *target = widget->parent() ? widget->parent() : widget;
-            while (target->parent() && !target->is_fixed()) target = target->parent();
+            class widget *target = widget->parent() ? widget->parent() : widget;
+            while (target->parent() && !target->fixed()) target = target->parent();
             target->update_layout(false);
             target->update_draw_commands(get_draw_reason_from_style_update(style_flags));
-            ctx.dirty_flags |= DirtyFlagBits::redraw | DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
             return;
         }
 
-        if (style_flags & StyleUpdateFlagBits::layout)
+        if (style_flags & style_update_flags::layout)
         {
             widget->update_layout(false);
-            ctx.dirty_flags |= DirtyFlagBits::hit_rect_update;
+            ctx.dirty_flags |= dirty_flags::hit_rect_update;
         }
-        if (style_flags & StyleUpdateFlagBits::redraw)
+        if (style_flags & style_update_flags::redraw)
         {
             widget->update_draw_commands(get_draw_reason_from_style_update(style_flags));
-            ctx.dirty_flags |= DirtyFlagBits::redraw;
+            ctx.dirty_flags |= dirty_flags::redraw;
         }
     }
 
@@ -64,29 +64,30 @@ namespace auik
         return false;
     }
 
-    static WidgetFlags get_popup_item_flags(const MenuBar::MenuItem *data)
+    static widget_flags get_popup_item_flags(const menu_bar::menu_item *data)
     {
-        WidgetFlags flags = WidgetFlagBits::visible | WidgetFlagBits::hittable;
+        struct widget_flags flags = widget_flags::visible | widget_flags::hittable;
         if (!data) return flags;
-        if (data->is_read_only()) flags |= WidgetFlagBits::read_only;
-        if (data->is_disabled()) flags |= WidgetFlagBits::disabled;
+        if (data->read_only()) flags |= widget_flags::read_only;
+        if (data->disabled()) flags |= widget_flags::disabled;
         return flags;
     }
 
-    class MenuBar::PopupItem final : public Widget
+    class menu_bar::popup_item final : public widget
     {
     public:
-        PopupItem(u32 owner_id, u32 item_id, u32 hit_element_id, const MenuItem *data, Widget *parent)
-            : Widget(AUIK_TAG_COMBO_BOX_ITEM, get_popup_item_flags(data), EventFlagBits::none, {},
+        popup_item(u32 owner_id, u32 item_id, u32 hit_element_id, const menu_item *data, widget *parent)
+            : widget(AUIK_TAG_COMBO_BOX_ITEM, get_popup_item_flags(data), event_flags::none, {},
                      AUIK_TAG_COMBO_BOX_ITEM),
               _selected_options({}),
-              _style({Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX_ITEM}),
-              _selected_style({Theme::STYLE_ID_INVALID, _selected_options.tag_id}),
-              _label(acul::alloc<Text>(AUIK_TAG_TEXT, data ? data->source_text() : StringView{}, amal::vec2{0.0f, 0.0f},
-                                       WidgetFlagBits::visible, make_text_layout_flags(TextOverflowMode::ellipsis))),
-              _shortcut(acul::alloc<Text>(AUIK_TAG_TEXT, data ? data->shortcut_source() : StringView{},
-                                          amal::vec2{0.0f, 0.0f}, WidgetFlagBits::visible,
-                                          make_text_layout_flags(TextOverflowMode::clip))),
+              _style({theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX_ITEM}),
+              _selected_style({theme::STYLE_ID_INVALID, _selected_options.tag_id}),
+              _label(acul::alloc<text>(AUIK_TAG_TEXT, data ? data->source_text() : string_view{},
+                                       amal::vec2{0.0f, 0.0f}, widget_flags::visible,
+                                       make_text_layout_flags(text_overflow_mode::ellipsis))),
+              _shortcut(acul::alloc<text>(AUIK_TAG_TEXT, data ? data->shortcut_source() : string_view{},
+                                          amal::vec2{0.0f, 0.0f}, widget_flags::visible,
+                                          make_text_layout_flags(text_overflow_mode::clip))),
               _item_id(item_id),
               _has_next(data && data->has_group_layer())
         {
@@ -100,7 +101,7 @@ namespace auik
             _rect.id.element_id = hit_element_id;
         }
 
-        ~PopupItem() override
+        ~popup_item() override
         {
             acul::release(_label);
             acul::release(_shortcut);
@@ -113,26 +114,26 @@ namespace auik
             return changed;
         }
 
-        StyleUpdateFlags update_style() override
+        style_update_flags update_style() override
         {
             sync_text_widget_flags();
             const u32 parent_id = parent() ? parent()->id() : 0u;
-            StyleUpdateFlags out = resolve_style_selector(_style, _item_id, parent_id, style_state());
+            style_update_flags out = resolve_style_selector(_style, _item_id, parent_id, style_state());
             if (selected_style_enabled())
-                out |= resolve_style_selector(_selected_style, _item_id, parent_id, StyleState::normal);
+                out |= resolve_style_selector(_selected_style, _item_id, parent_id, style_state::normal);
             out |= _label->update_style_invalidated();
             out |= _shortcut->update_style_invalidated();
             return out;
         }
 
     private:
-        friend class MenuBar;
+        friend class menu_bar;
 
-        void sync_menu_item_flags(const MenuItem *data)
+        void sync_menu_item_flags(const menu_item *data)
         {
-            if (data && data->is_disabled()) set_disabled();
+            if (data && data->disabled()) set_disabled();
             else unset_disabled();
-            if (data && data->is_read_only()) set_read_only();
+            if (data && data->read_only()) set_read_only();
             else set_mutable();
             sync_widget_flags();
             sync_text_widget_flags();
@@ -144,12 +145,12 @@ namespace auik
             set_selected(selected);
             const bool mode_changed = _selected_enabled != enabled;
             _selected_enabled = enabled;
-            _style = {Theme::STYLE_ID_INVALID,
+            _style = {theme::STYLE_ID_INVALID,
                       enabled ? AUIK_STYLE_TAG_COMBO_BOX_ITEM_MULTI : AUIK_STYLE_TAG_COMBO_BOX_ITEM};
             _selected_options = enabled
                                     ? detail::make_selectable_icon_options(AUIK_ICON_CHECKMARK)
                                     : detail::make_selectable_highlight_options(AUIK_STYLE_TAG_COMBO_BOX_ITEM_SELECTED);
-            _selected_style = {Theme::STYLE_ID_INVALID, _selected_options.tag_id};
+            _selected_style = {theme::STYLE_ID_INVALID, _selected_options.tag_id};
             if (mode_changed)
             {
                 _selected_icon_texture = {};
@@ -174,17 +175,17 @@ namespace auik
             _draw_recorded = false;
         }
 
-        void add_state_flags_inherit(WidgetStateFlags flags) override
+        void add_state_flags_inherit(widget_state_flags flags) override
         {
-            Widget::add_state_flags_inherit(flags);
-            if ((flags & WidgetStateFlagBits::visible) && !is_visible()) flags &= ~WidgetStateFlagBits::visible;
+            widget::add_state_flags_inherit(flags);
+            if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
             _label->add_state_flags_inherit(flags);
             _shortcut->add_state_flags_inherit(flags);
         }
 
-        void remove_state_flags_inherit(WidgetStateFlags flags) override
+        void remove_state_flags_inherit(widget_state_flags flags) override
         {
-            Widget::remove_state_flags_inherit(flags);
+            widget::remove_state_flags_inherit(flags);
             _label->remove_state_flags_inherit(flags);
             _shortcut->remove_state_flags_inherit(flags);
         }
@@ -201,7 +202,7 @@ namespace auik
             const amal::vec4 margin = style.margin();
             const amal::vec4 padding = style.padding();
             const f32 spacing = amal::max(style.inline_spacing(), 8.0f);
-            const bool has_shortcut = !_shortcut->text().empty();
+            const bool has_shortcut = !_shortcut->str().empty();
             const f32 selected_icon_w = selected_icon_slot_width(style);
             f32 w = selected_icon_w + _label->required_size().x;
             if (has_shortcut) w += spacing + _shortcut->required_size().x;
@@ -223,11 +224,11 @@ namespace auik
             const amal::vec2 layout_origin = position();
             const amal::vec2 min_inner = {required_size().x - margin.x - margin.z,
                                           required_size().y - margin.y - margin.w};
-            const amal::vec2 widget_size = {amal::max(size().x - margin.x - margin.z, min_inner.x),
-                                            amal::max(size().y - margin.y - margin.w, min_inner.y)};
+            const amal::vec2 widsize = {amal::max(size().x - margin.x - margin.z, min_inner.x),
+                                        amal::max(size().y - margin.y - margin.w, min_inner.y)};
             set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-            set_layout_size(widget_size);
-            Widget::update_layout(true);
+            set_layout_size(widsize);
+            widget::update_layout(true);
             set_clip_id(parent()->content_clip_id());
 
             const amal::vec2 content_pos = position() + amal::vec2{padding.x, padding.y};
@@ -236,11 +237,11 @@ namespace auik
             const f32 selected_icon_w = selected_icon_slot_width(style);
             const amal::vec2 icon_size = next_icon_size(style);
             const amal::vec2 next_size = _has_next ? icon_size : amal::vec2{0.0f, 0.0f};
-            const bool has_shortcut = !_shortcut->text().empty();
+            const bool has_shortcut = !_shortcut->str().empty();
             const amal::vec2 shortcut_required = has_shortcut ? _shortcut->required_size() : amal::vec2{0.0f, 0.0f};
             const f32 arrow_spacing = _has_next ? next_icon_spacing(spacing) : 0.0f;
-            const f32 right_w = next_size.x + arrow_spacing + shortcut_required.x +
-                                (shortcut_required.x > 0.0f ? spacing : 0.0f);
+            const f32 right_w =
+                next_size.x + arrow_spacing + shortcut_required.x + (shortcut_required.x > 0.0f ? spacing : 0.0f);
             rebuild_selected_icon_layout(style, content_pos, content_size);
             const amal::vec2 label_required = _label->required_size();
             _label->set_layout_size({amal::max(content_size.x - selected_icon_w - right_w, 0.0f), label_required.y});
@@ -251,7 +252,7 @@ namespace auik
             if (_has_next)
             {
                 right_x -= next_size.x;
-                // Keep the chevron near the row edge even when the text has a wider trailing inset.
+                // keep the chevron near the row edge even when the text has a wider trailing inset.
                 const f32 icon_x = right_x + amal::max(padding.z - spacing, 0.0f);
                 _next_icon_rect = {{icon_x, content_pos.y + amal::max((content_size.y - next_size.y) * 0.5f, 0.0f)},
                                    next_size};
@@ -262,8 +263,8 @@ namespace auik
                 right_x -= shortcut_required.x;
                 _shortcut->set_position(
                     {right_x, content_pos.y + amal::floor((content_size.y - shortcut_required.y) * 0.5f)});
-                // Text::update_layout() applies its own margin. Pass the complete outer size here; passing the
-                // margin-stripped size makes Text subtract the menu shortcut margin for a second time.
+                // text::update_layout() applies its own margin. pass the complete outer size here; passing the
+                // margin-stripped size makes text subtract the menu shortcut margin for a second time.
                 _shortcut->set_layout_size(shortcut_required);
                 _shortcut->update_layout(true);
             }
@@ -271,7 +272,7 @@ namespace auik
 
         void translate(const amal::vec2 &delta) override
         {
-            Widget::translate(delta);
+            widget::translate(delta);
             _label->translate(delta);
             _shortcut->translate(delta);
             _next_icon_rect.offset += delta;
@@ -281,7 +282,7 @@ namespace auik
         void rebuild_clip_rects() override
         {
             set_clip_id(parent()->content_clip_id());
-            DrawDataID *hit_ids[] = {&_bg, &_selected_bg, &_selected_icon_draw, &_next_icon_draw};
+            draw_data_id *hit_ids[] = {&_bg, &_selected_bg, &_selected_icon_draw, &_next_icon_draw};
             invalidate_hit_rect_batch(hit_ids, 4);
             _selected_icon_rect.clip_id = clip_id();
             _label->rebuild_clip_rects();
@@ -290,52 +291,52 @@ namespace auik
 
         void update_depth(const amal::vec2 &depth_range) override
         {
-            Widget::update_depth(depth_range);
+            widget::update_depth(depth_range);
             amal::vec2 text_range{};
-            assign_next_depth(this->depth_range(), text_range);
+            detail::assign_next_depth(this->depth_range(), text_range);
             _label->update_depth(text_range);
             _shortcut->update_depth(text_range);
             _content_depth_range = text_range;
-            _selected_icon_rect.depth = next_depth(_content_depth_range);
+            _selected_icon_rect.depth = detail::next_depth(_content_depth_range);
             _selected_icon_rect.hit_depth = _selected_icon_rect.depth;
         }
 
         void back_hit_depth() override
         {
-            Widget::back_hit_depth();
+            widget::back_hit_depth();
             _label->back_hit_depth();
             _shortcut->back_hit_depth();
         }
 
         void restore_hit_depth() override
         {
-            Widget::restore_hit_depth();
+            widget::restore_hit_depth();
             _label->restore_hit_depth();
             _shortcut->restore_hit_depth();
         }
 
-        void draw(DrawCtx &ctx) override
+        void draw(draw_ctx &ctx) override
         {
-            if ((ctx.reason & DrawReasonBits::record)) _draw_recorded = true;
-            else if ((ctx.reason & DrawReasonBits::invalidate)) _draw_recorded = false;
+            if ((ctx.reason & draw_reason_flags::record)) _draw_recorded = true;
+            else if ((ctx.reason & draw_reason_flags::invalidate)) _draw_recorded = false;
             auto *quads_stream = get_primary_quads_stream();
-            QuadsInstanceData bg{};
+            quads_instance_data bg{};
             bg.rect = bounds();
-            bg.z_order = get_z_order();
+            bg.z_order = z_order();
             if (_selected && selected_style_enabled())
             {
-                QuadsInstanceData selected_bg = bg;
+                quads_instance_data selected_bg = bg;
                 const bool selected_visible =
                     fill_quads_instance_by_style(get_theme()->get_style(_selected_style.id), clip_id(), selected_bg);
-                emit_quads_instance(ctx, quads_stream, _selected_bg, selected_bg, get_rect(), selected_visible,
+                emit_quads_instance(ctx, quads_stream, _selected_bg, selected_bg, rect(), selected_visible,
                                     can_emit_hit(ctx));
             }
             const bool draw_state_bg = !_selected || !selected_style_enabled();
             const bool visible =
                 draw_state_bg && fill_quads_instance_by_style(get_theme()->get_style(_style.id), clip_id(), bg);
-            emit_quads_instance(ctx, quads_stream, _bg, bg, get_rect(), visible, can_emit_hit(ctx));
+            emit_quads_instance(ctx, quads_stream, _bg, bg, rect(), visible, can_emit_hit(ctx));
             _label->draw_local(ctx);
-            if (!_shortcut->text().empty()) _shortcut->draw_local(ctx);
+            if (!_shortcut->str().empty()) _shortcut->draw_local(ctx);
             draw_selected_icon(ctx);
             draw_next_icon(ctx);
         }
@@ -350,15 +351,15 @@ namespace auik
             sync_text_widget_flags(_shortcut);
         }
 
-        void sync_text_widget_flags(Text *text)
+        void sync_text_widget_flags(text *text)
         {
             if (!text) return;
-            if (is_disabled()) text->set_disabled();
-            else text->unset_disbled();
-            if (is_read_only()) text->set_read_only();
+            if (disabled()) text->set_disabled();
+            else text->unset_disabled();
+            if (read_only()) text->set_read_only();
             else text->set_mutable();
             auto **chain = text == _label ? &_label_disabled_fx : &_shortcut_disabled_fx;
-            if (is_disabled())
+            if (disabled())
             {
                 if (!*chain) *chain = text->add_post_effect(get_disabled_post_effect());
             }
@@ -381,21 +382,21 @@ namespace auik
             _selected_icon_uv_rect = {{0.0f, 0.0f}, {1.0f, 1.0f}};
         }
 
-        amal::vec2 selected_icon_size(const Style &style) const
+        amal::vec2 selected_icon_size(const class style &style) const
         {
             if (!selected_icon_enabled()) return {0.0f, 0.0f};
             if (_selected_icon_size.x > 0.0f && _selected_icon_size.y > 0.0f) return _selected_icon_size;
             return {style.text_size(), style.text_size()};
         }
 
-        f32 selected_icon_slot_width(const Style &style)
+        f32 selected_icon_slot_width(const class style &style)
         {
             if (!selected_icon_enabled()) return 0.0f;
             ensure_selected_icon_resources();
             return selected_icon_size(style).x + amal::max(style.inline_spacing(), 8.0f);
         }
 
-        void rebuild_selected_icon_layout(const Style &style, const amal::vec2 &content_pos,
+        void rebuild_selected_icon_layout(const class style &style, const amal::vec2 &content_pos,
                                           const amal::vec2 &content_size)
         {
             if (!selected_icon_enabled()) return;
@@ -404,23 +405,23 @@ namespace auik
             _selected_icon_rect.bounds = {
                 {content_pos.x, content_pos.y + amal::max((content_size.y - icon_size.y) * 0.5f, 0.0f)}, icon_size};
             _selected_icon_rect.clip_id = clip_id();
-            _selected_icon_rect.depth = next_depth(_content_depth_range);
+            _selected_icon_rect.depth = detail::next_depth(_content_depth_range);
             _selected_icon_rect.hit_depth = _selected_icon_rect.depth;
         }
 
-        void draw_selected_icon(DrawCtx &ctx)
+        void draw_selected_icon(draw_ctx &ctx)
         {
             if (!_selected || !selected_icon_enabled()) return;
             ensure_selected_icon_resources();
             auto *stream = get_primary_textured_quads_stream();
-            TextureID texture = _selected_icon_texture;
+            texture_id texture = _selected_icon_texture;
             if (!stream || texture.handle == 0) return;
-            if ((detail::get_context().dirty_flags & DirtyFlagBits::textures) ||
+            if ((detail::get_context().dirty_flags & dirty_flags::textures) ||
                 texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
                 texture.bind_slot = get_texture_bind_slot(texture.handle);
             if (texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID) return;
 
-            TexturesInstanceData icon{};
+            textures_instance_data icon{};
             icon.rect = _selected_icon_rect.bounds;
             icon.uv_rect = _selected_icon_uv_rect;
             icon.tint_color = get_theme()->get_style(_style.id).text_color();
@@ -449,56 +450,56 @@ namespace auik
         f32 next_icon_spacing(f32 row_spacing) const
         {
             auto *theme = get_theme();
-            const auto popup_style = theme->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, parent()->id(), 0,
-                                                               StyleState::normal);
+            const auto popup_style =
+                theme->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, parent()->id(), 0, style_state::normal);
             return amal::max(row_spacing, theme->get_style(popup_style).inline_spacing());
         }
 
-        amal::vec2 next_icon_size(const Style &style) const
+        amal::vec2 next_icon_size(const class style &style) const
         {
             if (_next_icon_size.x > 0.0f && _next_icon_size.y > 0.0f) return _next_icon_size;
             return {style.text_size(), style.text_size()};
         }
 
-        void draw_next_icon(DrawCtx &ctx)
+        void draw_next_icon(draw_ctx &ctx)
         {
             if (!_has_next) return;
             ensure_next_icon_resources();
             auto *stream = get_primary_textured_quads_stream();
-            TextureID texture = _next_icon_texture;
+            texture_id texture = _next_icon_texture;
             if (!stream || texture.handle == 0) return;
-            if ((detail::get_context().dirty_flags & DirtyFlagBits::textures) ||
+            if ((detail::get_context().dirty_flags & dirty_flags::textures) ||
                 texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
                 texture.bind_slot = get_texture_bind_slot(texture.handle);
             if (texture.bind_slot == AUIK_INVALID_DRAW_DATA_ID) return;
 
-            TexturesInstanceData icon{};
+            textures_instance_data icon{};
             icon.rect = _next_icon_rect;
             icon.uv_rect = _next_icon_uv_rect;
             icon.tint_color = get_theme()->get_style(_style.id).text_color();
-            icon.z_order = next_depth(_content_depth_range);
+            icon.z_order = detail::next_depth(_content_depth_range);
             icon.texture_id = static_cast<u16>(texture.bind_slot);
             icon.clip_id = clip_id();
             icon.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
-            emit_context_draw(ctx, stream, _next_icon_draw, &icon, get_rect(), false);
+            emit_context_draw(ctx, stream, _next_icon_draw, &icon, rect(), false);
         }
 
-        DrawDataID _bg{};
-        DrawDataID _selected_bg{};
-        DrawDataID _selected_icon_draw{};
-        DrawDataID _next_icon_draw{};
-        detail::SelectableStyleOptions _selected_options{};
-        StyleSelector _style;
-        StyleSelector _selected_style;
-        Text *_label = nullptr;
-        Text *_shortcut = nullptr;
-        TextureID _selected_icon_texture{};
+        draw_data_id _bg{};
+        draw_data_id _selected_bg{};
+        draw_data_id _selected_icon_draw{};
+        draw_data_id _next_icon_draw{};
+        detail::selectable_style_options _selected_options{};
+        style_selector _style;
+        style_selector _selected_style;
+        text *_label = nullptr;
+        text *_shortcut = nullptr;
+        texture_id _selected_icon_texture{};
         amal::rect _selected_icon_uv_rect{{0.0f, 0.0f}, {1.0f, 1.0f}};
         amal::vec2 _selected_icon_size{0.0f, 0.0f};
-        detail::RectData _selected_icon_rect{};
-        PostFxChain *_label_disabled_fx = nullptr;
-        PostFxChain *_shortcut_disabled_fx = nullptr;
-        TextureID _next_icon_texture{};
+        detail::rect_data _selected_icon_rect{};
+        post_fx_chain *_label_disabled_fx = nullptr;
+        post_fx_chain *_shortcut_disabled_fx = nullptr;
+        texture_id _next_icon_texture{};
         amal::rect _next_icon_uv_rect{{0.0f, 0.0f}, {1.0f, 1.0f}};
         amal::vec2 _next_icon_size{0.0f, 0.0f};
         amal::rect _next_icon_rect{};
@@ -510,34 +511,35 @@ namespace auik
         bool _draw_recorded = false;
     };
 
-    MenuBar::MenuBar(u32 id, const acul::vector<StringView> &items, amal::vec2 inline_size, WidgetFlags widget_flags)
-        : Tabbar(id, acul::vector<StringView>{}, TabbarFlagBits::none, widget_flags, inline_size),
+    menu_bar::menu_bar(u32 id, const acul::vector<string_view> &items, amal::vec2 inline_size,
+                       struct widget_flags widget_flags)
+        : tabbar(id, acul::vector<string_view>{}, tabbar_flags::none, widget_flags, inline_size),
           _menu_base(this, AUIK_STYLE_TAG_MENU_BAR_ITEM, AUIK_STYLE_TAG_MENU_BAR_ITEM)
     {
-        add_event_flags(EventFlagBits::focus);
+        add_event_flags(event_flags::focus);
         set_style_tag(AUIK_STYLE_TAG_WINDOW_MENU_BAR);
         set_item_style_tag(AUIK_STYLE_TAG_MENU_BAR_ITEM);
         set_selected_item_style_tag(AUIK_STYLE_TAG_MENU_BAR_ITEM);
-        _menu_style = {Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_WINDOW_MENU_BAR};
+        _menu_style = {theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_WINDOW_MENU_BAR};
         add_items(items);
     }
 
-    MenuBar::~MenuBar()
+    menu_bar::~menu_bar()
     {
         _open_path.clear();
         for (auto *popup : _popups) acul::release(popup);
         _popups.clear();
     }
 
-    void MenuBar::set_menu_style_tag(u32 tag_id)
+    void menu_bar::set_menu_style_tag(u32 tag_id)
     {
         if (_menu_style.tag_id == tag_id) return;
-        _style = {Theme::STYLE_ID_INVALID, tag_id};
+        _style = {theme::STYLE_ID_INVALID, tag_id};
         set_rect_tag_id(tag_id);
-        _menu_style = {Theme::STYLE_ID_INVALID, tag_id};
+        _menu_style = {theme::STYLE_ID_INVALID, tag_id};
     }
 
-    void MenuBar::set_menu_item_style_tag(u32 tag_id)
+    void menu_bar::set_menu_item_style_tag(u32 tag_id)
     {
         if (_item_style_tag == tag_id) return;
         _menu_base.set_item_style_tags(tag_id, tag_id);
@@ -547,27 +549,27 @@ namespace auik
         sync_tags();
     }
 
-    void MenuBar::set_popup_depth_mode(PopupDepthMode mode)
+    void menu_bar::set_popup_depth_mode(enum popup_depth_mode mode)
     {
         if (_popup_depth_mode == mode) return;
         _popup_depth_mode = mode;
     }
 
-    void MenuBar::set_selected_enabled(bool value)
+    void menu_bar::set_selected_enabled(bool value)
     {
         if (_selected_enabled == value) return;
         _selected_enabled = value;
     }
 
-    void MenuBar::sync_selection_mode_changes()
+    void menu_bar::sync_selection_mode_changes()
     {
         for (auto *popup : _popups)
         {
             if (!popup) continue;
             for (auto *child : popup->children)
             {
-                if (!child || child->get_rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) continue;
-                auto *item = static_cast<PopupItem *>(child);
+                if (!child || child->rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) continue;
+                auto *item = static_cast<popup_item *>(child);
                 item->sync_selection_state(_selected_enabled, is_item_selected(popup_child_item_id(child)));
                 const auto style_flags = item->update_style_invalidated();
                 sync_widget_after_style_update(item, style_flags);
@@ -576,23 +578,23 @@ namespace auik
         mark_host_refresh_request();
     }
 
-    MenuBar::MenuItem *MenuBar::create_item(StringView text, Widget *parent)
+    menu_bar::menu_item *menu_bar::create_item(string_view text, widget *parent)
     {
         return _menu_base.create_item(text, parent);
     }
 
-    MenuBar::MenuItem *MenuBar::find_item(u32 element_id) { return _menu_base.find_item(element_id); }
+    menu_bar::menu_item *menu_bar::find_item(u32 element_id) { return _menu_base.find_item(element_id); }
 
-    const MenuBar::MenuItem *MenuBar::find_item(u32 element_id) const { return _menu_base.find_item(element_id); }
+    const menu_bar::menu_item *menu_bar::find_item(u32 element_id) const { return _menu_base.find_item(element_id); }
 
-    MenuBar::MenuItem *MenuBar::item(u32 element_id) { return find_item(element_id); }
+    menu_bar::menu_item *menu_bar::item(u32 element_id) { return find_item(element_id); }
 
-    const MenuBar::MenuItem *MenuBar::item(u32 element_id) const { return find_item(element_id); }
+    const menu_bar::menu_item *menu_bar::item(u32 element_id) const { return find_item(element_id); }
 
-    detail::Selectable *MenuBar::create_root_tab(MenuItem *item)
+    detail::selectable *menu_bar::create_root_tab(menu_item *item)
     {
         if (!item) return nullptr;
-        auto *tab = acul::alloc<detail::Selectable>(
+        auto *tab = acul::alloc<detail::selectable>(
             make_element_id(id(), _item_style_tag, item->element_id()), item->source_text(), false,
             amal::vec2{AUIK_SIZE_X_INHERIT, AUIK_SIZE_Y_INHERIT}, this, detail::get_selectable_item_flags());
         tab->set_style_tag(_item_style_tag);
@@ -602,30 +604,30 @@ namespace auik
         return tab;
     }
 
-    void MenuBar::append_root_tab(MenuItem *item)
+    void menu_bar::append_root_tab(menu_item *item)
     {
         if (auto *tab = create_root_tab(item))
         {
-            Item root_item{};
+            struct item root_item{};
             root_item.element_id = item->element_id();
             root_item.tab = tab;
             _items.push_back(root_item);
         }
     }
 
-    void MenuBar::release_root_tabs()
+    void menu_bar::release_root_tabs()
     {
-        if (!_items.empty()) invalidate_draw_commands(DrawReasonBits::layout);
+        if (!_items.empty()) invalidate_draw_commands(draw_reason_flags::layout);
         for (auto &item : _items) release_item(item);
         _items.clear();
     }
 
-    void MenuBar::set_item_shortcut(u32 element_id, acul::string shortcut)
+    void menu_bar::set_item_shortcut(u32 element_id, acul::string shortcut)
     {
         if (auto *item = find_item(element_id)) item->set_shortcut(acul::move(shortcut));
     }
 
-    void MenuBar::set_popup_viewport(Viewport *viewport)
+    void menu_bar::set_popup_viewport(struct viewport *viewport)
     {
         if (_popup_viewport == viewport) return;
         _popup_viewport = viewport;
@@ -635,41 +637,41 @@ namespace auik
         detail::mark_layout_dirty();
     }
 
-    void MenuBar::set_item_disabled(u32 element_id, bool disabled)
+    void menu_bar::set_item_disabled(u32 element_id, bool disabled)
     {
         auto *item = find_item(element_id);
-        if (!item || item->is_disabled() == disabled) return;
+        if (!item || item->disabled() == disabled) return;
 
         if (disabled) item->set_disabled();
         else item->unset_disabled();
 
         if (auto *child = find_popup_child(element_id))
         {
-            auto *popup_item = static_cast<PopupItem *>(child);
+            auto *popup_item = static_cast<class popup_item *>(child);
             popup_item->sync_menu_item_flags(item);
             sync_widget_after_style_update(popup_item, popup_item->update_style_invalidated());
         }
         request_redraw();
     }
 
-    bool MenuBar::is_item_selected(u32 element_id) const
+    bool menu_bar::is_item_selected(u32 element_id) const
     {
         if (const auto *item = find_item(element_id)) return item->selected();
         return false;
     }
 
-    void MenuBar::set_item_selected(u32 element_id, bool selected)
+    void menu_bar::set_item_selected(u32 element_id, bool selected)
     {
         auto *item = find_item(element_id);
         if (!item || item->selected() == selected) return;
         item->set_selected(selected);
         if (mark_changed()) return;
         sync_popup_item_states();
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
         mark_host_refresh_request();
     }
 
-    void MenuBar::set_selected_items(const acul::vector<u32> &element_ids)
+    void menu_bar::set_selected_items(const acul::vector<u32> &element_ids)
     {
         bool changed = false;
         auto contains = [&](u32 id) {
@@ -687,21 +689,21 @@ namespace auik
         if (!changed) return;
         if (mark_changed()) return;
         sync_popup_item_states();
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
         mark_host_refresh_request();
     }
 
-    MenuBar::MenuItem *MenuBar::append_item(const char *text, acul::unique_function<void(ClickEvent &)> callback)
+    menu_bar::menu_item *menu_bar::append_item(const char *text, acul::unique_function<void(click_event &)> callback)
     {
-        return append_item(StringView{text}, acul::move(callback));
+        return append_item(string_view{text}, acul::move(callback));
     }
 
-    MenuBar::MenuItem *MenuBar::append_item(acul::string text, acul::unique_function<void(ClickEvent &)> callback)
+    menu_bar::menu_item *menu_bar::append_item(acul::string text, acul::unique_function<void(click_event &)> callback)
     {
-        return append_item(StringView{text}, acul::move(callback));
+        return append_item(string_view{text}, acul::move(callback));
     }
 
-    MenuBar::MenuItem *MenuBar::append_item(StringView text, acul::unique_function<void(ClickEvent &)> callback)
+    menu_bar::menu_item *menu_bar::append_item(string_view text, acul::unique_function<void(click_event &)> callback)
     {
         _menu_base.root_layer().add_groups(1u);
         auto *item = _menu_base.root_layer()[0]->add_item(text);
@@ -711,7 +713,7 @@ namespace auik
         return item;
     }
 
-    void MenuBar::add_items(u32 count)
+    void menu_bar::add_items(u32 count)
     {
         _menu_base.root_layer().add_groups(1u);
         auto *group = _menu_base.root_layer()[0];
@@ -722,7 +724,7 @@ namespace auik
         rebuild_items();
     }
 
-    void MenuBar::add_items(const acul::vector<StringView> &items)
+    void menu_bar::add_items(const acul::vector<string_view> &items)
     {
         _menu_base.root_layer().add_groups(1u);
         auto *group = _menu_base.root_layer()[0];
@@ -744,20 +746,20 @@ namespace auik
         rebuild_items();
     }
 
-    void MenuBar::add_items(acul::initializer_list<const char *> items) { add_items(make_string_views(items)); }
+    void menu_bar::add_items(acul::initializer_list<const char *> items) { add_items(make_string_views(items)); }
 
-    acul::vector<MenuBar::SerializedItem> MenuBar::serialized_items() const
+    acul::vector<menu_bar::serialized_item> menu_bar::serialized_items() const
     {
-        acul::vector<SerializedItem> out;
+        acul::vector<serialized_item> out;
         out.reserve(_menu_base.owned_items().size());
         for (const auto *item : _menu_base.owned_items())
         {
             if (!item) continue;
-            SerializedItem serialized{};
+            serialized_item serialized{};
             serialized.id = item->element_id();
             const auto source = item->source_text();
             serialized.text = source.str ? source.str : "";
-            serialized.translated = source.is_translated;
+            serialized.translated = source.translated;
             serialized.shortcut = item->shortcut();
             serialized.selected = item->selected();
             serialized.next_groups = group_layer_ids(item->group_layer());
@@ -767,7 +769,8 @@ namespace auik
         return out;
     }
 
-    void MenuBar::restore_serialized_items(const acul::vector<u32> &root_ids, const acul::vector<SerializedItem> &items)
+    void menu_bar::restore_serialized_items(const acul::vector<u32> &root_ids,
+                                            const acul::vector<serialized_item> &items)
     {
         release_root_tabs();
         _menu_base.reset();
@@ -775,7 +778,7 @@ namespace auik
 
         for (const auto &src : items)
         {
-            auto *item = create_item(StringView{src.text.c_str(), src.translated});
+            auto *item = create_item(string_view{src.text.c_str(), src.translated});
             item->set_element_id(src.id);
             item->set_shortcut(src.shortcut);
             item->set_selected(src.selected);
@@ -812,7 +815,7 @@ namespace auik
         rebuild_items();
     }
 
-    acul::vector<u32> MenuBar::root_ids() const
+    acul::vector<u32> menu_bar::root_ids() const
     {
         acul::vector<u32> out;
         for (auto *group : _menu_base.root_layer().groups())
@@ -824,9 +827,9 @@ namespace auik
         return out;
     }
 
-    acul::vector<u32> MenuBar::element_ids() const { return root_ids(); }
+    acul::vector<u32> menu_bar::element_ids() const { return root_ids(); }
 
-    acul::vector<acul::vector<u32>> MenuBar::group_layer_ids(const MenuGroupLayer *layer) const
+    acul::vector<acul::vector<u32>> menu_bar::group_layer_ids(const menu_group_layer *layer) const
     {
         acul::vector<acul::vector<u32>> out;
         if (!layer) return out;
@@ -842,53 +845,54 @@ namespace auik
         return out;
     }
 
-    Widget *MenuBar::find_popup_child_by_transition_id(ElementID id)
+    widget *menu_bar::find_popup_child_by_transition_id(element_id id)
     {
         if (id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) return nullptr;
 
-        Widget *fallback = nullptr;
+        widget *fallback = nullptr;
         for (u32 i = static_cast<u32>(_popups.size()); i > 0u; --i)
         {
             auto *popup = _popups[i - 1u];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
             for (auto *popup_child : popup->children)
             {
                 if (!popup_child) continue;
-                const auto &rect = popup_child->get_rect();
+                const auto &rect = popup_child->rect();
                 if (rect.id != id) continue;
                 if (!fallback) fallback = popup_child;
-                const StyleState state = popup_child->style_state();
-                if (state == StyleState::hover || state == StyleState::active) return popup_child;
+                const enum style_state state = popup_child->style_state();
+                if (state == style_state::hover || state == style_state::active) return popup_child;
             }
         }
         return fallback;
     }
 
-    StyleUpdateFlags MenuBar::update_popup_transition(ElementID id)
+    style_update_flags menu_bar::update_popup_transition(element_id id)
     {
         auto *child = find_popup_child_by_transition_id(id);
         if (!child) return {};
         const u32 item_id = popup_child_item_id(child);
-        const StyleState fallback = is_popup_item_focused(item_id) ? StyleState::focus : StyleState::normal;
+        const enum style_state fallback = popup_item_focused(item_id) ? style_state::focus : style_state::normal;
         child->set_style_state(fallback);
         return child->update_style_invalidated();
     }
 
-    StyleState MenuBar::resolve_tab_item_state(u32 index, const detail::WidgetStyleSelectorTransition &transition) const
+    style_state menu_bar::resolve_tab_item_state(u32 index,
+                                                 const detail::widget_style_selector_transition &transition) const
     {
-        const StyleState transition_state = Tabbar::resolve_tab_item_state(index, transition);
+        const enum style_state transition_state = tabbar::resolve_tab_item_state(index, transition);
         if (index >= _items.size() || _open_path.empty()) return transition_state;
 
         const u32 element_id = _items[index].element_id;
         if (_open_path[0] != element_id) return transition_state;
-        return StyleState::focus;
+        return style_state::focus;
     }
 
-    StyleUpdateFlags MenuBar::update_style()
+    style_update_flags menu_bar::update_style()
     {
         const auto transition = detail::get_widget_style_selector_transition(id());
-        StyleUpdateFlags out = Tabbar::update_style();
-        StyleUpdateFlags popup_flags = StyleUpdateFlagBits::none;
+        style_update_flags out = tabbar::update_style();
+        style_update_flags popup_flags = style_update_flags::none;
         out |= resolve_style_selector(_menu_style, id(), parent() ? parent()->id() : 0u, style_state());
         const bool local_popup_transition =
             transition.prev_id.widget_id == id() || transition.current_id.widget_id == id();
@@ -906,9 +910,9 @@ namespace auik
                 for (auto *child : popup->children)
                 {
                     if (!child) continue;
-                    if (child->get_rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
+                    if (child->rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
                     {
-                        auto *item = static_cast<PopupItem *>(child);
+                        auto *item = static_cast<popup_item *>(child);
                         item->sync_selection_state(_selected_enabled, is_item_selected(popup_child_item_id(child)));
                     }
                     child->set_style_state(resolve_popup_item_state(child));
@@ -918,7 +922,7 @@ namespace auik
         }
 
         popup_flags |= update_popup_transition(transition.prev_id);
-        Widget *current_transition_child = nullptr;
+        widget *current_transition_child = nullptr;
         if (transition.current_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
         {
             auto *child = find_popup_child_by_transition_id(transition.current_id);
@@ -929,36 +933,37 @@ namespace auik
                 current_transition_child = child;
             }
         }
-        // Transition prev_id may point to non-combo tag (e.g. popup background) while
-        // a previous combo row still has hover/active visual state. Normalize stale rows.
+        // transition prev_id may point to non-combo tag (e.g. popup background) while
+        // a previous combo row still has hover/active visual state. normalize stale rows.
         for (u32 i = static_cast<u32>(_popups.size()); i > 0u; --i)
         {
             auto *popup = _popups[i - 1u];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
             for (auto *child : popup->children)
             {
                 if (!child || child == current_transition_child) continue;
-                if (child->get_rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) continue;
-                const StyleState state = child->style_state();
-                if (state != StyleState::hover && state != StyleState::active) continue;
+                if (child->rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) continue;
+                const enum style_state state = child->style_state();
+                if (state != style_state::hover && state != style_state::active) continue;
                 const u32 item_id = popup_child_item_id(child);
-                const StyleState fallback = is_popup_item_focused(item_id) ? StyleState::focus : StyleState::normal;
+                const enum style_state fallback =
+                    popup_item_focused(item_id) ? style_state::focus : style_state::normal;
                 child->set_style_state(fallback);
                 popup_flags |= child->update_style_invalidated();
             }
         }
-        if (popup_flags & (StyleUpdateFlagBits::layout | StyleUpdateFlagBits::parent_layout))
+        if (popup_flags & (style_update_flags::layout | style_update_flags::parent_layout))
         {
             for (auto *popup : _popups)
-                if (popup && popup->is_visible()) popup->update_layout(false);
+                if (popup && popup->visible()) popup->update_layout(false);
             reposition_open_popups();
-            detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+            detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         }
-        if (popup_flags & StyleUpdateFlagBits::redraw) out |= StyleUpdateFlagBits::redraw;
+        if (popup_flags & style_update_flags::redraw) out |= style_update_flags::redraw;
         return out;
     }
 
-    void MenuBar::refresh_menu_clip_rects()
+    void menu_bar::refresh_menu_clip_rects()
     {
         const amal::vec4 parent_clip = get_layout_parent_clip_rect();
         const amal::vec4 own_clip =
@@ -968,15 +973,14 @@ namespace auik
         set_clip_id(_full_clip_id != 0xFFFFu ? _full_clip_id : get_layout_parent_clip_id());
     }
 
-    u16 MenuBar::get_layout_parent_clip_id() const { return parent() ? parent()->content_clip_id() : clip_id(); }
+    u16 menu_bar::get_layout_parent_clip_id() const { return parent() ? parent()->content_clip_id() : clip_id(); }
 
-    amal::vec4 MenuBar::get_layout_parent_clip_rect() const
+    amal::vec4 menu_bar::get_layout_parent_clip_rect() const
     {
-        return parent() ? parent()->get_content_clip_rect()
-                        : amal::vec4{position().x, position().y, size().x, size().y};
+        return parent() ? parent()->content_clip_rect() : amal::vec4{position().x, position().y, size().x, size().y};
     }
 
-    amal::vec4 MenuBar::get_popup_clip_rect(Window *popup) const
+    amal::vec4 menu_bar::get_popup_clip_rect(window *popup) const
     {
         if (!popup) return {};
         const amal::vec4 viewport_clip = get_popup_bounds_rect();
@@ -984,7 +988,7 @@ namespace auik
                                        {popup->position().x, popup->position().y, popup->size().x, popup->size().y});
     }
 
-    void MenuBar::refresh_popup_clip_rect(Window *popup)
+    void menu_bar::refresh_popup_clip_rect(window *popup)
     {
         if (!popup) return;
         const amal::vec4 popup_clip = get_popup_clip_rect(popup);
@@ -992,136 +996,135 @@ namespace auik
         popup->override_content_clip_rect(popup_clip);
     }
 
-    void MenuBar::update_layout(bool min_size_known)
+    void menu_bar::update_layout(bool min_size_known)
     {
-        Tabbar::update_layout(min_size_known);
+        tabbar::update_layout(min_size_known);
         refresh_menu_clip_rects();
         reposition_open_popups();
         for (auto *popup : _popups)
-            if (popup && popup->is_visible()) popup->update_layout(false);
+            if (popup && popup->visible()) popup->update_layout(false);
     }
 
-    void MenuBar::invalidate_style()
+    void menu_bar::invalidate_style()
     {
-        Tabbar::invalidate_style();
+        tabbar::invalidate_style();
         for (auto *popup : _popups)
             if (popup) popup->invalidate_style();
     }
 
-    bool MenuBar::update_locale()
+    bool menu_bar::update_locale()
     {
-        bool changed = Tabbar::update_locale();
+        bool changed = tabbar::update_locale();
         for (auto *popup : _popups)
             if (popup) changed |= popup->update_locale();
         return changed;
     }
 
-    void MenuBar::reset_draw_records()
+    void menu_bar::reset_draw_records()
     {
-        Tabbar::reset_draw_records();
+        tabbar::reset_draw_records();
         _bg = {};
         for (auto *popup : _popups)
             if (popup) popup->reset_draw_records();
     }
 
-    void MenuBar::update_depth(const amal::vec2 &depth_range)
+    void menu_bar::update_depth(const amal::vec2 &depth_range)
     {
-        Tabbar::update_depth(depth_range);
-        if (_popup_depth_mode != PopupDepthMode::workzone_overlay) return;
+        tabbar::update_depth(depth_range);
+        if (_popup_depth_mode != popup_depth_mode::workzone_overlay) return;
         const auto popup_range = get_menu_popup_depth_range(parent() ? parent()->depth_range() : this->depth_range());
         for (auto *popup : _popups)
             if (popup) popup->update_depth(popup_range);
     }
 
-    void MenuBar::back_hit_depth()
+    void menu_bar::back_hit_depth()
     {
-        Tabbar::back_hit_depth();
+        tabbar::back_hit_depth();
         for (auto *popup : _popups)
-            if (popup) static_cast<Widget *>(popup)->back_hit_depth();
+            if (popup) static_cast<class widget *>(popup)->back_hit_depth();
     }
 
-    void MenuBar::restore_hit_depth()
+    void menu_bar::restore_hit_depth()
     {
-        Tabbar::restore_hit_depth();
+        tabbar::restore_hit_depth();
         for (auto *popup : _popups)
-            if (popup) static_cast<Widget *>(popup)->restore_hit_depth();
+            if (popup) static_cast<class widget *>(popup)->restore_hit_depth();
     }
 
-    void MenuBar::translate(const amal::vec2 &delta)
+    void menu_bar::translate(const amal::vec2 &delta)
     {
-        Tabbar::translate(delta);
+        tabbar::translate(delta);
         refresh_menu_clip_rects();
         for (auto *popup : _popups)
         {
-            if (!popup || !popup->is_visible()) continue;
-            static_cast<Widget *>(popup)->translate(delta);
+            if (!popup || !popup->visible()) continue;
+            static_cast<class widget *>(popup)->translate(delta);
             refresh_popup_clip_rect(popup);
         }
     }
 
-    void MenuBar::reset_clip_rect_records()
+    void menu_bar::reset_clip_rect_records()
     {
-        Tabbar::reset_clip_rect_records();
+        tabbar::reset_clip_rect_records();
         for (auto *popup : _popups)
             if (popup) popup->reset_clip_rect_records();
     }
 
-    void MenuBar::rebuild_clip_rects()
+    void menu_bar::rebuild_clip_rects()
     {
-        Tabbar::rebuild_clip_rects();
+        tabbar::rebuild_clip_rects();
         refresh_menu_clip_rects();
         invalidate_hit_rect(_bg);
         for (auto *popup : _popups)
         {
             if (!popup) continue;
             popup->rebuild_clip_rects();
-            if (popup->is_visible()) refresh_popup_clip_rect(popup);
+            if (popup->visible()) refresh_popup_clip_rect(popup);
         }
     }
 
-    void MenuBar::draw(DrawCtx &ctx)
+    void menu_bar::draw(draw_ctx &ctx)
     {
-        DrawCtx menu_ctx = ctx;
-        if (menu_ctx.reason == DrawReasonBits::none) menu_ctx.reason |= DrawReasonBits::external;
+        draw_ctx menu_ctx = ctx;
+        if (menu_ctx.reason == draw_reason_flags::none) menu_ctx.reason |= draw_reason_flags::external;
 
         auto *quads_stream = get_primary_quads_stream();
-        QuadsInstanceData bg{};
+        quads_instance_data bg{};
         bg.rect = bounds();
-        // The bar surface sits behind its tabs, including each tab's hover and active backgrounds.
+        // the bar surface sits behind its tabs, including each tab's hover and active backgrounds.
         bg.z_order = depth_range().x;
         const bool visible = fill_quads_instance_by_style(get_theme()->get_style(_menu_style.id), clip_id(), bg);
-        emit_quads_instance(menu_ctx, quads_stream, _bg, bg, get_rect(), visible, can_emit_hit(menu_ctx));
-        Tabbar::draw(menu_ctx);
-        if (parent() && parent()->get_rect().id.tag_id == AUIK_TAG_WINDOW)
+        emit_quads_instance(menu_ctx, quads_stream, _bg, bg, rect(), visible, can_emit_hit(menu_ctx));
+        tabbar::draw(menu_ctx);
+        if (parent() && parent()->rect().id.tag_id == AUIK_TAG_WINDOW)
         {
-            // Window draws menu popups after its content during full redraws.
-            // A direct MenuBar update has no such parent pass, so refresh popups here.
-            if (!(menu_ctx.reason & (DrawReasonBits::record | DrawReasonBits::invalidate)))
-                draw_popups(menu_ctx);
+            // window draws menu popups after its content during full redraws.
+            // A direct menu_bar update has no such parent pass, so refresh popups here.
+            if (!(menu_ctx.reason & (draw_reason_flags::record | draw_reason_flags::invalidate))) draw_popups(menu_ctx);
             return;
         }
         draw_popups(menu_ctx);
     }
 
-    void MenuBar::draw_popups(DrawCtx &ctx)
+    void menu_bar::draw_popups(draw_ctx &ctx)
     {
         for (u32 i = 0; i < _popups.size(); ++i)
         {
             auto *popup = _popups[i];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
             refresh_popup_clip_rect(popup);
-            DrawCtx popup_ctx = ctx;
+            draw_ctx popup_ctx = ctx;
             popup->draw_local(popup_ctx);
         }
     }
 
-    Window *MenuBar::ensure_popup(u32 depth)
+    window *menu_bar::ensure_popup(u32 depth)
     {
         while (_popups.size() <= depth) _popups.push_back(nullptr);
         if (_popups[depth]) return _popups[depth];
-        auto *popup = acul::alloc<Window>(AUIK_TAG_MENU_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
-                                          WindowFlagBits::none, WidgetFlagBits::visible | WidgetFlagBits::hittable);
-        popup->get_rect().id.widget_id = id();
+        auto *popup = acul::alloc<window>(AUIK_TAG_MENU_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
+                                          window_flags::none, widget_flags::visible | widget_flags::hittable);
+        popup->rect().id.widget_id = id();
         popup->set_window_style_tag(AUIK_STYLE_TAG_MENU_POPUP);
         popup->set_dock_style_tag(0u);
         popup->set_auto_size(false, false);
@@ -1132,14 +1135,14 @@ namespace auik
         return popup;
     }
 
-    void MenuBar::reposition_open_popups()
+    void menu_bar::reposition_open_popups()
     {
         if (_open_path.empty() || _open_path[0] == 0u) return;
 
         for (u32 depth = 0u; depth < _popups.size(); ++depth)
         {
             auto *popup = _popups[depth];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
 
             amal::rect anchor{};
             if (depth == 0u)
@@ -1158,13 +1161,13 @@ namespace auik
 
             const amal::vec2 next_pos = resolve_popup_position(depth, anchor, popup->size(), popup->id());
             const amal::vec2 delta = next_pos - popup->position();
-            if (delta.x != 0.0f || delta.y != 0.0f) static_cast<Widget *>(popup)->translate(delta);
+            if (delta.x != 0.0f || delta.y != 0.0f) static_cast<class widget *>(popup)->translate(delta);
             refresh_popup_clip_rect(popup);
         }
     }
 
-    amal::vec2 MenuBar::resolve_popup_position(u32 depth, const amal::rect &anchor, const amal::vec2 &popup_size,
-                                               u32 popup_id) const
+    amal::vec2 menu_bar::resolve_popup_position(u32 depth, const amal::rect &anchor, const amal::vec2 &popup_size,
+                                                u32 popup_id) const
     {
         const amal::vec4 bounds = get_popup_bounds_rect();
         const f32 min_x = bounds.x;
@@ -1186,9 +1189,9 @@ namespace auik
         if (depth == 0u) return clamp({anchor_left, anchor_bottom});
 
         const auto &popup_style = get_theme()->get_style(
-            get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup_id, 0, StyleState::normal));
+            get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup_id, 0, style_state::normal));
         const auto &item_style = get_theme()->get_style(get_theme()->get_resolved_style(
-            AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, popup_id, StyleState::normal));
+            AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, popup_id, style_state::normal));
         const f32 right_x = anchor_right - 1.0f;
         const f32 left_x = anchor_left - popup_size.x + 1.0f;
         const f32 popup_y = anchor.offset.y - popup_style.padding().y - item_style.margin().y;
@@ -1204,13 +1207,13 @@ namespace auik
             for (u32 i = 0u; i < depth && i < _popups.size(); ++i)
             {
                 const auto *ancestor = _popups[i];
-                if (!ancestor || !ancestor->is_visible()) continue;
+                if (!ancestor || !ancestor->visible()) continue;
                 const auto box = ancestor->bounds();
-                // Adjacent levels share a one-pixel seam, not an occupied area.
-                const f32 width = amal::min(pos.x + popup_size.x, box.offset.x + box.size.x) -
-                                  amal::max(pos.x, box.offset.x) - 1.0f;
-                const f32 height = amal::min(pos.y + popup_size.y, box.offset.y + box.size.y) -
-                                   amal::max(pos.y, box.offset.y);
+                // adjacent levels share a one-pixel seam, not an occupied area.
+                const f32 width =
+                    amal::min(pos.x + popup_size.x, box.offset.x + box.size.x) - amal::max(pos.x, box.offset.x) - 1.0f;
+                const f32 height =
+                    amal::min(pos.y + popup_size.y, box.offset.y + box.size.y) - amal::max(pos.y, box.offset.y);
                 area += amal::max(width, 0.0f) * amal::max(height, 0.0f);
             }
             return area;
@@ -1219,7 +1222,7 @@ namespace auik
         if (left_overlap < right_overlap) return left;
         if (right_overlap < left_overlap) return right;
 
-        // Continue the parent's opening direction instead of folding back over
+        // continue the parent's opening direction instead of folding back over
         // an earlier level when both sides have room.
         if (depth > 1u && depth <= _popups.size() && _popups[depth - 1u] && _popups[depth - 2u])
         {
@@ -1230,9 +1233,9 @@ namespace auik
         return right;
     }
 
-    void MenuBar::layout_popup(u32 depth, const amal::rect &anchor, const acul::vector<acul::vector<u32>> &groups)
+    void menu_bar::layout_popup(u32 depth, const amal::rect &anchor, const acul::vector<acul::vector<u32>> &groups)
     {
-        Widget *popup_owner = this;
+        widget *popup_owner = this;
         if (depth == 0u && !_open_path.empty() && _open_path[0] != 0u)
         {
             const u32 root_index = find_index_by_element_id(_open_path[0]);
@@ -1242,9 +1245,9 @@ namespace auik
         {
             popup_owner = nullptr;
             if (depth < _open_path.size() && depth <= _popups.size())
-                if (auto *parent_popup = _popups[depth - 1u]; parent_popup && parent_popup->is_visible())
+                if (auto *parent_popup = _popups[depth - 1u]; parent_popup && parent_popup->visible())
                     for (auto *child : parent_popup->children)
-                        if (child && child->is_visible() && child->get_rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
+                        if (child && child->visible() && child->rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
                             popup_child_item_id(child) == _open_path[depth])
                         {
                             popup_owner = child;
@@ -1259,8 +1262,8 @@ namespace auik
         auto *popup = ensure_popup(depth);
         popup->set_focus_parent(popup_owner);
         prepare_overlay_window(popup);
-        popup->set_parent(_popup_depth_mode == PopupDepthMode::workzone_overlay ? parent() : nullptr);
-        if (popup->is_visible()) static_cast<Widget *>(popup)->invalidate_draw_commands();
+        popup->set_parent(_popup_depth_mode == popup_depth_mode::workzone_overlay ? parent() : nullptr);
+        if (popup->visible()) static_cast<class widget *>(popup)->invalidate_draw_commands();
         popup->clear_children();
         popup->update_style_invalidated();
         f32 content_w = 0.0f;
@@ -1268,33 +1271,32 @@ namespace auik
         bool needs_separator = false;
         for (const auto &group : groups)
         {
-            acul::vector<MenuItem *> presented;
+            acul::vector<menu_item *> presented;
             for (u32 item_id : group)
                 if (auto *item = find_item(item_id))
                 {
                     item->prepare_presentation();
-                    if (item->is_logically_visible())
-                        presented.push_back(item);
+                    if (item->logically_visible()) presented.push_back(item);
                 }
             if (presented.empty()) continue;
             if (needs_separator)
             {
                 const auto &separator_style = get_theme()->get_style(get_theme()->get_resolved_style(
-                    AUIK_STYLE_TAG_SEPARATOR, AUIK_TAG_SEPARATOR, popup->id(), StyleState::normal));
+                    AUIK_STYLE_TAG_SEPARATOR, AUIK_TAG_SEPARATOR, popup->id(), style_state::normal));
                 const f32 separator_top_margin = separator_style.margin().y;
                 if (separator_top_margin > 0.0f)
                 {
-                    auto *top_margin = static_cast<Widget *>(acul::alloc<Dummy>(
-                        AUIK_TAG_DUMMY, amal::vec2{0.0f, separator_top_margin}, WidgetFlagBits::visible));
+                    auto *top_margin = static_cast<class widget *>(acul::alloc<dummy>(
+                        AUIK_TAG_DUMMY, amal::vec2{0.0f, separator_top_margin}, widget_flags::visible));
                     top_margin->set_size({AUIK_SIZE_X_FILL, separator_top_margin});
                     top_margin->update_layout_min_size();
                     content_w = amal::max(content_w, top_margin->required_size().x);
                     content_h += top_margin->required_size().y;
                     popup->add_child(top_margin);
                 }
-                auto *row = static_cast<Widget *>(acul::alloc<HSeparator>(WidgetFlagBits::visible));
+                auto *row = static_cast<class widget *>(acul::alloc<HSeparator>(widget_flags::visible));
                 row->set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
-                row->get_rect().id.widget_id = id();
+                row->rect().id.widget_id = id();
                 row->set_focus_parent(popup);
                 row->update_style_invalidated();
                 row->update_layout_min_size();
@@ -1305,12 +1307,12 @@ namespace auik
             for (auto *item : presented)
             {
                 const u32 item_id = item->element_id();
-                auto *row = static_cast<Widget *>(acul::alloc<PopupItem>(id(), item_id, item_id, item, popup));
+                auto *row = static_cast<class widget *>(acul::alloc<popup_item>(id(), item_id, item_id, item, popup));
                 row->set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
                 row->set_focus_parent(popup);
-                auto *popup_item = static_cast<PopupItem *>(row);
+                auto *popup_item = static_cast<class popup_item *>(row);
                 popup_item->sync_selection_state(_selected_enabled, is_item_selected(item_id));
-                row->set_style_state(is_popup_item_focused(item_id) ? StyleState::focus : StyleState::normal);
+                row->set_style_state(popup_item_focused(item_id) ? style_state::focus : style_state::normal);
                 row->update_style_invalidated();
                 row->update_layout_min_size();
                 content_w = amal::max(content_w, row->required_size().x);
@@ -1320,10 +1322,10 @@ namespace auik
             needs_separator = true;
         }
         const auto &popup_style = get_theme()->get_style(
-            get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup->id(), 0, StyleState::normal));
+            get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup->id(), 0, style_state::normal));
         const amal::vec4 padding = popup_style.padding();
-        // Include the window/content container's own insets and round the frame outward.
-        // Summing row heights alone can leave less than one pixel for a fit-content body.
+        // include the window/content container's own insets and round the frame outward.
+        // summing row heights alone can leave less than one pixel for a fit-content body.
         popup->update_layout_min_size_force();
         const auto measured = popup->required_size();
         const f32 popup_w = amal::ceil(amal::max(content_w + padding.x + padding.z, measured.x));
@@ -1335,24 +1337,24 @@ namespace auik
         const f32 border_bottom = (border_mask & AUIK_BORDER_BOTTOM_BIT) ? border_thickness : 0.0f;
         const f32 body_top = amal::ceil(popup_y + border_top);
         const f32 body_bottom = amal::ceil(body_top + content_h + padding.y + padding.w);
-        const f32 desired_popup_h = amal::ceil(amal::max(
-            amal::max(body_bottom + border_bottom - popup_y, measured.y), AUIK_MENU_POPUP_ITEM_FALLBACK_HEIGHT));
-        // Placement can move the complete menu upward. Only constrain its
+        const f32 desired_popup_h = amal::ceil(amal::max(amal::max(body_bottom + border_bottom - popup_y, measured.y),
+                                                         AUIK_MENU_POPUP_ITEM_FALLBACK_HEIGHT));
+        // placement can move the complete menu upward. only constrain its
         // height when it cannot fit anywhere in the available viewport.
         const f32 popup_h = amal::min(desired_popup_h, amal::max(popup_bounds.w, 0.0f));
-        popup->window_flags = WindowFlagBits::none;
+        popup->window_flags = window_flags::none;
         popup->set_visible();
         popup->sync_widget_flags();
         popup->update_style_invalidated();
         const amal::vec2 popup_size{popup_w, popup_h};
         popup->attach_to_viewport(get_popup_viewport());
         const auto viewport = get_widget_viewport_rect(popup);
-        // Anchors are already in absolute viewport coordinates, including on the first layout.
+        // anchors are already in absolute viewport coordinates, including on the first layout.
         popup->set_root_viewport_origin({viewport.x, viewport.y});
         popup->set_auto_position(false, false);
         popup->set_position(resolve_popup_position(depth, anchor, popup_size, popup->id()));
         popup->set_size(popup_size);
-        if (_popup_depth_mode == PopupDepthMode::workzone_overlay)
+        if (_popup_depth_mode == popup_depth_mode::workzone_overlay)
             popup->update_depth(get_menu_popup_depth_range(parent() ? parent()->depth_range() : this->depth_range()));
         else
         {
@@ -1367,14 +1369,13 @@ namespace auik
         refresh_popup_clip_rect(popup);
         popup->update_layout(false);
         refresh_popup_clip_rect(popup);
-        // Reopening may reuse an attached popup after its retained records were
+        // reopening may reuse an attached popup after its retained records were
         // invalidated. A redraw request alone does not record its new contents.
-        popup->update_draw_commands(DrawReasonBits::layout);
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
-
+        popup->update_draw_commands(draw_reason_flags::layout);
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
     }
 
-    amal::rect MenuBar::resolve_root_popup_anchor(const amal::rect &anchor) const
+    amal::rect menu_bar::resolve_root_popup_anchor(const amal::rect &anchor) const
     {
         amal::rect out = anchor;
         if (_popup_parent)
@@ -1383,7 +1384,7 @@ namespace auik
             out.offset.y = parent_bounds.offset.y;
             out.size.y = parent_bounds.size.y;
         }
-        else if (parent() && parent()->get_rect().id.tag_id == AUIK_TAG_TITLEBAR)
+        else if (parent() && parent()->rect().id.tag_id == AUIK_TAG_TITLEBAR)
         {
             out.offset.y = parent()->position().y;
             out.size.y = parent()->size().y;
@@ -1391,7 +1392,7 @@ namespace auik
         return out;
     }
 
-    void MenuBar::open_root(u32 element_id)
+    void menu_bar::open_root(u32 element_id)
     {
         const u32 index = find_index_by_element_id(element_id);
         if (index >= _items.size() || !_items[index].tab) return;
@@ -1407,7 +1408,7 @@ namespace auik
         request_redraw();
     }
 
-    bool MenuBar::open_root_at(u32 element_id, const amal::rect &anchor)
+    bool menu_bar::open_root_at(u32 element_id, const amal::rect &anchor)
     {
         auto *item = find_item(element_id);
         auto groups = group_layer_ids(item ? item->group_layer() : nullptr);
@@ -1422,16 +1423,16 @@ namespace auik
         return true;
     }
 
-    bool MenuBar::open_content_at(const amal::vec2 &position)
+    bool menu_bar::open_content_at(const amal::vec2 &position)
     {
         if (_menu_base.root_layer().empty() || _menu_base.root_layer()[0]->empty()) return false;
-        MenuGroupLayer content(&_menu_base);
+        menu_group_layer content(&_menu_base);
         auto *group = content.add_group();
         for (auto *item : _menu_base.root_layer()[0]->items()) _menu_base.add_existing_item(group, item);
         return open_root_items_at({position, {0.0f, 0.0f}}, &content);
     }
 
-    bool MenuBar::open_root_items_at(const amal::rect &anchor, MenuGroupLayer *layer)
+    bool menu_bar::open_root_items_at(const amal::rect &anchor, menu_group_layer *layer)
     {
         auto groups = group_layer_ids(layer);
         if (!has_menu_child_groups(groups)) return false;
@@ -1444,13 +1445,13 @@ namespace auik
         return true;
     }
 
-    bool MenuBar::open_next(u32 element_id, u32 depth, const amal::rect &anchor)
+    bool menu_bar::open_next(u32 element_id, u32 depth, const amal::rect &anchor)
     {
         const bool had_open_path_tail = _open_path.size() > depth;
         bool had_visible_tail = false;
         for (u32 i = depth; i < _popups.size(); ++i)
         {
-            if (_popups[i] && _popups[i]->is_visible())
+            if (_popups[i] && _popups[i]->visible())
             {
                 had_visible_tail = true;
                 break;
@@ -1469,14 +1470,14 @@ namespace auik
         bool has_visible_deeper = false;
         for (u32 i = depth + 1u; i < _popups.size(); ++i)
         {
-            if (_popups[i] && _popups[i]->is_visible())
+            if (_popups[i] && _popups[i]->visible())
             {
                 has_visible_deeper = true;
                 break;
             }
         }
         const bool same_item_open = depth < _open_path.size() && _open_path[depth] == element_id;
-        const bool popup_visible = depth < _popups.size() && _popups[depth] && _popups[depth]->is_visible();
+        const bool popup_visible = depth < _popups.size() && _popups[depth] && _popups[depth]->visible();
         const bool has_deeper_path = _open_path.size() > depth + 1u;
         if (same_item_open && popup_visible && !has_deeper_path && !has_visible_deeper) return false;
 
@@ -1489,15 +1490,15 @@ namespace auik
         return true;
     }
 
-    void MenuBar::close_from_depth(u32 depth)
+    void menu_bar::close_from_depth(u32 depth)
     {
         const u32 prev_root_id = !_open_path.empty() ? _open_path[0] : 0u;
         for (u32 i = depth; i < _popups.size(); ++i)
         {
             if (!_popups[i]) continue;
-            if (_popups[i]->is_visible())
+            if (_popups[i]->visible())
             {
-                static_cast<Widget *>(_popups[i])->invalidate_draw_commands(DrawReasonBits::full_redraw);
+                static_cast<class widget *>(_popups[i])->invalidate_draw_commands(draw_reason_flags::full_redraw);
             }
             _popups[i]->unset_visible();
             _popups[i]->sync_widget_flags();
@@ -1508,7 +1509,7 @@ namespace auik
         request_redraw();
     }
 
-    void MenuBar::close_all()
+    void menu_bar::close_all()
     {
         close_from_depth(0);
         _open_path.clear();
@@ -1516,30 +1517,30 @@ namespace auik
         request_redraw();
     }
 
-    void MenuBar::discard_popups()
+    void menu_bar::discard_popups()
     {
         for (auto *popup : _popups)
             if (popup)
             {
-                if (popup->is_visible() && !(detail::get_context().dirty_flags & DirtyFlagBits::destroying))
-                    static_cast<Widget *>(popup)->invalidate_draw_commands(DrawReasonBits::full_redraw);
+                if (popup->visible() && !(detail::get_context().dirty_flags & dirty_flags::destroying))
+                    static_cast<class widget *>(popup)->invalidate_draw_commands(draw_reason_flags::full_redraw);
                 popup->unset_visible();
                 popup->sync_widget_flags();
             }
         _open_path.clear();
     }
 
-    void MenuBar::request_redraw()
+    void menu_bar::request_redraw()
     {
-        detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+        detail::get_context().dirty_flags |= dirty_flags::redraw;
         mark_host_refresh_request();
     }
 
-    StyleUpdateFlags MenuBar::update_root_item_state(u32 element_id)
+    style_update_flags menu_bar::update_root_item_state(u32 element_id)
     {
-        if (element_id == 0u) return StyleUpdateFlagBits::none;
+        if (element_id == 0u) return style_update_flags::none;
         const u32 index = find_index_by_element_id(element_id);
-        if (index >= _items.size() || !_items[index].tab) return StyleUpdateFlagBits::none;
+        if (index >= _items.size() || !_items[index].tab) return style_update_flags::none;
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         auto *tab = _items[index].tab;
@@ -1547,26 +1548,26 @@ namespace auik
         return tab->update_style_invalidated();
     }
 
-    bool MenuBar::is_item_open(u32 element_id) const
+    bool menu_bar::is_item_open(u32 element_id) const
     {
         for (u32 open_id : _open_path)
             if (open_id == element_id) return true;
         return false;
     }
 
-    bool MenuBar::is_popup_item_focused(u32 element_id) const { return is_item_open(element_id); }
+    bool menu_bar::popup_item_focused(u32 element_id) const { return is_item_open(element_id); }
 
-    StyleState MenuBar::resolve_popup_item_state(Widget *child) const
+    style_state menu_bar::resolve_popup_item_state(widget *child) const
     {
-        if (!child) return StyleState::normal;
+        if (!child) return style_state::normal;
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.current_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
-            transition.current_id.element_id == child->get_rect().id.element_id)
+            transition.current_id.element_id == child->rect().id.element_id)
             return transition.current_state;
-        return is_popup_item_focused(popup_child_item_id(child)) ? StyleState::focus : StyleState::normal;
+        return popup_item_focused(popup_child_item_id(child)) ? style_state::focus : style_state::normal;
     }
 
-    void MenuBar::sync_popup_item_states()
+    void menu_bar::sync_popup_item_states()
     {
         for (auto *popup : _popups)
         {
@@ -1574,9 +1575,9 @@ namespace auik
             for (auto *child : popup->children)
             {
                 if (!child) continue;
-                if (child->get_rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
+                if (child->rect().id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
                 {
-                    auto *item = static_cast<PopupItem *>(child);
+                    auto *item = static_cast<popup_item *>(child);
                     item->sync_selection_state(_selected_enabled, is_item_selected(popup_child_item_id(child)));
                 }
                 child->set_style_state(resolve_popup_item_state(child));
@@ -1585,32 +1586,32 @@ namespace auik
         }
     }
 
-    Widget *MenuBar::find_popup_child(u32 element_id) const
+    widget *menu_bar::find_popup_child(u32 element_id) const
     {
         for (u32 i = static_cast<u32>(_popups.size()); i > 0u; --i)
         {
             auto *popup = _popups[i - 1u];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
             for (auto *child : popup->children)
             {
-                if (!child || !child->is_visible()) continue;
+                if (!child || !child->visible()) continue;
                 if (popup_child_item_id(child) == element_id) return child;
             }
         }
         return nullptr;
     }
 
-    Widget *MenuBar::find_popup_child_with_depth(u32 element_id, u32 *out_depth) const
+    widget *menu_bar::find_popup_child_with_depth(u32 element_id, u32 *out_depth) const
     {
         for (u32 i = static_cast<u32>(_popups.size()); i > 0u; --i)
         {
             const u32 depth = i - 1u;
             auto *popup = _popups[depth];
-            if (!popup || !popup->is_visible()) continue;
+            if (!popup || !popup->visible()) continue;
             for (auto *child : popup->children)
             {
-                if (!child || !child->is_visible()) continue;
-                if (child->get_rect().id.element_id != element_id) continue;
+                if (!child || !child->visible()) continue;
+                if (child->rect().id.element_id != element_id) continue;
                 if (out_depth) *out_depth = depth;
                 return child;
             }
@@ -1618,26 +1619,26 @@ namespace auik
         return nullptr;
     }
 
-    u32 MenuBar::popup_child_item_id(const Widget *child) const
+    u32 menu_bar::popup_child_item_id(const widget *child) const
     {
-        if (!child || child->get_rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) return 0u;
-        return static_cast<const PopupItem *>(child)->item_id();
+        if (!child || child->rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) return 0u;
+        return static_cast<const popup_item *>(child)->item_id();
     }
 
-    void MenuBar::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void menu_bar::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left || state != KeyPressState::press) return;
+        if (key != mouse_key::left || state != key_press_state::press) return;
         const auto hover_id = detail::get_context().hover_id;
         if (hover_id.widget_id != id()) return;
         if (hover_id.tag_id == _item_style_tag)
         {
             const u32 root_id = hover_id.element_id;
             if (root_id == 0u) return;
-            add_render_command<detail::ClickEventTraits>(this, [this, element_id = root_id]() {
+            add_render_command<detail::click_event_traits>(this, [this, element_id = root_id]() {
                 if (!_open_path.empty() && _open_path[0] == element_id) close_all();
                 else open_root(element_id);
-                update_draw_commands(DrawReasonBits::external);
+                update_draw_commands(draw_reason_flags::external);
             });
             request_redraw();
             return;
@@ -1645,39 +1646,39 @@ namespace auik
         if (hover_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
         {
             auto *hovered_child = find_popup_child_with_depth(hover_id.element_id);
-            if (!hovered_child || hovered_child->is_read_only() || hovered_child->is_disabled()) return;
+            if (!hovered_child || hovered_child->read_only() || hovered_child->disabled()) return;
             const u32 clicked_item_id = popup_child_item_id(hovered_child);
             auto *item = find_item(clicked_item_id);
-            if (!item || item->is_read_only() || item->is_disabled()) return;
+            if (!item || item->read_only() || item->disabled()) return;
             if (has_menu_child_groups(group_layer_ids(item->group_layer()))) return;
 
             const u32 owner_id = id();
-            Widget *owner_parent = parent();
-            item->dispatch_click(MouseKey::left, KeyPressState::press, 1u);
+            widget *owner_parent = parent();
+            item->dispatch_click(mouse_key::left, key_press_state::press, 1u);
 
             const auto &ctx = detail::get_context();
             const auto it = ctx.id_map.find(owner_id);
             if (it == ctx.id_map.end() || it->second != this) return;
-            auto *menu = static_cast<MenuBar *>(it->second);
+            auto *menu = static_cast<menu_bar *>(it->second);
             if (menu->parent() != owner_parent) return;
             menu->close_all();
-            menu->update_draw_commands(DrawReasonBits::external);
+            menu->update_draw_commands(draw_reason_flags::external);
             request_redraw();
         }
     }
 
-    void MenuBar::on_hover(HoverState state)
+    void menu_bar::on_hover(hover_state state)
     {
-        Tabbar::on_hover(state);
-        if (_open_path.empty() || state == HoverState::leave) return;
+        tabbar::on_hover(state);
+        if (_open_path.empty() || state == hover_state::leave) return;
         const auto hover_id = detail::get_context().hover_id;
         if (hover_id.widget_id != id()) return;
 
         if (hover_id.tag_id == _item_style_tag && hover_id.element_id != 0u && hover_id.element_id != _open_path[0])
         {
-            add_render_command<detail::HoverEventTraits>(this, [this, element_id = hover_id.element_id]() {
+            add_render_command<detail::hover_event_traits>(this, [this, element_id = hover_id.element_id]() {
                 open_root(element_id);
-                update_draw_commands(DrawReasonBits::external);
+                update_draw_commands(draw_reason_flags::external);
             });
             request_redraw();
             return;
@@ -1685,7 +1686,7 @@ namespace auik
         if (hover_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM)
         {
             if (!find_popup_child_with_depth(hover_id.element_id)) return;
-            add_render_command<detail::HoverEventTraits>(this, [this, element_id = hover_id.element_id]() {
+            add_render_command<detail::hover_event_traits>(this, [this, element_id = hover_id.element_id]() {
                 u32 depth = 0u;
                 auto *child = find_popup_child_with_depth(element_id, &depth);
                 if (!child) return;
@@ -1699,7 +1700,7 @@ namespace auik
                     {
                         for (u32 i = depth + 1u; i < _popups.size(); ++i)
                         {
-                            if (_popups[i] && _popups[i]->is_visible())
+                            if (_popups[i] && _popups[i]->visible())
                             {
                                 has_deeper_open = true;
                                 break;
@@ -1709,76 +1710,78 @@ namespace auik
                     if (has_deeper_open)
                     {
                         close_from_depth(depth + 1u);
-                        update_draw_commands(DrawReasonBits::external);
+                        update_draw_commands(draw_reason_flags::external);
                     }
                     return;
                 }
-                if (open_next(item_id, depth + 1u, child->bounds())) update_draw_commands(DrawReasonBits::external);
+                if (open_next(item_id, depth + 1u, child->bounds())) update_draw_commands(draw_reason_flags::external);
             });
             request_redraw();
         }
     }
 
-    void MenuBar::on_focus(bool focused)
+    void menu_bar::on_focus(bool focused)
     {
         if (!focused)
         {
             const auto hover_id = detail::get_context().hover_id;
             if (auto *owner = focus_parent(); owner && hover_id.widget_id == owner->id()) return;
-            add_render_command<detail::FocusEventTraits>(this, [this]() {
+            add_render_command<detail::focus_event_traits>(this, [this]() {
                 close_all();
-                update_draw_commands(DrawReasonBits::external);
+                update_draw_commands(draw_reason_flags::external);
                 redraw_all_commands();
             });
             request_redraw();
         }
     }
 
-    PopupMenu::PopupMenu(u32 id, const acul::vector<StringView> &items, WidgetFlags widget_flags, bool selected_enabled)
-        : Widget(id, widget_flags | WidgetFlagBits::hittable, EventFlagBits::click | EventFlagBits::focus,
+    popup_menu::popup_menu(u32 id, const acul::vector<string_view> &items, struct widget_flags widget_flags,
+                           bool selected_enabled)
+        : widget(id, widget_flags | widget_flags::hittable, event_flags::click | event_flags::focus,
                  {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, AUIK_TAG_POPUP_MENU),
           _button(AUIK_STYLE_TAG_DOCK_TABBAR_MENU, AUIK_TAG_POPUP_MENU_BUTTON, AUIK_ICON_MENU, AUIK_ICON_MENU, false),
-          _menu(acul::alloc<MenuBar>(id + AUIK_TAG_MENU_POPUP, items))
+          _menu(acul::alloc<menu_bar>(id + AUIK_TAG_MENU_POPUP, items))
     {
         set_button_update_target(this);
         set_button_hit_id(make_element_id(id, AUIK_TAG_POPUP_MENU_BUTTON, 0u));
         _button.set_element_id(0u);
         _menu->set_focus_parent(this);
-        _menu->set_popup_depth_mode(MenuBar::PopupDepthMode::root_overlay_next);
+        _menu->set_popup_depth_mode(menu_bar::popup_depth_mode::root_overlay_next);
         _menu->set_selected_enabled(selected_enabled);
         _menu->set_position({0.0f, 0.0f});
         _menu->set_layout_size({0.0f, 0.0f});
     }
 
-    PopupMenu::PopupMenu(MenuBar *menu, WidgetFlags widget_flags, bool selected_enabled)
-        : PopupMenu(menu ? menu->id() + AUIK_TAG_MENU_POPUP : AUIK_TAG_POPUP_MENU, menu, widget_flags, selected_enabled)
+    popup_menu::popup_menu(menu_bar *menu, struct widget_flags widget_flags, bool selected_enabled)
+        : popup_menu(menu ? menu->id() + AUIK_TAG_MENU_POPUP : AUIK_TAG_POPUP_MENU, menu, widget_flags,
+                     selected_enabled)
     {
     }
 
-    PopupMenu::PopupMenu(u32 id, MenuBar *menu, WidgetFlags widget_flags, bool selected_enabled)
-        : Widget(id, widget_flags | WidgetFlagBits::hittable, EventFlagBits::click | EventFlagBits::focus,
+    popup_menu::popup_menu(u32 id, menu_bar *menu, struct widget_flags widget_flags, bool selected_enabled)
+        : widget(id, widget_flags | widget_flags::hittable, event_flags::click | event_flags::focus,
                  {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, AUIK_TAG_POPUP_MENU),
           _button(AUIK_STYLE_TAG_DOCK_TABBAR_MENU, AUIK_TAG_POPUP_MENU_BUTTON, AUIK_ICON_MENU, AUIK_ICON_MENU, false),
-          _menu(menu ? menu : acul::alloc<MenuBar>(AUIK_TAG_MENU_POPUP, acul::vector<StringView>{}))
+          _menu(menu ? menu : acul::alloc<menu_bar>(AUIK_TAG_MENU_POPUP, acul::vector<string_view>{}))
     {
         set_button_update_target(this);
         set_button_hit_id(make_element_id(id, AUIK_TAG_POPUP_MENU_BUTTON, 0u));
         _button.set_element_id(0u);
         _menu->set_focus_parent(this);
-        _menu->set_popup_depth_mode(MenuBar::PopupDepthMode::root_overlay_next);
+        _menu->set_popup_depth_mode(menu_bar::popup_depth_mode::root_overlay_next);
         _menu->set_selected_enabled(selected_enabled || _menu->selected_enabled());
         _menu->set_position({0.0f, 0.0f});
         _menu->set_layout_size({0.0f, 0.0f});
     }
 
-    PopupMenu::~PopupMenu()
+    popup_menu::~popup_menu()
     {
         if (_menu) acul::release(_menu);
     }
 
-    MenuBar::MenuGroupLayer *PopupMenu::root_items() { return _menu ? &_menu->_menu_base.root_layer() : nullptr; }
+    menu_bar::menu_group_layer *popup_menu::root_items() { return _menu ? &_menu->_menu_base.root_layer() : nullptr; }
 
-    bool PopupMenu::open_context_at(const amal::vec2 &position)
+    bool popup_menu::open_context_at(const amal::vec2 &position)
     {
         auto *root = root_items();
         if (!root || root->empty() || (*root)[0]->empty()) return false;
@@ -1789,7 +1792,7 @@ namespace auik
         return true;
     }
 
-    void PopupMenu::set_open(bool value)
+    void popup_menu::set_open(bool value)
     {
         if (_open == value) return;
         _open = value;
@@ -1804,7 +1807,7 @@ namespace auik
         }
     }
 
-    void PopupMenu::discard_popup()
+    void popup_menu::discard_popup()
     {
         _open = false;
         _context_open = false;
@@ -1814,7 +1817,7 @@ namespace auik
         detach_menu_from_popup();
     }
 
-    void PopupMenu::open_menu()
+    void popup_menu::open_menu()
     {
         if (!_menu) return;
         auto *ids = root_items();
@@ -1837,135 +1840,135 @@ namespace auik
         focus_widget(_menu);
     }
 
-    StyleUpdateFlags PopupMenu::update_style()
+    style_update_flags popup_menu::update_style()
     {
         const auto state = resolve_button_state();
-        StyleUpdateFlags out = _button.update_style(id(), parent() ? parent()->id() : 0u, state);
+        style_update_flags out = _button.update_style(id(), parent() ? parent()->id() : 0u, state);
         if (_menu) out |= _menu->update_style_invalidated();
         return out;
     }
 
-    void PopupMenu::update_layout_min_size_force()
+    void popup_menu::update_layout_min_size_force()
     {
         _button.update_layout_min_size_force({0.0f, 0.0f}, true);
         set_required_size(_button.required_size());
     }
 
-    void PopupMenu::update_layout(bool min_size_known)
+    void popup_menu::update_layout(bool min_size_known)
     {
         if (parent()) set_clip_id(parent()->content_clip_id());
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        Widget::update_layout(true);
+        widget::update_layout(true);
         _button.update_layout(bounds(), clip_id());
         if (_open) open_menu();
     }
 
-    u32 PopupMenu::get_depth_requirement() const { return _button.get_depth_requirement(); }
+    u32 popup_menu::depth_requirement() const { return _button.depth_requirement(); }
 
-    void PopupMenu::update_depth(const amal::vec2 &depth_range)
+    void popup_menu::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
+        widget::update_depth(depth_range);
         _button.update_depth(this->depth_range());
         if (_menu) _menu->update_depth(this->depth_range());
     }
 
-    void PopupMenu::back_hit_depth()
+    void popup_menu::back_hit_depth()
     {
-        Widget::back_hit_depth();
+        widget::back_hit_depth();
         _button.back_hit_depth();
         if (_menu) _menu->back_hit_depth();
     }
 
-    void PopupMenu::restore_hit_depth()
+    void popup_menu::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _button.restore_hit_depth();
         if (_menu) _menu->restore_hit_depth();
     }
 
-    void PopupMenu::translate(const amal::vec2 &delta)
+    void popup_menu::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         _button.translate(delta);
         if (_open) open_menu();
     }
 
-    void PopupMenu::reset_clip_rect_records()
+    void popup_menu::reset_clip_rect_records()
     {
-        Widget::reset_clip_rect_records();
+        widget::reset_clip_rect_records();
         if (_menu) _menu->reset_clip_rect_records();
     }
 
-    void PopupMenu::rebuild_clip_rects()
+    void popup_menu::rebuild_clip_rects()
     {
         if (parent()) set_clip_id(parent()->content_clip_id());
         _button.rebuild_clip_rects(clip_id());
         if (_menu) _menu->rebuild_clip_rects();
     }
 
-    void PopupMenu::reset_draw_records()
+    void popup_menu::reset_draw_records()
     {
         _button.reset_draw_records();
         if (_menu) _menu->reset_draw_records();
     }
 
-    void PopupMenu::draw_button(DrawCtx &ctx)
+    void popup_menu::draw_button(draw_ctx &ctx)
     {
-        DrawCtx button_ctx = ctx;
-        button_ctx.is_hit_allowed = true;
+        draw_ctx button_ctx = ctx;
+        button_ctx.hit_allowed = true;
         _button.draw(button_ctx, can_emit_hit(button_ctx));
     }
 
-    void PopupMenu::draw_popups(DrawCtx &ctx)
+    void popup_menu::draw_popups(draw_ctx &ctx)
     {
         if (!_menu) return;
         _menu->draw_popups(ctx);
     }
 
-    void PopupMenu::draw(DrawCtx &ctx)
+    void popup_menu::draw(draw_ctx &ctx)
     {
         draw_button(ctx);
         draw_popups(ctx);
     }
 
-    void PopupMenu::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void popup_menu::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left || state != KeyPressState::press) return;
+        if (key != mouse_key::left || state != key_press_state::press) return;
         const auto hover_id = detail::get_context().hover_id;
         if (!is_button_hit(hover_id)) return;
-        add_render_command<detail::ClickEventTraits>(this, [this]() { set_open(!_open); });
+        add_render_command<detail::click_event_traits>(this, [this]() { set_open(!_open); });
         mark_host_refresh_request();
     }
 
-    void PopupMenu::on_focus(bool focused)
+    void popup_menu::on_focus(bool focused)
     {
         if (focused) return;
         if (is_button_hit(detail::get_context().hover_id)) return;
         if (_menu && detail::get_context().focus_id == _menu->id()) return;
-        add_render_command<detail::FocusEventTraits>(this, [this]() {
+        add_render_command<detail::focus_event_traits>(this, [this]() {
             set_open(false);
             redraw_all_commands();
         });
         mark_host_refresh_request();
     }
 
-    void PopupMenu::on_attach()
+    void popup_menu::on_attach()
     {
-        Widget::on_attach();
+        widget::on_attach();
         if (_open) attach_menu_for_popup();
     }
 
-    void PopupMenu::on_detach()
+    void popup_menu::on_detach()
     {
         detach_menu_from_popup();
-        Widget::on_detach();
+        widget::on_detach();
     }
 
     namespace
     {
-        void write_menu_items(acul::bin_stream &stream, const acul::vector<MenuBar::SerializedItem> &items)
+        void write_menu_items(acul::bin_stream &stream, const acul::vector<menu_bar::serialized_item> &items)
         {
             stream.write(static_cast<u32>(items.size()));
             for (const auto &item : items)
@@ -1983,15 +1986,15 @@ namespace auik
             }
         }
 
-        acul::vector<MenuBar::SerializedItem> read_menu_items(acul::bin_stream &stream)
+        acul::vector<menu_bar::serialized_item> read_menu_items(acul::bin_stream &stream)
         {
             u32 count = 0u;
             stream.read(count);
-            acul::vector<MenuBar::SerializedItem> out;
+            acul::vector<menu_bar::serialized_item> out;
             out.reserve(count);
             for (u32 i = 0u; i < count; ++i)
             {
-                MenuBar::SerializedItem item{};
+                menu_bar::serialized_item item{};
                 stream.read(item.id);
                 auto text = detail::read_localized_string(stream);
                 item.text = acul::move(text.text);
@@ -2015,9 +2018,9 @@ namespace auik
             return out;
         }
 
-        void write_menu_bar(acul::bin_stream &stream, umbf::Block *block)
+        void write_menu_bar(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *menu = static_cast<MenuBar *>(block);
+            auto *menu = static_cast<menu_bar *>(block);
             detail::write_widget_common_data(stream, *menu);
             const auto &root_ids = menu->element_ids();
             stream.write(static_cast<u32>(root_ids.size()));
@@ -2029,7 +2032,7 @@ namespace auik
             write_menu_items(stream, menu->serialized_items());
         }
 
-        umbf::Block *read_menu_bar(acul::bin_stream &stream)
+        umbf::block *read_menu_bar(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 root_id_count = 0u;
@@ -2040,46 +2043,46 @@ namespace auik
 
             u32 menu_style_tag = AUIK_STYLE_TAG_WINDOW_MENU_BAR;
             u32 menu_item_style_tag = AUIK_STYLE_TAG_MENU_BAR_ITEM;
-            u32 popup_depth_mode = static_cast<u32>(MenuBar::PopupDepthMode::workzone_overlay);
+            u32 popup_depth_mode = static_cast<u32>(menu_bar::popup_depth_mode::workzone_overlay);
             bool selected_enabled = false;
             stream.read(menu_style_tag).read(menu_item_style_tag).read(popup_depth_mode).read(selected_enabled);
             auto items = read_menu_items(stream);
 
-            auto *menu = acul::alloc<MenuBar>(common.id, acul::vector<StringView>{}, common.inline_size,
-                                              WidgetFlags(common.widget_flags));
+            auto *menu = acul::alloc<menu_bar>(common.id, acul::vector<string_view>{}, common.inline_size,
+                                               widget_flags(common.widget_flags));
             menu->set_menu_style_tag(menu_style_tag);
             menu->set_menu_item_style_tag(menu_item_style_tag);
-            menu->set_popup_depth_mode(static_cast<MenuBar::PopupDepthMode>(popup_depth_mode));
+            menu->set_popup_depth_mode(static_cast<enum menu_bar::popup_depth_mode>(popup_depth_mode));
             menu->set_selected_enabled(selected_enabled);
             menu->restore_serialized_items(root_ids, items);
             detail::apply_widget_common_data(menu, common);
             return menu;
         }
 
-        void write_popup_menu(acul::bin_stream &stream, umbf::Block *block)
+        void write_popup_menu(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *popup = static_cast<PopupMenu *>(block);
+            auto *popup = static_cast<popup_menu *>(block);
             detail::write_widget_common_data(stream, *popup);
-            acul::vector<Widget *> blocks;
+            acul::vector<class widget *> blocks;
             if (auto *menu = popup->menu_model()) blocks.push_back(menu);
             stream.write(blocks);
         }
 
-        umbf::Block *read_popup_menu(acul::bin_stream &stream)
+        umbf::block *read_popup_menu(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
-            acul::vector<Widget *> blocks;
+            acul::vector<class widget *> blocks;
             stream.read(blocks);
 
-            MenuBar *menu = nullptr;
+            menu_bar *menu = nullptr;
             if (!blocks.empty())
             {
-                menu = dynamic_cast<MenuBar *>(blocks[0]);
+                menu = dynamic_cast<menu_bar *>(blocks[0]);
                 if (!menu && blocks[0]) acul::release(blocks[0]);
             }
             for (size_t i = 1u; i < blocks.size(); ++i)
                 if (blocks[i]) acul::release(blocks[i]);
-            auto *popup = acul::alloc<PopupMenu>(common.id, menu, WidgetFlags(common.widget_flags), false);
+            auto *popup = acul::alloc<popup_menu>(common.id, menu, widget_flags(common.widget_flags), false);
             detail::apply_widget_common_data(popup, common);
             return popup;
         }
@@ -2087,7 +2090,7 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream menu_bar{read_menu_bar, write_menu_bar};
-        extern AUIK_EXPORT const umbf::registry::BlockStream popup_menu{read_popup_menu, write_popup_menu};
+        extern AUIK_EXPORT const umbf::registry::block_stream menu_bar{read_menu_bar, write_menu_bar};
+        extern AUIK_EXPORT const umbf::registry::block_stream popup_menu{read_popup_menu, write_popup_menu};
     } // namespace streams
 } // namespace auik

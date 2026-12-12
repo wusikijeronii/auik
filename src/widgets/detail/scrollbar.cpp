@@ -10,7 +10,7 @@ namespace auik::detail
         return v;
     }
 
-    bool Scrollbar::scroll_to_track_click(const amal::vec2 &mouse_pos)
+    bool scrollbar::scroll_to_track_click(const amal::vec2 &mouse_pos)
     {
         const f32 max_scroll_px = max_scroll();
         if (max_scroll_px <= 0.0f) return false;
@@ -33,21 +33,20 @@ namespace auik::detail
         return changed;
     }
 
-    bool Scrollbar::is_point_on_thumb(const amal::vec2 &mouse_pos) const
+    bool scrollbar::is_point_on_thumb(const amal::vec2 &mouse_pos) const
     {
         const auto &r = _thumb_rect.bounds;
         return mouse_pos.x >= r.offset.x && mouse_pos.y >= r.offset.y && mouse_pos.x < (r.offset.x + r.size.x) &&
                mouse_pos.y < (r.offset.y + r.size.y);
     }
 
-    void Scrollbar::begin_thumb_drag(const amal::vec2 &mouse_pos)
+    void scrollbar::begin_thumb_drag(const amal::vec2 &mouse_pos)
     {
-        _thumb_drag_grab_offset =
-            (_axis == amal::axis::y) ? mouse_pos.y - _thumb_rect.bounds.offset.y
-                                              : mouse_pos.x - _thumb_rect.bounds.offset.x;
+        _thumb_drag_grab_offset = (_axis == amal::axis::y) ? mouse_pos.y - _thumb_rect.bounds.offset.y
+                                                           : mouse_pos.x - _thumb_rect.bounds.offset.x;
     }
 
-    bool Scrollbar::scroll_thumb_to_mouse_pos(const amal::vec2 &mouse_pos)
+    bool scrollbar::scroll_thumb_to_mouse_pos(const amal::vec2 &mouse_pos)
     {
         const f32 max_scroll_px = max_scroll();
         if (max_scroll_px <= 0.0f) return false;
@@ -94,7 +93,7 @@ namespace auik::detail
         return changed;
     }
 
-    bool Scrollbar::scroll_thumb_by_drag_delta(const amal::vec2 &delta)
+    bool scrollbar::scroll_thumb_by_drag_delta(const amal::vec2 &delta)
     {
         const f32 max_scroll_px = max_scroll();
         if (max_scroll_px <= 0.0f) return false;
@@ -137,31 +136,31 @@ namespace auik::detail
         return changed;
     }
 
-    void Scrollbar::set_scroll_normalized(f32 value)
+    void scrollbar::set_scroll_normalized(f32 value)
     {
         if (_scroll->scroll_to(amal::clamp(value, 0.0f, 1.0f) * max_scroll(), _axis)) update_thumb_rect();
     }
 
-    void Scrollbar::set_scroll_offset(f32 offset_px)
+    void scrollbar::set_scroll_offset(f32 offset_px)
     {
         _scroll->scroll_to(offset_px, _axis);
         update_thumb_rect();
     }
 
-    bool Scrollbar::scroll_by_pixels(f32 delta_px)
+    bool scrollbar::scroll_by_pixels(f32 delta_px)
     {
         const bool changed = _scroll->scroll_by(delta_px, _axis);
         if (changed) update_thumb_rect();
         return changed;
     }
 
-    amal::vec4 Scrollbar::get_track_margin() const
+    amal::vec4 scrollbar::get_track_margin() const
     {
         auto *theme = get_theme();
         return axis_reverse_offsets(theme->get_style(_track_style.id).margin(), _axis);
     }
 
-    f32 Scrollbar::get_min_track_thickness() const
+    f32 scrollbar::get_min_track_thickness() const
     {
         auto *theme = get_theme();
         const auto &track_style = theme->get_style(_track_style.id);
@@ -180,7 +179,7 @@ namespace auik::detail
         return amal::max(desired_thumb_h + track_padding.y + track_padding.w + thumb_margin.y + thumb_margin.w, 1.0f);
     }
 
-    void Scrollbar::configure(const amal::vec2 &track_pos, const amal::vec2 &track_size, f32 content_size,
+    void scrollbar::configure(const amal::vec2 &track_pos, const amal::vec2 &track_size, f32 content_size,
                               f32 view_size)
     {
         _scroll->set_metrics(content_size, view_size, _axis);
@@ -189,7 +188,7 @@ namespace auik::detail
         update_thumb_rect();
     }
 
-    void Scrollbar::update_thumb_rect()
+    void scrollbar::update_thumb_rect()
     {
         auto *theme = get_theme();
         const auto &track_style = theme->get_style(_track_style.id);
@@ -250,13 +249,13 @@ namespace auik::detail
                               thumb_w, thumb_h};
     }
 
-    StyleUpdateFlags Scrollbar::update_style()
+    style_update_flags scrollbar::update_style()
     {
-        const u32 parent_id = parent() ? parent()->get_rect().id.widget_id : 0u;
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        const u32 parent_id = parent() ? parent()->rect().id.widget_id : 0u;
+        style_update_flags out = style_update_flags::none;
         const auto transition = detail::get_widget_style_selector_transition(parent_id);
-        StyleState track_state = StyleState::normal;
-        StyleState thumb_state = StyleState::normal;
+        enum style_state track_state = style_state::normal;
+        enum style_state thumb_state = style_state::normal;
         if (transition.current_id.tag_id == _rect.id.tag_id) track_state = transition.current_state;
         else if (transition.current_id.tag_id == _thumb_rect.id.tag_id) thumb_state = transition.current_state;
         out |= resolve_style_selector(_track_style, _rect.id.tag_id, parent_id, track_state);
@@ -264,65 +263,67 @@ namespace auik::detail
         return out;
     }
 
-    void Scrollbar::translate(const amal::vec2 &delta)
+    void scrollbar::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         _thumb_rect.bounds.offset += delta;
     }
 
-    void Scrollbar::rebuild_clip_rects()
+    void scrollbar::rebuild_clip_rects()
     {
         set_clip_id(parent()->clip_id());
         _thumb_rect.clip_id = clip_id();
-        DrawDataID *hit_ids[] = {&_track_draw_id, &_thumb_draw_id};
+        draw_data_id *hit_ids[] = {&_track_draw_id, &_thumb_draw_id};
         invalidate_hit_rect_batch(hit_ids, 2);
     }
 
-    void Scrollbar::back_hit_depth()
+    void scrollbar::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _thumb_rect.hit_depth = get_root_depth_zone_range(DepthZone::background).x;
-        get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::back_hit_depth();
+        _thumb_rect.hit_depth = get_root_depth_zone_range(depth_zone::background).x;
+        get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void Scrollbar::restore_hit_depth()
+    void scrollbar::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _thumb_rect.hit_depth = _thumb_rect.depth;
-        get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        get_context().dirty_flags |= dirty_flags::hit_rect_update;
     }
 
-    void Scrollbar::draw(DrawCtx &ctx)
+    void scrollbar::draw(draw_ctx &ctx)
     {
-        if (!(widget_flags & WidgetFlagBits::visible)) return;
+        if (!(widget_flags & widget_flags::visible)) return;
         auto *theme = get_theme();
         auto *quads_stream = get_primary_quads_stream();
 
-        // Popup content can be rebound to its public owner's hit ID after this
-        // scrollbar was constructed. Keep both hit zones routed to that owner.
-        const u32 hit_owner = parent()->get_rect().id.widget_id;
+        // popup content can be rebound to its public owner's hit ID after this
+        // scrollbar was constructed. keep both hit zones routed to that owner.
+        const u32 hit_owner = parent()->rect().id.widget_id;
         _rect.id.widget_id = hit_owner;
         _thumb_rect.id.widget_id = hit_owner;
-        QuadsInstanceData track{};
+        quads_instance_data track{};
         track.rect = bounds();
-        track.z_order = get_z_order();
-        const bool track_visible = fill_quads_instance_by_style(theme->get_style(_track_style.id), clip_id(), track);
-        emit_quads_instance(ctx, quads_stream, _track_draw_id, track, get_rect(), track_visible, can_emit_hit(ctx));
+        track.z_order = z_order();
+        const bool track_visible =
+            fill_quads_instance_by_style(theme->get_style(_track_style.id), clip_id(), track);
+        emit_quads_instance(ctx, quads_stream, _track_draw_id, track, rect(), track_visible, can_emit_hit(ctx));
 
-        QuadsInstanceData thumb{};
+        quads_instance_data thumb{};
         thumb.rect = _thumb_rect.bounds;
         thumb.z_order = next_depth(depth_range());
         _thumb_rect.depth = thumb.z_order;
         _thumb_rect.hit_depth = _thumb_rect.depth;
         _thumb_rect.clip_id = clip_id();
-        const bool thumb_visible = fill_quads_instance_by_style(theme->get_style(_thumb_style.id), clip_id(), thumb);
+        const bool thumb_visible =
+            fill_quads_instance_by_style(theme->get_style(_thumb_style.id), clip_id(), thumb);
         emit_quads_instance(ctx, quads_stream, _thumb_draw_id, thumb, _thumb_rect, thumb_visible, can_emit_hit(ctx));
     }
 
-    bool Scrollbar::has_draw_record() const
+    bool scrollbar::has_draw_record() const
     {
-        if (!is_visible()) return true;
+        if (!visible()) return true;
         return _track_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID &&
                _thumb_draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID;
     }

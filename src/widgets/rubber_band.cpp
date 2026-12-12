@@ -1,15 +1,16 @@
 #include <auik/auik.hpp>
+#include <auik/detail/depth.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/rubber_band.hpp>
 
 namespace auik
 {
-    RubberBand::RubberBand(u32 id, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::drag, {{0.0f, 0.0f}, {0.0f, 0.0f}}, AUIK_TAG_RUBBER_BAND)
+    rubber_band::rubber_band(u32 id, struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::drag, {{0.0f, 0.0f}, {0.0f, 0.0f}}, AUIK_TAG_RUBBER_BAND)
     {
     }
 
-    amal::rect RubberBand::make_rect_from_points(const amal::vec2 &a, const amal::vec2 &b)
+    amal::rect rubber_band::make_rect_from_points(const amal::vec2 &a, const amal::vec2 &b)
     {
         const f32 left = amal::min(a.x, b.x);
         const f32 top = amal::min(a.y, b.y);
@@ -33,17 +34,17 @@ namespace auik
 
     static amal::rect rect_from_vec4(const amal::vec4 &rect) { return {{rect.x, rect.y}, {rect.z, rect.w}}; }
 
-    void RubberBand::filter_elements(RubberBandSearch &search) const
+    void rubber_band::filter_elements(rubber_band_search &search) const
     {
         if (!search.widgets || search.count == 0) return;
 
-        auto matches = [](const amal::rect &selection, const amal::rect &item, RubberBandMatchMode mode) {
+        auto matches = [](const amal::rect &selection, const amal::rect &item, rubber_band_match_mode mode) {
             if (amal::is_rect_empty(item)) return false;
             switch (mode)
             {
-                case RubberBandMatchMode::contains:
+                case rubber_band_match_mode::contains:
                     return amal::is_rect_contains(selection, item);
-                case RubberBandMatchMode::overlap:
+                case rubber_band_match_mode::overlap:
                 default:
                     return amal::is_rects_overlap(selection, item);
             }
@@ -52,29 +53,29 @@ namespace auik
         u32 write = 0;
         for (u32 read = 0; read < search.count; ++read)
         {
-            Widget *widget = search.widgets[read];
-            if (!widget || !widget->is_visible()) continue;
+            widget *widget = search.widgets[read];
+            if (!widget || !widget->visible()) continue;
             if (!matches(search.rect, widget->bounds(), search.mode)) continue;
             search.widgets[write++] = widget;
         }
         search.count = write;
     }
 
-    StyleUpdateFlags RubberBand::update_style()
+    style_update_flags rubber_band::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
         return resolve_style_selector(_style, id(), parent_id, style_state());
     }
 
-    void RubberBand::update_layout_min_size_force() { set_required_size({0.0f, 0.0f}); }
+    void rubber_band::update_layout_min_size_force() { set_required_size({0.0f, 0.0f}); }
 
-    void RubberBand::update_layout(bool min_size_known)
+    void rubber_band::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
         if (parent())
         {
-            const amal::vec4 parent_content = parent()->get_content_clip_rect();
+            const amal::vec4 parent_content = parent()->content_clip_rect();
             const amal::rect overlay_rect = {{parent_content.x, parent_content.y},
                                              {parent_content.z, parent_content.w}};
             set_position(overlay_rect.offset);
@@ -82,55 +83,55 @@ namespace auik
             set_clip_id(parent()->content_clip_id());
         }
 
-        Widget::update_layout(true);
+        widget::update_layout(true);
     }
 
-    void RubberBand::translate(const amal::vec2 &delta)
+    void rubber_band::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
+        widget::translate(delta);
         _start += delta;
         _end += delta;
         _selection_rect.offset += delta;
     }
 
-    void RubberBand::rebuild_clip_rects()
+    void rubber_band::rebuild_clip_rects()
     {
         if (parent()) set_clip_id(parent()->content_clip_id());
         invalidate_hit_rect(_draw_id);
     }
 
-    void RubberBand::reset_draw_records()
+    void rubber_band::reset_draw_records()
     {
-        Widget::reset_draw_records();
+        widget::reset_draw_records();
         _draw_id = {};
     }
 
-    void RubberBand::update_depth(const amal::vec2 &depth_range)
+    void rubber_band::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        _rect.depth = next_depth(this->depth_range());
+        widget::update_depth(depth_range);
+        _rect.depth = detail::next_depth(this->depth_range());
         _rect.hit_depth = _rect.depth;
     }
 
-    void RubberBand::back_hit_depth()
+    void rubber_band::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _rect.hit_depth = rect().hit_depth;
     }
 
-    void RubberBand::restore_hit_depth()
+    void rubber_band::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _rect.hit_depth = _rect.depth;
     }
 
-    void RubberBand::draw(DrawCtx &ctx)
+    void rubber_band::draw(draw_ctx &ctx)
     {
         auto *quads_stream = get_overlay_quads_stream();
-        QuadsInstanceData data{};
+        quads_instance_data data{};
         data.rect = _active ? _selection_rect : amal::rect{};
-        data.z_order = get_z_order();
+        data.z_order = z_order();
 
         const bool visible = _active && !amal::is_rect_empty(_selection_rect) &&
                              fill_quads_instance_by_style(get_theme()->get_style(_style.id), clip_id(), data);
@@ -143,13 +144,13 @@ namespace auik
             data.mask = static_cast<u32>(clip_id());
         }
 
-        emit_context_draw(ctx, quads_stream, _draw_id, &data, get_rect(), false);
+        emit_context_draw(ctx, quads_stream, _draw_id, &data, rect(), false);
     }
 
-    void RubberBand::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void rubber_band::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             set_visible();
             sync_widget_flags();
@@ -162,7 +163,7 @@ namespace auik
             return;
         }
 
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
             if (!_active) return;
             _end = get_mouse_pos();
@@ -182,12 +183,12 @@ namespace auik
         redraw_band();
     }
 
-    void RubberBand::update_selection_rect()
+    void rubber_band::update_selection_rect()
     {
         amal::rect clip_bounds = bounds();
         if (parent())
         {
-            const amal::vec4 parent_content = parent()->get_content_clip_rect();
+            const amal::vec4 parent_content = parent()->content_clip_rect();
             clip_bounds = rect_from_vec4(parent_content);
             set_position(clip_bounds.offset);
             set_layout_size(clip_bounds.size);
@@ -196,31 +197,35 @@ namespace auik
         _selection_rect = clamp_rect_to_rect(make_rect_from_points(_start, _end), clip_bounds);
     }
 
-    void RubberBand::redraw_band()
+    void rubber_band::redraw_band()
     {
-        redraw_external(has_draw_record(), DrawReasonBits::external | DrawReasonBits::transient);
+        redraw_external(has_draw_record(), draw_reason_flags::external | draw_reason_flags::transient);
         mark_host_refresh_request();
     }
 
     namespace
     {
-        void write_rubber_band(acul::bin_stream &stream, umbf::Block *block)
+        void write_rubber_band(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<RubberBand *>(block);
-            stream.write(widget->id()).write(static_cast<u32>(widget->widget_flags));
+            auto *widget = static_cast<rubber_band *>(block);
+            stream.write(widget->id())
+                .write(static_cast<u16>(widget->widget_flags))
+                .write(static_cast<u16>(widget->forward_to_parent));
         }
 
-        umbf::Block *read_rubber_band(acul::bin_stream &stream)
+        umbf::block *read_rubber_band(acul::bin_stream &stream)
         {
             u32 id = 0u;
-            u32 widget_flags = 0u;
-            stream.read(id).read(widget_flags);
-            return acul::alloc<RubberBand>(id, WidgetFlags(widget_flags));
+            u16 flags = 0u, forward = 0u;
+            stream.read(id).read(flags).read(forward);
+            auto *widget = acul::alloc<rubber_band>(id, widget_flags(flags));
+            widget->forward_to_parent = event_flags(forward);
+            return widget;
         }
     } // namespace
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream rubber_band{read_rubber_band, write_rubber_band};
+        extern AUIK_EXPORT const umbf::registry::block_stream rubber_band{read_rubber_band, write_rubber_band};
     } // namespace streams
 } // namespace auik

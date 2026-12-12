@@ -4,11 +4,11 @@
 
 namespace auik::detail
 {
-    struct GradientRectVertexData
+    struct gradient_rect_vertex_data
     {
-        acul::vector<VertexStreamVertex> vertices;
-        acul::vector<VertexStreamIndex> indices;
-        VertexStreamBatchData batch{};
+        acul::vector<vertex_stream_vertex> vertices;
+        acul::vector<vertex_stream_index> indices;
+        vertex_stream_batch_data batch{};
         bool offset_dirty = false;
 
         void clear()
@@ -54,7 +54,7 @@ namespace auik::detail
                 a.w + (b.w - a.w) * local_t};
     }
 
-    bool build_gradient_rect_vertex_data(GradientRectVertexData &vertex_data, const amal::rect &rect, f32 z_order,
+    bool build_gradient_rect_vertex_data(gradient_rect_vertex_data &vertex_data, const amal::rect &rect, f32 z_order,
                                          u16 clip_id, const amal::vec4 *colors, u32 color_count, f32 rounding = 0.0f,
                                          u32 corner_mask = 0xFu, f32 fringe_width = 1.0f);
 } // namespace auik::detail

@@ -10,19 +10,19 @@
 
 namespace auik
 {
-    struct TextboxEditData;
+    struct textbox_edit_data;
 
-    class Textbox : public Widget, public umbf::Block
+    class textbox : public widget, public umbf::block
     {
     public:
-        TextFlags text_flags = TextFlagBits::none;
+        struct text_flags text_flags = text_flags::none;
 
-        AUIK_EXPORT Textbox(u32 id, const acul::string &value, amal::vec2 inline_size, WidgetFlags flags,
-                            u32 style_tag_id, TextFlags text_flags = TextFlagBits::none, StringView placeholder = {},
-                            TextWrapMode text_wrap = TextWrapMode::none);
-        AUIK_EXPORT ~Textbox() override;
+        AUIK_EXPORT textbox(u32 id, const acul::string &value, amal::vec2 inline_size, struct widget_flags flags,
+                            u32 style_tag_id, struct text_flags text_flags = text_flags::none,
+                            string_view placeholder = {}, enum text_wrap_mode text_wrap = text_wrap_mode::none);
+        AUIK_EXPORT ~textbox() override;
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         bool update_locale() override
         {
             bool changed = _text.update_locale();
@@ -38,32 +38,32 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT void on_scroll(const amal::vec2 &delta) override;
         AUIK_EXPORT void on_focus(bool focused) override;
-        AUIK_EXPORT void on_hover(HoverState state) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
-        AUIK_EXPORT void on_key(Key key, KeyPressState state, KeyMode mods) override;
+        AUIK_EXPORT void on_hover(hover_state state) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
+        AUIK_EXPORT void on_key(key key, key_press_state state, key_mode mods) override;
         AUIK_EXPORT void on_char_input(u32 char_code, u32 count) override;
         AUIK_EXPORT void sync_widget_flags() override;
         u32 signature() const noexcept override { return AUIK_TAG_TEXTBOX; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
         const acul::string &value() const { return _value; }
         void set_value(const acul::string &value) { _value = value; }
         AUIK_EXPORT void sync_value();
 
         AUIK_EXPORT void commit_model_value();
-        ModelBinding *model_binding() const { return _model_binding; }
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
+        struct model_binding *model_binding() const { return _model_binding; }
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
 
         const inline acul::string &placeholder() const
         {
             static const acul::string empty;
-            return _placeholder ? _placeholder->text() : empty;
+            return _placeholder ? _placeholder->str() : empty;
         }
-        bool is_translated_placeholder() const { return _placeholder && _placeholder->is_translated_text(); }
+        bool translated_placeholder() const { return _placeholder && _placeholder->translated_text(); }
         const char *placeholder_literal() const
         {
             return _placeholder ? _placeholder->translated_text_literal() : nullptr;
@@ -72,10 +72,13 @@ namespace auik
         inline void set_style_tag(u32 tag_id)
         {
             if (_style.tag_id == tag_id) return;
-            _style = {Theme::STYLE_ID_INVALID, tag_id};
+            _style = {theme::STYLE_ID_INVALID, tag_id};
         }
         u32 style_tag() const { return _style.tag_id; }
-        TextWrapMode text_wrap() const { return _text.multiline() ? TextWrapMode::word : TextWrapMode::none; }
+        enum text_wrap_mode text_wrap() const
+        {
+            return _text.multiline() ? text_wrap_mode::word : text_wrap_mode::none;
+        }
 
     protected:
         inline bool show_placeholder() const
@@ -83,7 +86,7 @@ namespace auik
             return detail::get_context().focus_id != id() && value().empty() && _placeholder;
         }
 
-        inline void apply_render_update(bool layout_dirty, DrawReasonFlags reason = DrawReasonBits::external)
+        inline void apply_render_update(bool layout_dirty, draw_reason_flags reason = draw_reason_flags::external)
         {
             if (layout_dirty)
             {
@@ -91,8 +94,8 @@ namespace auik
                 {
                     parent()->update_layout(false);
                     rebuild_selection_rect_cache();
-                    parent()->update_draw_commands(DrawReasonBits::layout);
-                    detail::get_context().dirty_flags |= DirtyFlagBits::redraw;
+                    parent()->update_draw_commands(draw_reason_flags::layout);
+                    detail::get_context().dirty_flags |= dirty_flags::redraw;
                     update_transient_draw_commands();
                     return;
                 }
@@ -103,7 +106,7 @@ namespace auik
                     if (update_content_scroll_y_for_cursor() && old_scroll_y != _scroll.content_offset.y)
                         update_layout_from_current_bounds(true);
                     rebuild_selection_rect_cache();
-                    redraw_external(_bg.render_id != AUIK_INVALID_DRAW_DATA_ID, DrawReasonBits::layout);
+                    redraw_external(_bg.render_id != AUIK_INVALID_DRAW_DATA_ID, draw_reason_flags::layout);
                     update_transient_draw_commands();
                     return;
                 }
@@ -118,7 +121,7 @@ namespace auik
                 refresh_placeholder_layout();
                 detail::unmark_layout_dirty();
                 rebuild_selection_rect_cache();
-                reason |= DrawReasonBits::layout;
+                reason |= draw_reason_flags::layout;
             }
             else
             {
@@ -141,7 +144,7 @@ namespace auik
             schedule_caret_blink();
         }
 
-        AUIK_EXPORT detail::TextEditString make_text_edit_string();
+        AUIK_EXPORT detail::text_edit_string make_text_edit_string();
         AUIK_EXPORT int cursor_from_point(const amal::vec2 &point) const;
         AUIK_EXPORT amal::vec2 cursor_screen_pos(int cursor) const;
         AUIK_EXPORT int cursor_from_line_x(u32 line_index, f32 x) const;
@@ -154,15 +157,15 @@ namespace auik
         u16 text_content_clip_id() const { return _content_clip_id != 0xFFFFu ? _content_clip_id : clip_id(); }
         AUIK_EXPORT void update_text_content_clip_rect();
         AUIK_EXPORT void rebuild_selection_rect_cache();
-        AUIK_EXPORT void draw_background(DrawCtx &ctx, DrawStream *quads_stream);
-        AUIK_EXPORT void draw_selection(DrawCtx &ctx, DrawStream *quads_stream, f32 selection_z);
-        AUIK_EXPORT virtual void draw_text_content(DrawCtx &ctx);
+        AUIK_EXPORT void draw_background(draw_ctx &ctx, draw_stream *quads_stream);
+        AUIK_EXPORT void draw_selection(draw_ctx &ctx, draw_stream *quads_stream, f32 selection_z);
+        AUIK_EXPORT virtual void draw_text_content(draw_ctx &ctx);
         virtual amal::vec2 text_horizontal_insets() { return {}; }
         AUIK_EXPORT f32 text_baseline() const;
-        AUIK_EXPORT void draw_password_content(DrawCtx &ctx);
-        AUIK_EXPORT void draw_scrollbar(DrawCtx &ctx);
-        AUIK_EXPORT void draw_caret(DrawCtx &ctx);
-        AUIK_EXPORT void draw_selection_drag_icon(DrawCtx &ctx, f32 selection_z);
+        AUIK_EXPORT void draw_password_content(draw_ctx &ctx);
+        AUIK_EXPORT void draw_scrollbar(draw_ctx &ctx);
+        AUIK_EXPORT void draw_caret(draw_ctx &ctx);
+        AUIK_EXPORT void draw_selection_drag_icon(draw_ctx &ctx, f32 selection_z);
         AUIK_EXPORT u32 line_index_from_cursor(int cursor) const;
         AUIK_EXPORT u32 line_index_from_cursor(int cursor, bool cursor_at_end_of_line) const;
         AUIK_EXPORT void refresh_text_layout_for_editing();
@@ -186,7 +189,7 @@ namespace auik
         virtual bool should_resize_to_content() const { return false; }
         virtual bool has_internal_scrollbar() const { return false; }
         virtual bool should_draw_caret() const { return true; }
-        bool is_password() const { return text_flags & TextFlagBits::password; }
+        bool is_password() const { return text_flags & text_flags::password; }
         AUIK_EXPORT void sync_text_presentation();
         AUIK_EXPORT void reset_caret_blink();
         AUIK_EXPORT void schedule_caret_blink();
@@ -199,37 +202,36 @@ namespace auik
         AUIK_EXPORT void on_disabled_changed(bool disabled) override;
 
         acul::string _value;
-        ModelBinding *_model_binding = nullptr;
-        EText _text;
-        Text *_placeholder = nullptr;
-        TextboxEditData *_edit = nullptr;
-        detail::TextEditState _edit_state{};
-        DrawDataID _bg{};
-        StyleSelector _style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TEXTBOX};
+        struct model_binding *_model_binding = nullptr;
+        etext _text;
+        text *_placeholder = nullptr;
+        textbox_edit_data *_edit = nullptr;
+        detail::text_edit_state _edit_state{};
+        draw_data_id _bg{};
+        style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TEXTBOX};
         amal::vec2 _content_pos{0.0f, 0.0f};
         amal::vec2 _content_size{0.0f, 0.0f};
         u16 _content_clip_id = 0xFFFFu;
-        detail::Scrollbar *_scrollbar_y = nullptr;
-        detail::Scrollbar *_drag_scrollbar = nullptr;
-        ScrollData _scroll{};
+        detail::scrollbar *_scrollbar_y = nullptr;
+        detail::scrollbar *_drag_scrollbar = nullptr;
+        scroll_data _scroll{};
 
     private:
         static int edit_string_len(void *user_data);
-        static detail::TextEditChar edit_get_char(void *user_data, int char_idx);
-        static bool edit_insert_chars(void *user_data, int pos, const detail::TextEditChar *text, int text_len);
+        static int edit_get_char(void *user_data, int char_idx);
+        static bool edit_insert_chars(void *user_data, int pos, const int *text, int text_len);
         static void edit_delete_chars(void *user_data, int pos, int count);
-        static bool edit_replace_chars(void *user_data, int pos, int delete_count, const detail::TextEditChar *text,
-                                       int text_len);
+        static bool edit_replace_chars(void *user_data, int pos, int delete_count, const int *text, int text_len);
         static int edit_next_char_index(void *user_data, int idx);
         static int edit_prev_char_index(void *user_data, int idx);
     };
 
-    class MultilineTextbox final : public Textbox
+    class multiline_textbox final : public textbox
     {
     public:
-        AUIK_EXPORT MultilineTextbox(u32 id, const acul::string &value, amal::vec2 inline_size,
-                                     bool can_expand_to_content, WidgetFlags flags,
-                                     TextFlags text_flags = TextFlagBits::none, StringView placeholder = {});
+        AUIK_EXPORT multiline_textbox(u32 id, const acul::string &value, amal::vec2 inline_size,
+                                      bool can_expand_to_content, struct widget_flags flags,
+                                      struct text_flags text_flags = text_flags::none, string_view placeholder = {});
 
         bool can_expand_to_content() const { return _can_expand_to_content; }
         AUIK_EXPORT void set_can_expand_to_content(bool value);
@@ -246,61 +248,59 @@ namespace auik
         bool _can_expand_to_content = false;
     };
 
-    inline Textbox *make_textbox(u32 id, const acul::string &value, const acul::string &placeholder = {},
-                                 TextFlags text_flags = TextFlagBits::none, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    inline textbox *make_textbox(u32 id, const acul::string &value, const acul::string &placeholder = {},
+                                 struct text_flags text_flags = text_flags::none, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        return acul::alloc<Textbox>(id, value, inline_size,
-                                    WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                        WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable,
+        return acul::alloc<textbox>(id, value, inline_size,
+                                    widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot |
+                                        widget_flags::hittable,
                                     AUIK_STYLE_TAG_TEXTBOX, text_flags, placeholder);
     }
 
-    inline Textbox *make_textbox(u32 id, const acul::string &value, f32 width,
-                                 TextFlags text_flags = TextFlagBits::none, const acul::string &placeholder = {})
+    inline textbox *make_textbox(u32 id, const acul::string &value, f32 width, struct text_flags text_flags = text_flags::none,
+                                 const acul::string &placeholder = {})
     {
         return make_textbox(id, value, placeholder, text_flags, {width, AUIK_SIZE_Y_INHERIT});
     }
 
-    // Style-width multiline input. height is the minimum/control height; when can_expand_to_content is true the widget
+    // style-width multiline input. height is the minimum/control height; when can_expand_to_content is true the widget
     // grows vertically to fit text, otherwise overflowing text is clipped and can be scrolled internally.
-    inline MultilineTextbox *make_multiline_textbox(u32 id, const acul::string &value, f32 height = 96.0f,
-                                                    bool can_expand_to_content = false,
-                                                    TextFlags text_flags = TextFlagBits::none,
-                                                    const acul::string &placeholder = {})
+    inline multiline_textbox *make_multiline_textbox(u32 id, const acul::string &value, f32 height = 96.0f,
+                                                     bool can_expand_to_content = false,
+                                                     struct text_flags text_flags = text_flags::none,
+                                                     const acul::string &placeholder = {})
     {
-        return acul::alloc<MultilineTextbox>(id, value, amal::vec2{AUIK_SIZE_X_INHERIT, height}, can_expand_to_content,
-                                             WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                                 WidgetFlagBits::cache_snapshot,
-                                             text_flags, placeholder);
+        return acul::alloc<multiline_textbox>(
+            id, value, amal::vec2{AUIK_SIZE_X_INHERIT, height}, can_expand_to_content,
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot, text_flags, placeholder);
     }
 
-    inline MultilineTextbox *make_multiline_textbox(u32 id, const acul::string &value, amal::vec2 size,
-                                                    bool can_expand_to_content = false,
-                                                    TextFlags text_flags = TextFlagBits::none,
-                                                    const acul::string &placeholder = {})
+    inline multiline_textbox *make_multiline_textbox(u32 id, const acul::string &value, amal::vec2 size,
+                                                     bool can_expand_to_content = false,
+                                                     struct text_flags text_flags = text_flags::none,
+                                                     const acul::string &placeholder = {})
     {
-        return acul::alloc<MultilineTextbox>(id, value, size, can_expand_to_content,
-                                             WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                                 WidgetFlagBits::cache_snapshot,
-                                             text_flags, placeholder);
+        return acul::alloc<multiline_textbox>(
+            id, value, size, can_expand_to_content,
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot, text_flags, placeholder);
     }
 
-    inline MultilineTextbox *make_multiline_textbox(u32 id, const acul::string &value, amal::vec2 size,
-                                                    TextFlags text_flags, const acul::string &placeholder = {})
+    inline multiline_textbox *make_multiline_textbox(u32 id, const acul::string &value, amal::vec2 size,
+                                                     struct text_flags text_flags, const acul::string &placeholder = {})
     {
         return make_multiline_textbox(id, value, size, false, text_flags, placeholder);
     }
 
-    inline MultilineTextbox *make_multiline_textbox(u32 id, const acul::string &value, bool can_expand_to_content,
-                                                    TextFlags text_flags = TextFlagBits::none,
-                                                    const acul::string &placeholder = {})
+    inline multiline_textbox *make_multiline_textbox(u32 id, const acul::string &value, bool can_expand_to_content,
+                                                     struct text_flags text_flags = text_flags::none,
+                                                     const acul::string &placeholder = {})
     {
         return make_multiline_textbox(id, value, 96.0f, can_expand_to_content, text_flags, placeholder);
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream textbox;
-        extern AUIK_EXPORT const umbf::registry::BlockStream multiline_textbox;
+        extern AUIK_EXPORT const umbf::registry::block_stream textbox;
+        extern AUIK_EXPORT const umbf::registry::block_stream multiline_textbox;
     } // namespace streams
 } // namespace auik

@@ -1,6 +1,6 @@
+#include <acul/assert.hpp>
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
-#include <acul/assert.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/widgets/slider.hpp>
 #include "../core/session_stream_utils.hpp"
@@ -11,8 +11,8 @@ namespace auik
 {
     namespace detail
     {
-        static inline void fill_border_only_instance(const Style &style, const amal::rect &rect, f32 z_order,
-                                                     u16 clip_id, QuadsInstanceData &data)
+        static inline void fill_border_only_instance(const class style &style, const amal::rect &rect, f32 z_order,
+                                                     u16 clip_id, quads_instance_data &data)
         {
             data.rect = rect;
             data.background_color = pack_rgba8(0, 0, 0, 0);
@@ -26,7 +26,7 @@ namespace auik
             data.mask = static_cast<u32>(clip_id) | ((style.corner_mask() & 0xFu) << 16u) | (flags << 20u);
         }
 
-        static inline amal::rect resolve_slider_track_rect(const amal::rect &bounds, const Style &track_style,
+        static inline amal::rect resolve_slider_track_rect(const amal::rect &bounds, const style &track_style,
                                                            amal::axis axis)
         {
             const amal::vec4 track_padding = track_style.padding();
@@ -52,9 +52,9 @@ namespace auik
             return out;
         }
 
-        static inline void fill_gradient_grab_instance(const Style &style, const amal::rect &rect, f32 z_order,
+        static inline void fill_gradient_grab_instance(const class style &style, const amal::rect &rect, f32 z_order,
                                                        u16 clip_id, u32 background_color, f32 border_thickness,
-                                                       QuadsInstanceData &data)
+                                                       quads_instance_data &data)
         {
             data.rect = rect;
             data.z_order = z_order;
@@ -75,31 +75,31 @@ namespace auik
             return center_x;
         }
 
-        static inline StyleState resolve_grab_visual_state(StyleState state)
+        static inline style_state resolve_grab_visual_state(enum style_state state)
         {
-            return state == StyleState::active ? StyleState::active : StyleState::normal;
+            return state == style_state::active ? style_state::active : style_state::normal;
         }
 
-        static inline StyleUpdateFlags resolve_style_and_mark_redraw(StyleSelector &selector, u32 self_id,
-                                                                     u32 parent_id, StyleState state,
-                                                                     bool &redraw_changed)
+        static inline style_update_flags resolve_style_and_mark_redraw(style_selector &selector, u32 self_id,
+                                                                       u32 parent_id, enum style_state state,
+                                                                       bool &redraw_changed)
         {
             const auto flags = resolve_style_selector(selector, self_id, parent_id, state);
-            if (flags & StyleUpdateFlagBits::redraw) redraw_changed = true;
+            if (flags & style_update_flags::redraw) redraw_changed = true;
             return flags;
         }
 
-        static inline StyleUpdateFlags resolve_selector_style_and_mark_redraw(StyleSelector &selector, u32 self_id,
-                                                                              u32 parent_id, StyleState state,
-                                                                              bool &redraw_changed)
+        static inline style_update_flags resolve_selector_style_and_mark_redraw(style_selector &selector, u32 self_id,
+                                                                                u32 parent_id, enum style_state state,
+                                                                                bool &redraw_changed)
         {
             const auto flags = resolve_style_selector(selector, self_id, parent_id, state);
-            if (flags == StyleUpdateFlagBits::none) return StyleUpdateFlagBits::none;
+            if (flags == style_update_flags::none) return style_update_flags::none;
             redraw_changed = true;
-            return StyleUpdateFlagBits::redraw;
+            return style_update_flags::redraw;
         }
 
-        static inline bool is_slider_grab_hit(const ElementID &id, u32 widget_id, u32 tag_id)
+        static inline bool is_slider_grab_hit(const element_id &id, u32 widget_id, u32 tag_id)
         {
             return id.widget_id == widget_id && id.tag_id == tag_id;
         }
@@ -111,7 +111,7 @@ namespace auik
             return mouse_pos.x - (grab_rect.offset.x + grab_rect.size.x * 0.5f);
         }
 
-        static inline amal::rect resolve_slider_grab_rect(const Style &style, f32 center_x, f32 center_y,
+        static inline amal::rect resolve_slider_grab_rect(const class style &style, f32 center_x, f32 center_y,
                                                           const amal::vec2 &visual_size)
         {
             const amal::vec4 margin = style.margin();
@@ -120,13 +120,13 @@ namespace auik
                     visual_size};
         }
 
-        static inline f32 resolve_slider_grab_outer_half_width(const Style &style, f32 visual_width)
+        static inline f32 resolve_slider_grab_outer_half_width(const class style &style, f32 visual_width)
         {
             const amal::vec4 margin = style.margin();
             return (visual_width + margin.x + margin.z) * 0.5f;
         }
 
-        static inline f32 resolve_slider_grab_outer_half_height(const Style &style, f32 visual_height)
+        static inline f32 resolve_slider_grab_outer_half_height(const class style &style, f32 visual_height)
         {
             const amal::vec4 margin = style.margin();
             return (visual_height + margin.y + margin.w) * 0.5f;
@@ -148,7 +148,7 @@ namespace auik
             return amal::clamp((mouse_x - track_rect.offset.x) / width, 0.0f, 1.0f);
         }
 
-        static inline amal::rect resolve_slider_grab_rect(const amal::rect &track_rect, const Style &grab_style,
+        static inline amal::rect resolve_slider_grab_rect(const amal::rect &track_rect, const style &grab_style,
                                                           f32 factor, const amal::vec2 &visual_size, amal::axis axis)
         {
             if (axis == amal::axis::y)
@@ -175,19 +175,19 @@ namespace auik
             return resolve_slider_grab_rect(grab_style, center_x, center_y, visual_size);
         }
 
-        static inline f32 resolve_slider_track_hit_depth(const amal::vec2 &widget_depth_range)
+        static inline f32 resolve_slider_track_hit_depth(const amal::vec2 &widdepth_range)
         {
-            const amal::vec2 work_range = depth_work_range(widget_depth_range);
+            const amal::vec2 work_range = depth_work_range(widdepth_range);
             return depth_background_range(work_range).x;
         }
 
-        static inline bool has_any_track_record(const SliderTrackVisual &visual)
+        static inline bool has_any_track_record(const slider_track_visual &visual)
         {
             return has_render_record(visual.background_draw_id) || has_render_record(visual.fill_draw_id) ||
                    has_render_record(visual.border_draw_id);
         }
 
-        static inline void reset_track_draw_records(SliderTrackVisual &visual)
+        static inline void reset_track_draw_records(slider_track_visual &visual)
         {
             visual.background_draw_id = {};
             visual.fill_draw_id = {};
@@ -200,13 +200,13 @@ namespace auik
                                          : amal::vec2{length, AUIK_SIZE_Y_MIN_FIT};
         }
 
-        static inline amal::vec2 resolve_slider_min_body_size(const Widget &widget, const Style &track_style,
+        static inline amal::vec2 resolve_slider_min_body_size(const widget &widget, const style &track_style,
                                                               amal::axis axis)
         {
             const amal::vec4 margin = track_style.margin();
             const amal::vec4 padding = track_style.padding();
-            amal::vec2 min_size = {is_size_concrete(widget.style_size().x) ? widget.style_size().x : 0.0f,
-                                   is_size_concrete(widget.style_size().y) ? widget.style_size().y : 0.0f};
+            amal::vec2 min_size = {size_concrete(widget.style_size().x) ? widget.style_size().x : 0.0f,
+                                   size_concrete(widget.style_size().y) ? widget.style_size().y : 0.0f};
 
             const f32 min_track_size =
                 amal::max(6.0f, track_style.border_radius() > 0.0f ? track_style.border_radius() * 2.0f : 0.0f);
@@ -215,20 +215,20 @@ namespace auik
 
             if (axis == amal::axis::y)
             {
-                if (widget.fill_height()) min_size.y = 24.0f;
-                else if (!widget.is_height_fixed()) min_size.y = 0.0f;
+                if (widget.height_fill()) min_size.y = 24.0f;
+                else if (!widget.height_fixed()) min_size.y = 0.0f;
                 else if (min_size.y <= 0.0f) min_size.y = 160.0f;
-                if (widget.fill_width()) min_size.x = 0.0f;
+                if (widget.width_fill()) min_size.x = 0.0f;
                 if (min_size.x <= 0.0f) min_size.x = total_cross;
                 else min_size.x = amal::max(min_size.x, total_cross);
                 if (min_size.y > 0.0f) min_size.y = amal::max(min_size.y, 24.0f + margin.y + margin.w);
             }
             else
             {
-                if (widget.fill_width()) min_size.x = 24.0f;
-                else if (!widget.is_width_fixed()) min_size.x = 0.0f;
+                if (widget.width_fill()) min_size.x = 24.0f;
+                else if (!widget.width_fixed()) min_size.x = 0.0f;
                 else if (min_size.x <= 0.0f) min_size.x = 160.0f;
-                if (widget.fill_height()) min_size.y = 0.0f;
+                if (widget.height_fill()) min_size.y = 0.0f;
                 if (min_size.y <= 0.0f) min_size.y = total_cross;
                 else min_size.y = amal::max(min_size.y, total_cross);
                 if (min_size.x > 0.0f) min_size.x = amal::max(min_size.x, 24.0f + margin.x + margin.z);
@@ -236,8 +236,8 @@ namespace auik
             return min_size;
         }
 
-        static inline RectData make_slider_track_hit_rect(u32 widget_id, u32 tag_id, const amal::rect &track_rect,
-                                                          u16 clip_id, f32 depth, amal::axis axis)
+        static inline rect_data make_slider_track_hit_rect(u32 widget_id, u32 tag_id, const amal::rect &track_rect,
+                                                           u16 clip_id, f32 depth, amal::axis axis)
         {
             amal::rect hit_rect = track_rect;
             if (axis == amal::axis::y)
@@ -253,18 +253,18 @@ namespace auik
             return make_rect_data(widget_id, tag_id, hit_rect, clip_id, depth);
         }
 
-        void build_quad_slider_track_visual(SliderTrackVisual &visual, const Style &style, const amal::rect &track_rect,
-                                            const amal::vec2 &depth_range, u16 clip_id)
+        void build_quad_slider_track_visual(slider_track_visual &visual, const class style &style,
+                                            const amal::rect &track_rect, const amal::vec2 &depth_range, u16 clip_id)
         {
             visual.clear_payload();
             visual.background.rect = track_rect;
             visual.background.z_order = next_depth(depth_range);
             if (fill_quads_instance_by_style(style, clip_id, visual.background))
-                visual.set_layer(SliderTrackVisual::LayerBits::background);
+                visual.set_layer(slider_track_visual::layer_bits::background);
         }
 
-        void build_gradient_slider_track_visual(SliderTrackVisual &visual, GradientTrackVisual &gradient_visual,
-                                                const Style &style, const amal::rect &track_rect,
+        void build_gradient_slider_track_visual(slider_track_visual &visual, gradient_track_visual &gradient_visual,
+                                                const class style &style, const amal::rect &track_rect,
                                                 const amal::vec2 &depth_range, u16 clip_id, const amal::vec4 *colors,
                                                 u32 color_count)
         {
@@ -278,7 +278,7 @@ namespace auik
 
             if (style.has_visible_border())
             {
-                visual.set_layer(SliderTrackVisual::LayerBits::border);
+                visual.set_layer(slider_track_visual::layer_bits::border);
                 amal::vec2 border_range{};
                 assign_next_depth(depth_range, border_range);
                 fill_border_only_instance(style, track_rect, next_depth(border_range), clip_id, visual.border);
@@ -286,9 +286,9 @@ namespace auik
         }
     } // namespace detail
 
-    Slider::Slider(u32 id, f32 value, f32 min_value, f32 max_value, f32 range_start_value, amal::axis axis, f32 size,
-                   WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    slider::slider(u32 id, f32 value, f32 min_value, f32 max_value, f32 range_start_value, amal::axis axis, f32 size,
+                   struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, detail::make_slider_style_size(size, axis)}, AUIK_STYLE_TAG_SLIDER),
           _value(value),
           _range_start_value(range_start_value),
@@ -304,60 +304,60 @@ namespace auik
         set_value(value);
     }
 
-    Slider::Slider(u32 id, ModelBinding *binding, f32 min_value, f32 max_value, f32 range_start_value, amal::axis axis,
-                   f32 size, WidgetFlags widget_flags)
-        : Slider(id, 0.0f, min_value, max_value, range_start_value, axis, size, widget_flags)
+    slider::slider(u32 id, struct model_binding *binding, f32 min_value, f32 max_value, f32 range_start_value,
+                   amal::axis axis, f32 size, struct widget_flags widget_flags)
+        : slider(id, 0.0f, min_value, max_value, range_start_value, axis, size, widget_flags)
     {
         set_model_binding(binding);
     }
 
-    StyleUpdateFlags Slider::update_style()
+    style_update_flags slider::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
 
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool track_or_fill_changed = false;
         bool grab_changed = false;
         if (style_selector_needs_resolution(_track_style))
             out |= detail::resolve_style_and_mark_redraw(_track_style, _track_style.tag_id, parent_id,
-                                                         StyleState::normal, track_or_fill_changed);
+                                                         style_state::normal, track_or_fill_changed);
         apply_style_layout(get_theme()->get_style(_track_style.id));
         if (style_selector_needs_resolution(_fill_style))
-            out |= detail::resolve_style_and_mark_redraw(_fill_style, _fill_style.tag_id, parent_id, StyleState::active,
-                                                         track_or_fill_changed);
+            out |= detail::resolve_style_and_mark_redraw(_fill_style, _fill_style.tag_id, parent_id,
+                                                         style_state::active, track_or_fill_changed);
         if (style_selector_needs_resolution(_grab_style))
             out |= detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id, parent_id,
-                                                                  StyleState::normal, grab_changed);
+                                                                  style_state::normal, grab_changed);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.prev_id.tag_id == _grab_style.tag_id &&
             (transition.current_id.tag_id != _grab_style.tag_id || transition.prev_state != transition.current_state))
             out |= detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id, parent_id,
-                                                                  StyleState::normal, grab_changed);
+                                                                  style_state::normal, grab_changed);
         if (transition.current_id.tag_id == _grab_style.tag_id)
             out |= detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id, parent_id,
                                                                   transition.current_state, grab_changed);
 
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id, parent_id,
                                                                   widget_grab_state, grab_changed);
         else if (transition.current_id.tag_id != _grab_style.tag_id)
             out |= detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id, parent_id,
-                                                                  StyleState::normal, grab_changed);
+                                                                  style_state::normal, grab_changed);
 
         if (track_or_fill_changed) rebuild_track_visuals();
         if (grab_changed) rebuild_grab_visual();
         return out;
     }
 
-    amal::vec2 Slider::resolve_grab_size(const Style &grab_style) const
+    amal::vec2 slider::resolve_grab_size(const style &grab_style) const
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    bool Slider::resolve_range_values(f32 &out_start, f32 &out_end) const
+    bool slider::resolve_range_values(f32 &out_start, f32 &out_end) const
     {
         if (!amal::isfinite(_range_start_value) || !amal::isfinite(_value)) return false;
         out_start = amal::clamp(_range_start_value, _min_value, _max_value);
@@ -366,7 +366,7 @@ namespace auik
         return true;
     }
 
-    void Slider::update_layout_min_size_force()
+    void slider::update_layout_min_size_force()
     {
         const auto &track_style = get_theme()->get_style(_track_style.id);
         const amal::vec4 margin = track_style.margin();
@@ -374,7 +374,7 @@ namespace auik
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
 
-    void Slider::update_layout(bool min_size_known)
+    void slider::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -384,17 +384,17 @@ namespace auik
         const amal::vec2 min_required = required_size();
         amal::vec2 slider_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                   amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (fill_width()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        else if (!is_width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        if (width_fill()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        else if (!width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
         else slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        if (!fill_height() && !is_height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
+        if (!height_fill() && !height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
         else slider_size.y = amal::max(slider_size.y, min_required.y - margin.y - margin.w);
 
         const amal::vec2 pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
         set_position(pos);
         set_layout_size(slider_size);
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "Slider must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "slider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
@@ -402,11 +402,11 @@ namespace auik
         rebuild_grab_visual();
     }
 
-    void Slider::translate(const amal::vec2 &delta)
+    void slider::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         _track_rect.offset += delta;
         _grab_rect.offset += delta;
         _grab_hit_rect.bounds.offset += delta;
@@ -414,76 +414,76 @@ namespace auik
         _grab_visual.rect.offset += delta;
     }
 
-    void Slider::rebuild_clip_rects()
+    void slider::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "Slider must have parent");
+        ACUL_ENSURE(parent() && "slider must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id,
-                                 &_track_visual.border_draw_id, &_grab_draw_id};
+        draw_data_id *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id,
+                                   &_track_visual.border_draw_id, &_grab_draw_id};
         invalidate_hit_rect_batch(hit_ids, 4);
         _grab_hit_rect.clip_id = clip_id();
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    void Slider::reset_draw_records()
+    void slider::reset_draw_records()
     {
         detail::reset_track_draw_records(_track_visual);
         _grab_draw_id = {};
     }
 
-    void Slider::update_depth(const amal::vec2 &depth_range)
+    void slider::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _track_depth_range);
-        assign_next_depth(_track_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _track_depth_range);
+        detail::assign_next_depth(_track_depth_range, _grab_depth_range);
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    void Slider::back_hit_depth()
+    void slider::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _grab_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void Slider::restore_hit_depth()
+    void slider::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
     }
 
-    void Slider::draw(DrawCtx &ctx)
+    void slider::draw(draw_ctx &ctx)
     {
         auto *quad_stream = get_primary_quads_stream();
         bool hit_pending = can_emit_hit(ctx);
         auto track_hit_rect =
             detail::make_slider_track_hit_rect(id(), _track_style.tag_id, _track_rect, clip_id(),
                                                detail::resolve_slider_track_hit_depth(depth_range()), _axis);
-        if (get_rect().hit_depth != get_rect().depth) track_hit_rect.hit_depth = get_rect().hit_depth;
+        if (rect().hit_depth != rect().depth) track_hit_rect.hit_depth = rect().hit_depth;
 
         bool layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.background_draw_id, _track_visual.background,
-                            track_hit_rect, _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::background),
-                            layer_hit);
+                            track_hit_rect,
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::background), layer_hit);
         if (layer_hit) hit_pending = false;
         layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.fill_draw_id, _track_visual.fill, track_hit_rect,
-                            _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::fill), layer_hit);
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::fill), layer_hit);
         if (layer_hit) hit_pending = false;
         layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.border_draw_id, _track_visual.border, track_hit_rect,
-                            _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::border), layer_hit);
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::border), layer_hit);
         if (layer_hit) hit_pending = false;
         emit_context_draw(ctx, quad_stream, _grab_draw_id, &_grab_visual, _grab_hit_rect, can_emit_hit(ctx));
     }
 
-    bool Slider::has_draw_record() const
+    bool slider::has_draw_record() const
     {
         return detail::has_render_record(_grab_draw_id) || detail::has_any_track_record(_track_visual);
     }
 
-    void Slider::set_value(f32 new_value)
+    void slider::set_value(f32 new_value)
     {
         f32 clamped = amal::clamp(new_value, _min_value, _max_value);
         if (_step > 0.0f)
@@ -495,18 +495,18 @@ namespace auik
         if (_value == clamped) return;
         _value = clamped;
         const bool prevented = mark_changed();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_track_fill_visual();
         rebuild_grab_visual();
         if (!prevented) redraw_external(has_draw_record());
     }
 
-    void Slider::set_model_binding(ModelBinding *binding)
+    void slider::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             f32 value = 0.0f;
             if (!read_model_binding_value(*_model_binding, value)) return;
             set_value(value);
@@ -516,19 +516,19 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_value(value);
     }
 
-    void Slider::set_range_start_value(f32 value)
+    void slider::set_range_start_value(f32 value)
     {
         _range_start_value = amal::clamp(value, _min_value, _max_value);
         rebuild_track_fill_visual();
     }
 
-    void Slider::set_step(f32 step)
+    void slider::set_step(f32 step)
     {
         _step = amal::max(step, 0.0f);
         set_value(_value);
     }
 
-    void Slider::set_axis(amal::axis axis)
+    void slider::set_axis(amal::axis axis)
     {
         if (_axis == axis) return;
         _axis = axis;
@@ -536,47 +536,47 @@ namespace auik
         redraw_external(has_draw_record());
     }
 
-    void Slider::set_style_tags(u32 track_tag_id, u32 fill_tag_id, u32 grab_tag_id)
+    void slider::set_style_tags(u32 track_tag_id, u32 fill_tag_id, u32 grab_tag_id)
     {
-        _track_style = {Theme::STYLE_ID_INVALID, track_tag_id};
-        _fill_style = {Theme::STYLE_ID_INVALID, fill_tag_id};
-        _grab_style = {Theme::STYLE_ID_INVALID, grab_tag_id};
+        _track_style = {theme::STYLE_ID_INVALID, track_tag_id};
+        _fill_style = {theme::STYLE_ID_INVALID, fill_tag_id};
+        _grab_style = {theme::STYLE_ID_INVALID, grab_tag_id};
         _grab_hit_rect.id.tag_id = grab_tag_id;
         rebuild_cached_visuals();
     }
 
-    void Slider::update_value_from_mouse()
+    void slider::update_value_from_mouse()
     {
         const f32 t = detail::resolve_slider_factor_from_mouse(_track_rect, _drag_grab_offset, _axis);
         set_value(_min_value + (_max_value - _min_value) * t);
         if (_model_binding) set_model_binding_value<f32>(*_model_binding, _value);
     }
 
-    void Slider::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void slider::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
+        if (key != mouse_key::left) return;
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             if (detail::is_slider_grab_hit(detail::get_context().io.clicked_id, id(), _grab_style.tag_id))
             {
-                add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+                add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
                 return;
             }
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
 
-        if (state == KeyPressState::release)
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        if (state == key_press_state::release)
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void Slider::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void slider::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             const auto drag_id = detail::get_context().io.drag_id;
             if (detail::is_slider_grab_hit(drag_id, id(), _grab_style.tag_id))
@@ -587,25 +587,25 @@ namespace auik
                 update_value_from_mouse();
             }
         }
-        else if (state == KeyPressState::repeat) update_value_from_mouse();
-        else if (state == KeyPressState::release) _drag_grab_offset = 0.0f;
+        else if (state == key_press_state::repeat) update_value_from_mouse();
+        else if (state == key_press_state::release) _drag_grab_offset = 0.0f;
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void Slider::rebuild_track_fill_visual()
+    void slider::rebuild_track_fill_visual()
     {
-        if (_fill_style.id == Theme::STYLE_ID_INVALID)
+        if (_fill_style.id == theme::STYLE_ID_INVALID)
         {
-            _track_visual.clear_layer(detail::SliderTrackVisual::LayerBits::fill);
+            _track_visual.clear_layer(detail::slider_track_visual::layer_bits::fill);
             return;
         }
         f32 range_start = 0.0f;
         f32 range_end = 0.0f;
         if (!resolve_range_values(range_start, range_end))
         {
-            _track_visual.clear_layer(detail::SliderTrackVisual::LayerBits::fill);
+            _track_visual.clear_layer(detail::slider_track_visual::layer_bits::fill);
             return;
         }
 
@@ -631,19 +631,19 @@ namespace auik
             _track_visual.fill.rect.offset.x = left_x;
             _track_visual.fill.rect.size.x = amal::max(right_x - left_x, 0.0f);
         }
-        _track_visual.fill.z_order = next_depth(_track_depth_range);
+        _track_visual.fill.z_order = detail::next_depth(_track_depth_range);
         const bool fill_drawable = fill_quads_instance_by_style(fill_style, clip_id(), _track_visual.fill) &&
                                    !amal::is_rect_empty(_track_rect);
         if (!fill_drawable)
         {
-            _track_visual.clear_layer(detail::SliderTrackVisual::LayerBits::fill);
+            _track_visual.clear_layer(detail::slider_track_visual::layer_bits::fill);
             _track_visual.fill.background_color = 0;
             _track_visual.fill.border_color = 0;
             _track_visual.fill.border_thickness = 0.0f;
             _track_visual.fill.mask &= ~(static_cast<u32>(AUIK_HAS_BORDER_BIT) << 20u);
             return;
         }
-        _track_visual.set_layer(detail::SliderTrackVisual::LayerBits::fill);
+        _track_visual.set_layer(detail::slider_track_visual::layer_bits::fill);
 
         if (!fill_style.has_visible_border())
         {
@@ -652,18 +652,18 @@ namespace auik
         }
     }
 
-    void Slider::rebuild_track_visuals()
+    void slider::rebuild_track_visuals()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &track_style = get_theme()->get_style(_track_style.id);
         _track_rect = detail::resolve_slider_track_rect(bounds(), track_style, _axis);
         detail::build_quad_slider_track_visual(_track_visual, track_style, _track_rect, _track_depth_range, clip_id());
         rebuild_track_fill_visual();
     }
 
-    void Slider::rebuild_grab_visual()
+    void slider::rebuild_grab_visual()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
 
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
@@ -673,11 +673,11 @@ namespace auik
         const f32 factor = amal::clamp((value() - _min_value) / range, 0.0f, 1.0f);
         _grab_rect = detail::resolve_slider_grab_rect(_track_rect, grab_style, factor, {grab_w, grab_h}, _axis);
         _grab_hit_rect.bounds = _grab_rect;
-        _grab_hit_rect.depth = next_depth(_grab_depth_range);
+        _grab_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
 
         const u16 grab_clip_id = clip_id();
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         _grab_visual.rect = _grab_rect;
         _grab_visual.z_order = grab_z;
         fill_quads_instance_by_style(grab_style, grab_clip_id, _grab_visual);
@@ -688,16 +688,16 @@ namespace auik
         }
     }
 
-    void Slider::rebuild_cached_visuals()
+    void slider::rebuild_cached_visuals()
     {
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    GradientSlider::GradientSlider(u32 id, f32 value, f32 min_value, f32 max_value,
-                                   const acul::vector<amal::vec4> &colors, amal::axis axis, f32 size,
-                                   WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    gradient_slider::gradient_slider(u32 id, f32 value, f32 min_value, f32 max_value,
+                                     const acul::vector<amal::vec4> &colors, amal::axis axis, f32 size,
+                                     struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, detail::make_slider_style_size(size, axis)}, AUIK_STYLE_TAG_GRADIENT_SLIDER),
           _value(value),
           _min_value(min_value),
@@ -712,67 +712,67 @@ namespace auik
         set_value(value);
     }
 
-    GradientSlider::GradientSlider(u32 id, ModelBinding *binding, f32 min_value, f32 max_value,
-                                   const acul::vector<amal::vec4> &colors, amal::axis axis, f32 size,
-                                   WidgetFlags widget_flags)
-        : GradientSlider(id, 0.0f, min_value, max_value, colors, axis, size, widget_flags)
+    gradient_slider::gradient_slider(u32 id, struct model_binding *binding, f32 min_value, f32 max_value,
+                                     const acul::vector<amal::vec4> &colors, amal::axis axis, f32 size,
+                                     struct widget_flags widget_flags)
+        : gradient_slider(id, 0.0f, min_value, max_value, colors, axis, size, widget_flags)
     {
         set_model_binding(binding);
     }
 
-    StyleUpdateFlags GradientSlider::update_style()
+    style_update_flags gradient_slider::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
 
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool track_changed = false;
         bool grab_changed = false;
 
-        auto resolve_track_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_track_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_track_style, _track_style.tag_id, parent_id, state);
-            if (flags & StyleUpdateFlagBits::redraw) track_changed = true;
+            if (flags & style_update_flags::redraw) track_changed = true;
             return flags;
         };
 
-        auto resolve_grab_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id,
                                                                               parent_id, state, grab_changed);
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(StyleState::normal);
+        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(style_state::normal);
         apply_style_layout(get_theme()->get_style(_track_style.id));
-        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(StyleState::normal);
+        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(style_state::normal);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.prev_id.tag_id == _grab_style.tag_id &&
             (transition.current_id.tag_id != _grab_style.tag_id || transition.prev_state != transition.current_state))
-            out |= resolve_grab_state(StyleState::normal);
+            out |= resolve_grab_state(style_state::normal);
         if (transition.current_id.tag_id == _grab_style.tag_id) out |= resolve_grab_state(transition.current_state);
 
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= resolve_grab_state(widget_grab_state);
-        else if (transition.current_id.tag_id != _grab_style.tag_id) out |= resolve_grab_state(StyleState::normal);
+        else if (transition.current_id.tag_id != _grab_style.tag_id) out |= resolve_grab_state(style_state::normal);
 
         if (track_changed) rebuild_track_visuals();
         if (grab_changed) rebuild_grab_visual();
         return out;
     }
 
-    amal::vec2 GradientSlider::resolve_grab_size(const Style &grab_style) const
+    amal::vec2 gradient_slider::resolve_grab_size(const style &grab_style) const
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    amal::vec4 GradientSlider::resolve_active_color(f32 factor) const
+    amal::vec4 gradient_slider::resolve_active_color(f32 factor) const
     {
         return detail::sample_gradient_color(_colors.data(), static_cast<u32>(_colors.size()), factor);
     }
 
-    void GradientSlider::update_layout_min_size_force()
+    void gradient_slider::update_layout_min_size_force()
     {
         const auto &track_style = get_theme()->get_style(_track_style.id);
         const amal::vec4 margin = track_style.margin();
@@ -780,7 +780,7 @@ namespace auik
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
 
-    void GradientSlider::update_layout(bool min_size_known)
+    void gradient_slider::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -790,10 +790,10 @@ namespace auik
         const amal::vec2 min_required = required_size();
         amal::vec2 slider_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                   amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (fill_width()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        else if (!is_width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        if (width_fill()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        else if (!width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
         else slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        if (!fill_height() && !is_height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
+        if (!height_fill() && !height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
         else slider_size.y = amal::max(slider_size.y, min_required.y - margin.y - margin.w);
 
         const amal::vec2 pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
@@ -803,15 +803,15 @@ namespace auik
                                          (old_pos.x != pos.x || old_pos.y != pos.y);
         set_position(pos);
         set_layout_size(slider_size);
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "GradientSlider must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "gradient_slider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
         if (can_translate_cache)
         {
             const amal::vec2 delta = pos - old_pos;
-            detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+            detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
             _track_rect.offset += delta;
             _grab_rect.offset += delta;
             _grab_hit_rect.bounds.offset += delta;
@@ -827,11 +827,11 @@ namespace auik
         }
     }
 
-    void GradientSlider::translate(const amal::vec2 &delta)
+    void gradient_slider::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         _track_rect.offset += delta;
         _grab_rect.offset += delta;
         _grab_hit_rect.bounds.offset += delta;
@@ -841,23 +841,23 @@ namespace auik
         _grab_back_visual.rect.offset += delta;
     }
 
-    void GradientSlider::rebuild_clip_rects()
+    void gradient_slider::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "GradientSlider must have parent");
+        ACUL_ENSURE(parent() && "gradient_slider must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_track_visual.background_draw_id,
-                                 &_track_visual.fill_draw_id,
-                                 &_track_visual.border_draw_id,
-                                 &_gradient_visual.draw_id,
-                                 &_grab_draw_id,
-                                 &_grab_back_draw_id};
+        draw_data_id *hit_ids[] = {&_track_visual.background_draw_id,
+                                   &_track_visual.fill_draw_id,
+                                   &_track_visual.border_draw_id,
+                                   &_gradient_visual.draw_id,
+                                   &_grab_draw_id,
+                                   &_grab_back_draw_id};
         invalidate_hit_rect_batch(hit_ids, 6);
         _grab_hit_rect.clip_id = clip_id();
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    void GradientSlider::reset_draw_records()
+    void gradient_slider::reset_draw_records()
     {
         detail::reset_track_draw_records(_track_visual);
         _gradient_visual.draw_id = {};
@@ -865,28 +865,28 @@ namespace auik
         _grab_back_draw_id = {};
     }
 
-    void GradientSlider::update_depth(const amal::vec2 &depth_range)
+    void gradient_slider::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _track_depth_range);
-        assign_next_depth(_track_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _track_depth_range);
+        detail::assign_next_depth(_track_depth_range, _grab_depth_range);
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    void GradientSlider::back_hit_depth()
+    void gradient_slider::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _grab_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void GradientSlider::restore_hit_depth()
+    void gradient_slider::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
     }
 
-    void GradientSlider::draw(DrawCtx &ctx)
+    void gradient_slider::draw(draw_ctx &ctx)
     {
         auto *quad_stream = get_primary_quads_stream();
         auto *overlay_quad_stream = get_overlay_quads_stream();
@@ -895,14 +895,14 @@ namespace auik
         auto track_hit_rect =
             detail::make_slider_track_hit_rect(id(), _track_style.tag_id, _track_rect, clip_id(),
                                                detail::resolve_slider_track_hit_depth(depth_range()), _axis);
-        if (get_rect().hit_depth != get_rect().depth) track_hit_rect.hit_depth = get_rect().hit_depth;
+        if (rect().hit_depth != rect().depth) track_hit_rect.hit_depth = rect().hit_depth;
 
         bool layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.background_draw_id, _track_visual.background,
-                            track_hit_rect, _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::background),
-                            layer_hit);
+                            track_hit_rect,
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::background), layer_hit);
         if (layer_hit) hit_pending = false;
-        if (_gradient_visual.valid || ((ctx.reason & DrawReasonBits::invalidate) &&
+        if (_gradient_visual.valid || ((ctx.reason & draw_reason_flags::invalidate) &&
                                        _gradient_visual.draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID))
         {
             emit_vertex_stream_batch(ctx, vertex_stream, _gradient_visual.draw_id, _gradient_visual.data.batch,
@@ -912,7 +912,7 @@ namespace auik
         }
         layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.border_draw_id, _track_visual.border, track_hit_rect,
-                            _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::border), layer_hit);
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::border), layer_hit);
         if (layer_hit) hit_pending = false;
         const bool grab_back_visible = _grab_back_visual.rect.size.x > 0.0f && _grab_back_visual.rect.size.y > 0.0f;
         emit_quads_instance(ctx, overlay_quad_stream, _grab_back_draw_id, _grab_back_visual, _grab_hit_rect,
@@ -920,13 +920,13 @@ namespace auik
         emit_context_draw(ctx, overlay_quad_stream, _grab_draw_id, &_grab_visual, _grab_hit_rect, can_emit_hit(ctx));
     }
 
-    bool GradientSlider::has_draw_record() const
+    bool gradient_slider::has_draw_record() const
     {
         return detail::has_render_record(_grab_draw_id) || detail::has_render_record(_grab_back_draw_id) ||
                detail::has_any_track_record(_track_visual) || detail::has_render_record(_gradient_visual.draw_id);
     }
 
-    void GradientSlider::set_value(f32 new_value)
+    void gradient_slider::set_value(f32 new_value)
     {
         f32 clamped = amal::clamp(new_value, _min_value, _max_value);
         if (_step > 0.0f)
@@ -938,17 +938,17 @@ namespace auik
         if (_value == clamped) return;
         _value = clamped;
         const bool prevented = mark_changed();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_grab_visual();
         if (!prevented) redraw_external(has_draw_record());
     }
 
-    void GradientSlider::set_model_binding(ModelBinding *binding)
+    void gradient_slider::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             f32 value = 0.0f;
             if (!read_model_binding_value(*_model_binding, value)) return;
             set_value(value);
@@ -958,13 +958,13 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_value(value);
     }
 
-    void GradientSlider::set_step(f32 step)
+    void gradient_slider::set_step(f32 step)
     {
         _step = amal::max(step, 0.0f);
         set_value(_value);
     }
 
-    void GradientSlider::set_axis(amal::axis axis)
+    void gradient_slider::set_axis(amal::axis axis)
     {
         if (_axis == axis) return;
         _axis = axis;
@@ -972,46 +972,46 @@ namespace auik
         redraw_external(has_draw_record());
     }
 
-    void GradientSlider::set_style_tags(u32 track_tag_id, u32 grab_tag_id)
+    void gradient_slider::set_style_tags(u32 track_tag_id, u32 grab_tag_id)
     {
-        _track_style = {Theme::STYLE_ID_INVALID, track_tag_id};
-        _grab_style = {Theme::STYLE_ID_INVALID, grab_tag_id};
+        _track_style = {theme::STYLE_ID_INVALID, track_tag_id};
+        _grab_style = {theme::STYLE_ID_INVALID, grab_tag_id};
         _grab_hit_rect.id.tag_id = grab_tag_id;
         rebuild_cached_visuals();
     }
 
-    void GradientSlider::update_value_from_mouse()
+    void gradient_slider::update_value_from_mouse()
     {
         const f32 t = detail::resolve_slider_factor_from_mouse(_track_rect, _drag_grab_offset, _axis);
         set_value(_min_value + (_max_value - _min_value) * t);
         if (_model_binding) set_model_binding_value<f32>(*_model_binding, _value);
     }
 
-    void GradientSlider::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void gradient_slider::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
+        if (key != mouse_key::left) return;
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             if (detail::is_slider_grab_hit(detail::get_context().io.clicked_id, id(), _grab_style.tag_id))
             {
-                add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+                add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
                 return;
             }
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
 
-        if (state == KeyPressState::release)
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        if (state == key_press_state::release)
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void GradientSlider::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void gradient_slider::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             const auto drag_id = detail::get_context().io.drag_id;
             if (detail::is_slider_grab_hit(drag_id, id(), _grab_style.tag_id))
@@ -1022,16 +1022,16 @@ namespace auik
                 update_value_from_mouse();
             }
         }
-        else if (state == KeyPressState::repeat) update_value_from_mouse();
-        else if (state == KeyPressState::release) _drag_grab_offset = 0.0f;
+        else if (state == key_press_state::repeat) update_value_from_mouse();
+        else if (state == key_press_state::release) _drag_grab_offset = 0.0f;
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void GradientSlider::rebuild_track_visuals()
+    void gradient_slider::rebuild_track_visuals()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &track_style = get_theme()->get_style(_track_style.id);
         _track_rect = detail::resolve_slider_track_rect(bounds(), track_style, _axis);
         detail::build_gradient_slider_track_visual(_track_visual, _gradient_visual, track_style, _track_rect,
@@ -1039,9 +1039,9 @@ namespace auik
                                                    static_cast<u32>(_colors.size()));
     }
 
-    void GradientSlider::rebuild_grab_visual()
+    void gradient_slider::rebuild_grab_visual()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
 
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
@@ -1051,16 +1051,16 @@ namespace auik
         const f32 factor = amal::clamp((value() - _min_value) / range, 0.0f, 1.0f);
         _grab_rect = detail::resolve_slider_grab_rect(_track_rect, grab_style, factor, {grab_w, grab_h}, _axis);
         _grab_hit_rect.bounds = _grab_rect;
-        _grab_hit_rect.depth = next_depth(_grab_depth_range);
+        _grab_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
 
         const u16 grab_clip_id = clip_id();
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         _grab_visual.rect = _grab_rect;
         _grab_visual.z_order = grab_z;
         _grab_back_visual = {};
 
-        if (const Style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
+        if (const style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
         {
             const amal::vec2 border_size = resolve_grab_size(*border_style);
             const f32 border_w = amal::max(amal::round(border_size.x), _grab_rect.size.x);
@@ -1079,22 +1079,22 @@ namespace auik
                                             grab_style.border_thickness(), _grab_visual);
     }
 
-    void GradientSlider::rebuild_cached_visuals()
+    void gradient_slider::rebuild_cached_visuals()
     {
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    TransparencySlider::TransparencySlider(u32 id, f32 value, f32 min_value, f32 max_value, f32 size,
-                                           const amal::vec4 &color, amal::axis axis, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    transparency_slider::transparency_slider(u32 id, f32 value, f32 min_value, f32 max_value, f32 size,
+                                             const amal::vec4 &color, amal::axis axis, struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, detail::make_slider_style_size(size, axis)}, AUIK_STYLE_TAG_GRADIENT_SLIDER),
           _value(value),
           _min_value(min_value),
           _max_value(max_value),
           _axis(axis),
-          _checker(acul::alloc<CheckerImage>(id, detail::make_slider_style_size(size, axis),
-                                             AUIK_STYLE_TAG_GRADIENT_SLIDER, WidgetFlagBits::visible)),
+          _checker(acul::alloc<checker_image>(id, detail::make_slider_style_size(size, axis),
+                                              AUIK_STYLE_TAG_GRADIENT_SLIDER, widget_flags::visible)),
           _color(color)
     {
         _track_style.tag_id = AUIK_STYLE_TAG_GRADIENT_SLIDER;
@@ -1107,56 +1107,56 @@ namespace auik
         set_value(value);
     }
 
-    TransparencySlider::~TransparencySlider() { acul::release(_checker); }
+    transparency_slider::~transparency_slider() { acul::release(_checker); }
 
-    StyleUpdateFlags TransparencySlider::update_style()
+    style_update_flags transparency_slider::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
 
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool track_changed = false;
         bool grab_changed = false;
 
-        auto resolve_track_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_track_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_track_style, _track_style.tag_id, parent_id, state);
-            if (flags & StyleUpdateFlagBits::redraw) track_changed = true;
+            if (flags & style_update_flags::redraw) track_changed = true;
             return flags;
         };
 
-        auto resolve_grab_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = detail::resolve_selector_style_and_mark_redraw(_grab_style, _grab_style.tag_id,
                                                                               parent_id, state, grab_changed);
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(StyleState::normal);
+        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(style_state::normal);
         apply_style_layout(get_theme()->get_style(_track_style.id));
-        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(StyleState::normal);
+        if (style_selector_needs_resolution(_grab_style)) out |= resolve_grab_state(style_state::normal);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         if (transition.prev_id.tag_id == _grab_style.tag_id &&
             (transition.current_id.tag_id != _grab_style.tag_id || transition.prev_state != transition.current_state))
-            out |= resolve_grab_state(StyleState::normal);
+            out |= resolve_grab_state(style_state::normal);
         if (transition.current_id.tag_id == _grab_style.tag_id) out |= resolve_grab_state(transition.current_state);
 
-        const StyleState widget_grab_state = detail::resolve_grab_visual_state(style_state());
-        if (widget_grab_state == StyleState::active || widget_grab_state == StyleState::focus)
+        const enum style_state widget_grab_state = detail::resolve_grab_visual_state(style_state());
+        if (widget_grab_state == style_state::active || widget_grab_state == style_state::focus)
             out |= resolve_grab_state(widget_grab_state);
-        else if (transition.current_id.tag_id != _grab_style.tag_id) out |= resolve_grab_state(StyleState::normal);
+        else if (transition.current_id.tag_id != _grab_style.tag_id) out |= resolve_grab_state(style_state::normal);
 
         if (track_changed) rebuild_track_visuals();
         if (grab_changed) rebuild_grab_visual();
         return out;
     }
 
-    amal::vec2 TransparencySlider::resolve_grab_size(const Style &grab_style) const
+    amal::vec2 transparency_slider::resolve_grab_size(const style &grab_style) const
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    amal::rect TransparencySlider::resolve_track_rect(const amal::rect &bounds, const Style &track_style) const
+    amal::rect transparency_slider::resolve_track_rect(const amal::rect &bounds, const style &track_style) const
     {
         if (_axis != amal::axis::y) return detail::resolve_slider_track_rect(bounds, track_style, _axis);
 
@@ -1172,8 +1172,8 @@ namespace auik
         return out;
     }
 
-    amal::rect TransparencySlider::resolve_grab_rect(const Style &grab_style, f32 factor,
-                                                     const amal::vec2 &visual_size) const
+    amal::rect transparency_slider::resolve_grab_rect(const style &grab_style, f32 factor,
+                                                      const amal::vec2 &visual_size) const
     {
         if (_axis == amal::axis::y)
         {
@@ -1203,26 +1203,26 @@ namespace auik
         return detail::resolve_slider_grab_rect(grab_style, center_x, center_y, {grab_w, grab_h});
     }
 
-    amal::vec4 TransparencySlider::resolve_active_color(f32 factor) const
+    amal::vec4 transparency_slider::resolve_active_color(f32 factor) const
     {
         return {_color.r, _color.g, _color.b, factor};
     }
 
-    void TransparencySlider::rebuild_gradient_colors()
+    void transparency_slider::rebuild_gradient_colors()
     {
         if (_colors.size() < 2u) _colors.resize(2u);
         _colors[0] = {_color.r, _color.g, _color.b, 0.0f};
         _colors[1] = {_color.r, _color.g, _color.b, 1.0f};
     }
 
-    void TransparencySlider::update_layout_min_size_force()
+    void transparency_slider::update_layout_min_size_force()
     {
         const auto &track_style = get_theme()->get_style(_track_style.id);
         const amal::vec4 margin = track_style.margin();
         const amal::vec4 padding = track_style.padding();
 
-        amal::vec2 min_size = {is_size_concrete(style_size().x) ? style_size().x : 0.0f,
-                               is_size_concrete(style_size().y) ? style_size().y : 0.0f};
+        amal::vec2 min_size = {size_concrete(style_size().x) ? style_size().x : 0.0f,
+                               size_concrete(style_size().y) ? style_size().y : 0.0f};
         const f32 min_track_h =
             amal::max(6.0f, track_style.border_radius() > 0.0f ? track_style.border_radius() * 2.0f : 0.0f);
         const f32 padded_h = padding.y + padding.w;
@@ -1230,20 +1230,20 @@ namespace auik
 
         if (_axis == amal::axis::y)
         {
-            if (fill_height()) min_size.y = 24.0f;
-            else if (!is_height_fixed()) min_size.y = 0.0f;
+            if (height_fill()) min_size.y = 24.0f;
+            else if (!height_fixed()) min_size.y = 0.0f;
             else if (min_size.y <= 0.0f) min_size.y = 160.0f;
-            if (fill_width()) min_size.x = 0.0f;
+            if (width_fill()) min_size.x = 0.0f;
             if (min_size.x <= 0.0f) min_size.x = total_h;
             else min_size.x = amal::max(min_size.x, total_h);
             if (min_size.y > 0.0f) min_size.y = amal::max(min_size.y, 24.0f + margin.y + margin.w);
         }
         else
         {
-            if (fill_width()) min_size.x = 24.0f;
-            else if (!is_width_fixed()) min_size.x = 0.0f;
+            if (width_fill()) min_size.x = 24.0f;
+            else if (!width_fixed()) min_size.x = 0.0f;
             else if (min_size.x <= 0.0f) min_size.x = 160.0f;
-            if (fill_height()) min_size.y = 0.0f;
+            if (height_fill()) min_size.y = 0.0f;
             if (min_size.y <= 0.0f) min_size.y = total_h;
             else min_size.y = amal::max(min_size.y, total_h);
             if (min_size.x > 0.0f) min_size.x = amal::max(min_size.x, 24.0f + margin.x + margin.z);
@@ -1251,7 +1251,7 @@ namespace auik
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
 
-    void TransparencySlider::update_layout(bool min_size_known)
+    void transparency_slider::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -1261,10 +1261,10 @@ namespace auik
         const amal::vec2 min_required = required_size();
         amal::vec2 slider_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                   amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (fill_width()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        else if (!is_width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        if (width_fill()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        else if (!width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
         else slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        if (!fill_height() && !is_height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
+        if (!height_fill() && !height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
         else slider_size.y = amal::max(slider_size.y, min_required.y - margin.y - margin.w);
 
         const amal::vec2 pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
@@ -1274,15 +1274,15 @@ namespace auik
                                          (old_pos.x != pos.x || old_pos.y != pos.y);
         set_position(pos);
         set_layout_size(slider_size);
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "TransparencySlider must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "transparency_slider must have parent");
         set_clip_id(parent()->content_clip_id());
         _grab_hit_rect.clip_id = clip_id();
 
         if (can_translate_cache)
         {
             const amal::vec2 delta = pos - old_pos;
-            detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+            detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
             _track_rect.offset += delta;
             _grab_rect.offset += delta;
             _grab_hit_rect.bounds.offset += delta;
@@ -1299,18 +1299,19 @@ namespace auik
         }
     }
 
-    TransparencySlider::TransparencySlider(u32 id, ModelBinding *binding, f32 min_value, f32 max_value, f32 size,
-                                           const amal::vec4 &color, amal::axis axis, WidgetFlags widget_flags)
-        : TransparencySlider(id, 0.0f, min_value, max_value, size, color, axis, widget_flags)
+    transparency_slider::transparency_slider(u32 id, struct model_binding *binding, f32 min_value, f32 max_value,
+                                             f32 size, const amal::vec4 &color, amal::axis axis,
+                                             struct widget_flags widget_flags)
+        : transparency_slider(id, 0.0f, min_value, max_value, size, color, axis, widget_flags)
     {
         set_model_binding(binding);
     }
 
-    void TransparencySlider::translate(const amal::vec2 &delta)
+    void transparency_slider::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         _track_rect.offset += delta;
         _grab_rect.offset += delta;
         _grab_hit_rect.bounds.offset += delta;
@@ -1321,16 +1322,16 @@ namespace auik
         _grab_back_visual.rect.offset += delta;
     }
 
-    void TransparencySlider::rebuild_clip_rects()
+    void transparency_slider::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "TransparencySlider must have parent");
+        ACUL_ENSURE(parent() && "transparency_slider must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_track_visual.background_draw_id,
-                                 &_track_visual.fill_draw_id,
-                                 &_track_visual.border_draw_id,
-                                 &_gradient_visual.draw_id,
-                                 &_grab_draw_id,
-                                 &_grab_back_draw_id};
+        draw_data_id *hit_ids[] = {&_track_visual.background_draw_id,
+                                   &_track_visual.fill_draw_id,
+                                   &_track_visual.border_draw_id,
+                                   &_gradient_visual.draw_id,
+                                   &_grab_draw_id,
+                                   &_grab_back_draw_id};
         invalidate_hit_rect_batch(hit_ids, 6);
         _grab_hit_rect.clip_id = clip_id();
         if (_checker) _checker->rebuild_clip_rects();
@@ -1338,7 +1339,7 @@ namespace auik
         rebuild_grab_visual();
     }
 
-    void TransparencySlider::reset_draw_records()
+    void transparency_slider::reset_draw_records()
     {
         detail::reset_track_draw_records(_track_visual);
         _gradient_visual.draw_id = {};
@@ -1347,29 +1348,29 @@ namespace auik
         if (_checker) _checker->reset_draw_records();
     }
 
-    void TransparencySlider::update_depth(const amal::vec2 &depth_range)
+    void transparency_slider::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _track_depth_range);
-        assign_next_depth(_track_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _track_depth_range);
+        detail::assign_next_depth(_track_depth_range, _grab_depth_range);
         if (_checker) _checker->update_depth(_track_depth_range);
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    void TransparencySlider::back_hit_depth()
+    void transparency_slider::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _grab_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _grab_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void TransparencySlider::restore_hit_depth()
+    void transparency_slider::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
     }
 
-    void TransparencySlider::draw(DrawCtx &ctx)
+    void transparency_slider::draw(draw_ctx &ctx)
     {
         auto *quad_stream = get_primary_quads_stream();
         auto *overlay_quad_stream = get_overlay_quads_stream();
@@ -1378,12 +1379,12 @@ namespace auik
         auto track_hit_rect =
             detail::make_slider_track_hit_rect(id(), _track_style.tag_id, _track_rect, clip_id(),
                                                detail::resolve_slider_track_hit_depth(depth_range()), _axis);
-        if (get_rect().hit_depth != get_rect().depth) track_hit_rect.hit_depth = get_rect().hit_depth;
+        if (rect().hit_depth != rect().depth) track_hit_rect.hit_depth = rect().hit_depth;
 
         if (_checker) _checker->draw_local(ctx);
         emit_quads_hit_rect_only(ctx, _track_visual.background_draw_id, track_hit_rect, hit_pending);
         hit_pending = false;
-        if (_gradient_visual.valid || ((ctx.reason & DrawReasonBits::invalidate) &&
+        if (_gradient_visual.valid || ((ctx.reason & draw_reason_flags::invalidate) &&
                                        _gradient_visual.draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID))
         {
             emit_vertex_stream_batch(ctx, vertex_stream, _gradient_visual.draw_id, _gradient_visual.data.batch,
@@ -1393,7 +1394,7 @@ namespace auik
         }
         bool layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.border_draw_id, _track_visual.border, track_hit_rect,
-                            _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::border), layer_hit);
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::border), layer_hit);
         if (layer_hit) hit_pending = false;
         const bool grab_back_visible = _grab_back_visual.rect.size.x > 0.0f && _grab_back_visual.rect.size.y > 0.0f;
         emit_quads_instance(ctx, overlay_quad_stream, _grab_back_draw_id, _grab_back_visual, _grab_hit_rect,
@@ -1401,13 +1402,13 @@ namespace auik
         emit_context_draw(ctx, overlay_quad_stream, _grab_draw_id, &_grab_visual, _grab_hit_rect, can_emit_hit(ctx));
     }
 
-    bool TransparencySlider::has_draw_record() const
+    bool transparency_slider::has_draw_record() const
     {
         return detail::has_render_record(_grab_draw_id) || detail::has_render_record(_grab_back_draw_id) ||
                detail::has_any_track_record(_track_visual) || detail::has_render_record(_gradient_visual.draw_id);
     }
 
-    void TransparencySlider::set_value(f32 new_value)
+    void transparency_slider::set_value(f32 new_value)
     {
         f32 clamped = amal::clamp(new_value, _min_value, _max_value);
         if (_step > 0.0f)
@@ -1419,17 +1420,17 @@ namespace auik
         if (_value == clamped) return;
         _value = clamped;
         const bool prevented = mark_changed();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_grab_visual();
         if (!prevented) redraw_external(has_draw_record());
     }
 
-    void TransparencySlider::set_model_binding(ModelBinding *binding)
+    void transparency_slider::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding) _model_binding->on_field_change = nullptr;
         _model_binding = binding;
         if (!_model_binding) return;
-        _model_binding->on_field_change = [this](ModelRecordID, ModelFieldID) {
+        _model_binding->on_field_change = [this](model_record_id, model_field_id) {
             f32 value = 0.0f;
             if (!read_model_binding_value(*_model_binding, value)) return;
             set_value(value);
@@ -1439,13 +1440,13 @@ namespace auik
         if (read_model_binding_value(*_model_binding, value)) set_value(value);
     }
 
-    void TransparencySlider::set_step(f32 step)
+    void transparency_slider::set_step(f32 step)
     {
         _step = amal::max(step, 0.0f);
         set_value(_value);
     }
 
-    void TransparencySlider::set_color(const amal::vec4 &color)
+    void transparency_slider::set_color(const amal::vec4 &color)
     {
         if (_color == color) return;
         _color = color;
@@ -1454,7 +1455,7 @@ namespace auik
         rebuild_grab_visual();
     }
 
-    void TransparencySlider::set_axis(amal::axis axis)
+    void transparency_slider::set_axis(amal::axis axis)
     {
         if (_axis == axis) return;
         _axis = axis;
@@ -1463,15 +1464,15 @@ namespace auik
         redraw_external(has_draw_record());
     }
 
-    void TransparencySlider::set_style_tags(u32 track_tag_id, u32 grab_tag_id)
+    void transparency_slider::set_style_tags(u32 track_tag_id, u32 grab_tag_id)
     {
-        _track_style = {Theme::STYLE_ID_INVALID, track_tag_id};
-        _grab_style = {Theme::STYLE_ID_INVALID, grab_tag_id};
+        _track_style = {theme::STYLE_ID_INVALID, track_tag_id};
+        _grab_style = {theme::STYLE_ID_INVALID, grab_tag_id};
         _grab_hit_rect.id.tag_id = grab_tag_id;
         rebuild_cached_visuals();
     }
 
-    void TransparencySlider::update_value_from_mouse()
+    void transparency_slider::update_value_from_mouse()
     {
         const auto mouse_pos = get_mouse_pos();
         f32 t = 0.0f;
@@ -1491,31 +1492,31 @@ namespace auik
         if (_model_binding) set_model_binding_value<f32>(*_model_binding, _value);
     }
 
-    void TransparencySlider::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void transparency_slider::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
+        if (key != mouse_key::left) return;
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             if (detail::is_slider_grab_hit(detail::get_context().io.clicked_id, id(), _grab_style.tag_id))
             {
-                add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+                add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
                 return;
             }
             update_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
 
-        if (state == KeyPressState::release)
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        if (state == key_press_state::release)
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void TransparencySlider::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void transparency_slider::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             const auto drag_id = detail::get_context().io.drag_id;
             if (detail::is_slider_grab_hit(drag_id, id(), _grab_style.tag_id))
@@ -1531,16 +1532,16 @@ namespace auik
                 update_value_from_mouse();
             }
         }
-        else if (state == KeyPressState::repeat) update_value_from_mouse();
-        else if (state == KeyPressState::release) _drag_grab_offset = 0.0f;
+        else if (state == key_press_state::repeat) update_value_from_mouse();
+        else if (state == key_press_state::release) _drag_grab_offset = 0.0f;
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
-    void TransparencySlider::rebuild_track_visuals()
+    void transparency_slider::rebuild_track_visuals()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
         const auto &track_style = get_theme()->get_style(_track_style.id);
         _track_rect = resolve_track_rect(bounds(), track_style);
         _track_visual.clear_payload();
@@ -1558,24 +1559,24 @@ namespace auik
         if (!amal::is_rect_empty(_track_rect) && _colors.size() >= 2u)
         {
             _gradient_visual.valid = build_gradient_rect_vertex_data(
-                _gradient_visual.data, _track_rect, next_depth(_track_depth_range), clip_id(), _colors.data(),
+                _gradient_visual.data, _track_rect, detail::next_depth(_track_depth_range), clip_id(), _colors.data(),
                 static_cast<u32>(_colors.size()), track_style.border_radius(), track_style.corner_mask(), 1.0f);
         }
 
         if (track_style.has_visible_border())
         {
-            _track_visual.set_layer(detail::SliderTrackVisual::LayerBits::border);
+            _track_visual.set_layer(detail::slider_track_visual::layer_bits::border);
             amal::vec2 border_range{};
-            assign_next_depth(_track_depth_range, border_range);
-            detail::fill_border_only_instance(track_style, _track_rect, next_depth(border_range), clip_id(),
+            detail::assign_next_depth(_track_depth_range, border_range);
+            detail::fill_border_only_instance(track_style, _track_rect, detail::next_depth(border_range), clip_id(),
                                               _track_visual.border);
         }
-        else _track_visual.clear_layer(detail::SliderTrackVisual::LayerBits::border);
+        else _track_visual.clear_layer(detail::slider_track_visual::layer_bits::border);
     }
 
-    void TransparencySlider::rebuild_grab_visual()
+    void transparency_slider::rebuild_grab_visual()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _grab_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _grab_style.id == theme::STYLE_ID_INVALID) return;
 
         const auto &grab_style = get_theme()->get_style(_grab_style.id);
         const amal::vec2 grab_size = resolve_grab_size(grab_style);
@@ -1585,16 +1586,16 @@ namespace auik
         const f32 factor = amal::clamp((value() - _min_value) / range, 0.0f, 1.0f);
         _grab_rect = resolve_grab_rect(grab_style, factor, {grab_w, grab_h});
         _grab_hit_rect.bounds = _grab_rect;
-        _grab_hit_rect.depth = next_depth(_grab_depth_range);
+        _grab_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _grab_hit_rect.hit_depth = _grab_hit_rect.depth;
 
         const u16 grab_clip_id = clip_id();
-        const f32 grab_z = next_depth(_grab_depth_range);
+        const f32 grab_z = detail::next_depth(_grab_depth_range);
         _grab_visual.rect = _grab_rect;
         _grab_visual.z_order = grab_z;
         _grab_back_visual = {};
 
-        if (const Style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
+        if (const style *border_style = get_theme()->get_desc_style(AUIK_STYLE_TAG_GRADIENT_SLIDER_GRAB_BORDER))
         {
             const amal::vec2 border_size = resolve_grab_size(*border_style);
             const f32 border_w = amal::max(amal::round(border_size.x), _grab_rect.size.x);
@@ -1613,15 +1614,15 @@ namespace auik
                                             grab_style.border_thickness(), _grab_visual);
     }
 
-    void TransparencySlider::rebuild_cached_visuals()
+    void transparency_slider::rebuild_cached_visuals()
     {
         rebuild_track_visuals();
         rebuild_grab_visual();
     }
 
-    RangeSlider::RangeSlider(u32 id, f32 from_value, f32 to_value, f32 min_value, f32 max_value, amal::axis axis,
-                             f32 size, WidgetFlags widget_flags)
-        : Widget(id, widget_flags, EventFlagBits::click | EventFlagBits::drag,
+    range_slider::range_slider(u32 id, f32 from_value, f32 to_value, f32 min_value, f32 max_value, amal::axis axis,
+                               f32 size, struct widget_flags widget_flags)
+        : widget(id, widget_flags, event_flags::click | event_flags::drag,
                  {{0.0f, 0.0f}, detail::make_slider_style_size(size, axis)}, AUIK_STYLE_TAG_SLIDER),
           _from_value(from_value),
           _to_value(to_value),
@@ -1634,82 +1635,82 @@ namespace auik
         _from_grab_style.tag_id = AUIK_STYLE_TAG_SLIDER_GRAB;
         _to_grab_style.tag_id = AUIK_STYLE_TAG_SLIDER_GRAB;
         _from_hit_rect = detail::make_rect_data(id, _from_grab_style.tag_id, {}, 0xFFFFu, 0.0f, 0u,
-                                                static_cast<u32>(ActiveGrab::from));
+                                                static_cast<u32>(active_grab::from));
         _to_hit_rect =
-            detail::make_rect_data(id, _to_grab_style.tag_id, {}, 0xFFFFu, 0.0f, 0u, static_cast<u32>(ActiveGrab::to));
+            detail::make_rect_data(id, _to_grab_style.tag_id, {}, 0xFFFFu, 0.0f, 0u, static_cast<u32>(active_grab::to));
         if (_max_value < _min_value) acul::swap(_min_value, _max_value);
         set_values(from_value, to_value);
     }
 
-    RangeSlider::RangeSlider(u32 id, ModelBinding *binding, f32 min_value, f32 max_value, amal::axis axis, f32 size,
-                             WidgetFlags widget_flags)
-        : RangeSlider(id, 0.0f, 0.0f, min_value, max_value, axis, size, widget_flags)
+    range_slider::range_slider(u32 id, struct model_binding *binding, f32 min_value, f32 max_value, amal::axis axis,
+                               f32 size, struct widget_flags widget_flags)
+        : range_slider(id, 0.0f, 0.0f, min_value, max_value, axis, size, widget_flags)
     {
         set_model_binding(binding);
     }
 
-    StyleUpdateFlags RangeSlider::update_style()
+    style_update_flags range_slider::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
 
-        StyleUpdateFlags out = StyleUpdateFlagBits::none;
+        style_update_flags out = style_update_flags::none;
         bool track_or_fill_changed = false;
         bool grab_changed = false;
 
-        auto resolve_track_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_track_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_track_style, _track_style.tag_id, parent_id, state);
-            if (flags & StyleUpdateFlagBits::redraw) track_or_fill_changed = true;
+            if (flags & style_update_flags::redraw) track_or_fill_changed = true;
             return flags;
         };
 
-        auto resolve_fill_state = [&](StyleState state) -> StyleUpdateFlags {
+        auto resolve_fill_state = [&](enum style_state state) -> style_update_flags {
             const auto flags = resolve_style_selector(_fill_style, _fill_style.tag_id, parent_id, state);
-            if (flags & StyleUpdateFlagBits::redraw) track_or_fill_changed = true;
+            if (flags & style_update_flags::redraw) track_or_fill_changed = true;
             return flags;
         };
 
-        auto resolve_grab_state = [&](StyleSelector &selector, StyleState state) -> StyleUpdateFlags {
+        auto resolve_grab_state = [&](style_selector &selector, enum style_state state) -> style_update_flags {
             const auto flags = detail::resolve_selector_style_and_mark_redraw(selector, selector.tag_id, parent_id,
                                                                               state, grab_changed);
-            if (flags & StyleUpdateFlagBits::redraw) grab_changed = true;
+            if (flags & style_update_flags::redraw) grab_changed = true;
             return flags;
         };
 
-        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(StyleState::normal);
+        if (style_selector_needs_resolution(_track_style)) out |= resolve_track_state(style_state::normal);
         apply_style_layout(get_theme()->get_style(_track_style.id));
-        if (style_selector_needs_resolution(_fill_style)) out |= resolve_fill_state(StyleState::active);
+        if (style_selector_needs_resolution(_fill_style)) out |= resolve_fill_state(style_state::active);
         if (style_selector_needs_resolution(_from_grab_style))
-            out |= resolve_grab_state(_from_grab_style, StyleState::normal);
+            out |= resolve_grab_state(_from_grab_style, style_state::normal);
         if (style_selector_needs_resolution(_to_grab_style))
-            out |= resolve_grab_state(_to_grab_style, StyleState::normal);
+            out |= resolve_grab_state(_to_grab_style, style_state::normal);
 
         const auto transition = detail::get_widget_style_selector_transition(id());
         const bool prev_is_grab = transition.prev_id.tag_id == _from_grab_style.tag_id;
         const bool curr_is_grab = transition.current_id.tag_id == _from_grab_style.tag_id;
-        const bool curr_from = curr_is_grab && transition.current_id.element_id == static_cast<u32>(ActiveGrab::from);
-        const bool curr_to = curr_is_grab && transition.current_id.element_id == static_cast<u32>(ActiveGrab::to);
+        const bool curr_from = curr_is_grab && transition.current_id.element_id == static_cast<u32>(active_grab::from);
+        const bool curr_to = curr_is_grab && transition.current_id.element_id == static_cast<u32>(active_grab::to);
         if (prev_is_grab && (!curr_is_grab || transition.current_id.element_id != transition.prev_id.element_id ||
                              transition.current_state != transition.prev_state))
         {
-            if (transition.prev_id.element_id == static_cast<u32>(ActiveGrab::from))
-                out |= resolve_grab_state(_from_grab_style, StyleState::normal);
-            else if (transition.prev_id.element_id == static_cast<u32>(ActiveGrab::to))
-                out |= resolve_grab_state(_to_grab_style, StyleState::normal);
+            if (transition.prev_id.element_id == static_cast<u32>(active_grab::from))
+                out |= resolve_grab_state(_from_grab_style, style_state::normal);
+            else if (transition.prev_id.element_id == static_cast<u32>(active_grab::to))
+                out |= resolve_grab_state(_to_grab_style, style_state::normal);
         }
         if (curr_from) out |= resolve_grab_state(_from_grab_style, transition.current_state);
         if (curr_to) out |= resolve_grab_state(_to_grab_style, transition.current_state);
 
-        if (_active_grab != ActiveGrab::none)
+        if (_active_grab != active_grab::none)
         {
             const bool widget_active = detail::get_context().active_id == id();
-            if (_active_grab == ActiveGrab::from)
-                out |= resolve_grab_state(_from_grab_style, widget_active ? StyleState::active : StyleState::normal);
-            else out |= resolve_grab_state(_to_grab_style, widget_active ? StyleState::active : StyleState::normal);
+            if (_active_grab == active_grab::from)
+                out |= resolve_grab_state(_from_grab_style, widget_active ? style_state::active : style_state::normal);
+            else out |= resolve_grab_state(_to_grab_style, widget_active ? style_state::active : style_state::normal);
         }
         else
         {
-            if (!curr_from) out |= resolve_grab_state(_from_grab_style, StyleState::normal);
-            if (!curr_to) out |= resolve_grab_state(_to_grab_style, StyleState::normal);
+            if (!curr_from) out |= resolve_grab_state(_from_grab_style, style_state::normal);
+            if (!curr_to) out |= resolve_grab_state(_to_grab_style, style_state::normal);
         }
 
         if (track_or_fill_changed) rebuild_track_visuals();
@@ -1717,14 +1718,14 @@ namespace auik
         return out;
     }
 
-    void RangeSlider::update_layout_min_size_force()
+    void range_slider::update_layout_min_size_force()
     {
         const auto &track_style = get_theme()->get_style(_track_style.id);
         const amal::vec4 margin = track_style.margin();
         const amal::vec2 min_size = detail::resolve_slider_min_body_size(*this, track_style, _axis);
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
-    void RangeSlider::update_layout(bool min_size_known)
+    void range_slider::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -1734,17 +1735,17 @@ namespace auik
         const amal::vec2 min_required = required_size();
         amal::vec2 slider_size = {amal::max(size().x - margin.x - margin.z, 0.0f),
                                   amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (fill_width()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        else if (!is_width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        if (width_fill()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
+        else if (!width_fixed()) slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
         else slider_size.x = amal::max(slider_size.x, min_required.x - margin.x - margin.z);
-        if (!fill_height() && !is_height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
+        if (!height_fill() && !height_fixed()) slider_size.y = min_required.y - margin.y - margin.w;
         else slider_size.y = amal::max(slider_size.y, min_required.y - margin.y - margin.w);
 
         const amal::vec2 pos = {layout_origin.x + margin.x, layout_origin.y + margin.y};
         set_position(pos);
         set_layout_size(slider_size);
-        Widget::update_layout(true);
-        ACUL_ENSURE(parent() && "RangeSlider must have parent");
+        widget::update_layout(true);
+        ACUL_ENSURE(parent() && "range_slider must have parent");
         set_clip_id(parent()->content_clip_id());
         _from_hit_rect.clip_id = clip_id();
         _to_hit_rect.clip_id = clip_id();
@@ -1753,11 +1754,11 @@ namespace auik
         rebuild_grab_visuals();
     }
 
-    void RangeSlider::translate(const amal::vec2 &delta)
+    void range_slider::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
-        Widget::translate(delta);
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        widget::translate(delta);
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         _track_rect.offset += delta;
         _from_rect.offset += delta;
         _to_rect.offset += delta;
@@ -1767,12 +1768,12 @@ namespace auik
         rebuild_grab_visuals();
     }
 
-    void RangeSlider::rebuild_clip_rects()
+    void range_slider::rebuild_clip_rects()
     {
-        ACUL_ENSURE(parent() && "RangeSlider must have parent");
+        ACUL_ENSURE(parent() && "range_slider must have parent");
         set_clip_id(parent()->content_clip_id());
-        DrawDataID *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id, &_from_draw_id,
-                                 &_to_draw_id};
+        draw_data_id *hit_ids[] = {&_track_visual.background_draw_id, &_track_visual.fill_draw_id, &_from_draw_id,
+                                   &_to_draw_id};
         invalidate_hit_rect_batch(hit_ids, 4);
         _from_hit_rect.clip_id = clip_id();
         _to_hit_rect.clip_id = clip_id();
@@ -1780,66 +1781,66 @@ namespace auik
         rebuild_grab_visuals();
     }
 
-    void RangeSlider::reset_draw_records()
+    void range_slider::reset_draw_records()
     {
         detail::reset_track_draw_records(_track_visual);
         _from_draw_id = {};
         _to_draw_id = {};
     }
 
-    void RangeSlider::update_depth(const amal::vec2 &depth_range)
+    void range_slider::update_depth(const amal::vec2 &depth_range)
     {
-        Widget::update_depth(depth_range);
-        assign_next_depth(this->depth_range(), _track_depth_range);
-        assign_next_depth(_track_depth_range, _grab_depth_range);
+        widget::update_depth(depth_range);
+        detail::assign_next_depth(this->depth_range(), _track_depth_range);
+        detail::assign_next_depth(_track_depth_range, _grab_depth_range);
         rebuild_track_visuals();
         rebuild_grab_visuals();
     }
 
-    void RangeSlider::back_hit_depth()
+    void range_slider::back_hit_depth()
     {
-        Widget::back_hit_depth();
-        _from_hit_rect.hit_depth = get_rect().hit_depth;
-        _to_hit_rect.hit_depth = get_rect().hit_depth;
+        widget::back_hit_depth();
+        _from_hit_rect.hit_depth = rect().hit_depth;
+        _to_hit_rect.hit_depth = rect().hit_depth;
     }
 
-    void RangeSlider::restore_hit_depth()
+    void range_slider::restore_hit_depth()
     {
-        Widget::restore_hit_depth();
+        widget::restore_hit_depth();
         _from_hit_rect.hit_depth = _from_hit_rect.depth;
         _to_hit_rect.hit_depth = _to_hit_rect.depth;
     }
 
-    void RangeSlider::draw(DrawCtx &ctx)
+    void range_slider::draw(draw_ctx &ctx)
     {
         auto *quad_stream = get_primary_quads_stream();
         bool hit_pending = can_emit_hit(ctx);
         auto track_hit_rect =
             detail::make_slider_track_hit_rect(id(), _track_style.tag_id, _track_rect, clip_id(),
                                                detail::resolve_slider_track_hit_depth(depth_range()), _axis);
-        if (get_rect().hit_depth != get_rect().depth) track_hit_rect.hit_depth = get_rect().hit_depth;
+        if (rect().hit_depth != rect().depth) track_hit_rect.hit_depth = rect().hit_depth;
 
         bool layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.background_draw_id, _track_visual.background,
-                            track_hit_rect, _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::background),
-                            layer_hit);
+                            track_hit_rect,
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::background), layer_hit);
         if (layer_hit) hit_pending = false;
         layer_hit = hit_pending;
         emit_quads_instance(ctx, quad_stream, _track_visual.fill_draw_id, _track_visual.fill, track_hit_rect,
-                            _track_visual.has_layer(detail::SliderTrackVisual::LayerBits::fill), layer_hit);
+                            _track_visual.has_layer(detail::slider_track_visual::layer_bits::fill), layer_hit);
         if (layer_hit) hit_pending = false;
 
         emit_context_draw(ctx, quad_stream, _from_draw_id, &_from_visual, _from_hit_rect, can_emit_hit(ctx));
         emit_context_draw(ctx, quad_stream, _to_draw_id, &_to_visual, _to_hit_rect, can_emit_hit(ctx));
     }
 
-    bool RangeSlider::has_draw_record() const
+    bool range_slider::has_draw_record() const
     {
         return detail::has_render_record(_from_draw_id) || detail::has_render_record(_to_draw_id) ||
                detail::has_any_track_record(_track_visual);
     }
 
-    f32 RangeSlider::clamped_value(f32 value) const
+    f32 range_slider::clamped_value(f32 value) const
     {
         f32 out = amal::clamp(value, _min_value, _max_value);
         if (_step > 0.0f)
@@ -1851,7 +1852,7 @@ namespace auik
         return out;
     }
 
-    void RangeSlider::set_values(f32 from_value, f32 to_value)
+    void range_slider::set_values(f32 from_value, f32 to_value)
     {
         f32 from_clamped = clamped_value(from_value);
         f32 to_clamped = clamped_value(to_value);
@@ -1862,11 +1863,11 @@ namespace auik
         if (!changed) return;
         if (_model_binding)
         {
-            const ModelRecordID record_id =
+            const model_record_id record_id =
                 !_model_binding->records.empty() ? _model_binding->records[0] : AUIK_MODEL_RECORD_ID_INVALID;
-            ModelFieldAccess from_access{};
-            ModelFieldAccess to_access{};
-            acul::vector<ModelField *> changed_fields;
+            model_field_access from_access{};
+            model_field_access to_access{};
+            acul::vector<model_field *> changed_fields;
             if (access_model_binding_field(*_model_binding, record_id, AUIK_RANGE_SLIDER_START_FIELD, from_access) &&
                 write_model_field_access_value<f32>(_model_binding->db, _model_binding->model_id, from_access,
                                                     _from_value))
@@ -1884,13 +1885,13 @@ namespace auik
                 if (field) dispatch_model_field(*field);
         }
         const bool prevented = mark_changed();
-        detail::get_context().dirty_flags |= DirtyFlagBits::hit_rect_update;
+        detail::get_context().dirty_flags |= dirty_flags::hit_rect_update;
         rebuild_track_visuals();
         rebuild_grab_visuals();
         if (!prevented) redraw_external(has_draw_record());
     }
 
-    void RangeSlider::set_model_binding(ModelBinding *binding)
+    void range_slider::set_model_binding(struct model_binding *binding)
     {
         if (_model_binding)
         {
@@ -1901,7 +1902,7 @@ namespace auik
         _model_binding = binding;
         if (!_model_binding) return;
         auto sync_from_model = [this]() {
-            const ModelRecordID record_id =
+            const model_record_id record_id =
                 !_model_binding->records.empty() ? _model_binding->records[0] : AUIK_MODEL_RECORD_ID_INVALID;
             f32 from_value = 0.0f;
             f32 to_value = 0.0f;
@@ -1909,20 +1910,20 @@ namespace auik
                 read_model_binding_value(*_model_binding, record_id, AUIK_RANGE_SLIDER_END_FIELD, to_value))
                 set_values(from_value, to_value);
         };
-        _model_binding->on_records = [sync_from_model](const ModelRecordsEvent &) { sync_from_model(); };
-        _model_binding->on_field_change = [sync_from_model](ModelRecordID, ModelFieldID) { sync_from_model(); };
+        _model_binding->on_records = [sync_from_model](const model_records_event &) { sync_from_model(); };
+        _model_binding->on_field_change = [sync_from_model](model_record_id, model_field_id) { sync_from_model(); };
         attach_model_binding(*_model_binding);
         rebuild_model_binding_records(*_model_binding);
         sync_from_model();
     }
 
-    void RangeSlider::set_step(f32 step)
+    void range_slider::set_step(f32 step)
     {
         _step = amal::max(step, 0.0f);
         set_values(_from_value, _to_value);
     }
 
-    void RangeSlider::set_axis(amal::axis axis)
+    void range_slider::set_axis(amal::axis axis)
     {
         if (_axis == axis) return;
         _axis = axis;
@@ -1930,25 +1931,25 @@ namespace auik
         redraw_external(has_draw_record());
     }
 
-    void RangeSlider::set_style_tags(u32 track_tag_id, u32 fill_tag_id, u32 from_grab_tag_id, u32 to_grab_tag_id)
+    void range_slider::set_style_tags(u32 track_tag_id, u32 fill_tag_id, u32 from_grab_tag_id, u32 to_grab_tag_id)
     {
-        _track_style = {Theme::STYLE_ID_INVALID, track_tag_id};
-        _fill_style = {Theme::STYLE_ID_INVALID, fill_tag_id};
-        _from_grab_style = {Theme::STYLE_ID_INVALID, from_grab_tag_id};
-        _to_grab_style = {Theme::STYLE_ID_INVALID, to_grab_tag_id};
+        _track_style = {theme::STYLE_ID_INVALID, track_tag_id};
+        _fill_style = {theme::STYLE_ID_INVALID, fill_tag_id};
+        _from_grab_style = {theme::STYLE_ID_INVALID, from_grab_tag_id};
+        _to_grab_style = {theme::STYLE_ID_INVALID, to_grab_tag_id};
         _from_hit_rect.id.tag_id = from_grab_tag_id;
         _to_hit_rect.id.tag_id = to_grab_tag_id;
         rebuild_track_visuals();
         rebuild_grab_visuals();
     }
 
-    amal::vec2 RangeSlider::resolve_grab_size(const Style &grab_style) const
+    amal::vec2 range_slider::resolve_grab_size(const style &grab_style) const
     {
         const amal::vec4 grab_padding = grab_style.padding();
         return {amal::max(grab_padding.x + grab_padding.z, 1.0f), amal::max(grab_padding.y + grab_padding.w, 1.0f)};
     }
 
-    f32 RangeSlider::resolve_grab_center(f32 value, f32 outer_half_grab) const
+    f32 range_slider::resolve_grab_center(f32 value, f32 outer_half_grab) const
     {
         const f32 range = amal::max(_max_value - _min_value, 1e-5f);
         const f32 factor = amal::clamp((value - _min_value) / range, 0.0f, 1.0f);
@@ -1966,18 +1967,18 @@ namespace auik
         return _track_rect.offset.x + _track_rect.size.x * 0.5f;
     }
 
-    void RangeSlider::rebuild_track_visuals()
+    void range_slider::rebuild_track_visuals()
     {
-        if (_track_style.id == Theme::STYLE_ID_INVALID || _fill_style.id == Theme::STYLE_ID_INVALID) return;
+        if (_track_style.id == theme::STYLE_ID_INVALID || _fill_style.id == theme::STYLE_ID_INVALID) return;
 
         const auto &track_style = get_theme()->get_style(_track_style.id);
         _track_rect = detail::resolve_slider_track_rect(bounds(), track_style, _axis);
 
         _track_visual.clear_payload();
         _track_visual.background.rect = _track_rect;
-        _track_visual.background.z_order = next_depth(_track_depth_range);
+        _track_visual.background.z_order = detail::next_depth(_track_depth_range);
         if (fill_quads_instance_by_style(track_style, clip_id(), _track_visual.background))
-            _track_visual.set_layer(detail::SliderTrackVisual::LayerBits::background);
+            _track_visual.set_layer(detail::slider_track_visual::layer_bits::background);
 
         {
             const f32 from_clamped = amal::clamp(_from_value, _min_value, _max_value);
@@ -2005,9 +2006,9 @@ namespace auik
                     _track_visual.fill.rect.offset.x = left_x;
                     _track_visual.fill.rect.size.x = amal::max(right_x - left_x, 0.0f);
                 }
-                _track_visual.fill.z_order = next_depth(_track_depth_range);
+                _track_visual.fill.z_order = detail::next_depth(_track_depth_range);
                 if (fill_quads_instance_by_style(fill_style, clip_id(), _track_visual.fill))
-                    _track_visual.set_layer(detail::SliderTrackVisual::LayerBits::fill);
+                    _track_visual.set_layer(detail::slider_track_visual::layer_bits::fill);
                 if (!fill_style.has_visible_border())
                 {
                     _track_visual.fill.border_thickness = 0.0f;
@@ -2017,16 +2018,16 @@ namespace auik
         }
     }
 
-    void RangeSlider::rebuild_grab_visuals()
+    void range_slider::rebuild_grab_visuals()
     {
-        if (_from_grab_style.id == Theme::STYLE_ID_INVALID || _to_grab_style.id == Theme::STYLE_ID_INVALID)
+        if (_from_grab_style.id == theme::STYLE_ID_INVALID || _to_grab_style.id == theme::STYLE_ID_INVALID)
         {
             const u32 parent_id = parent() ? parent()->id() : 0u;
-            if (_from_grab_style.id == Theme::STYLE_ID_INVALID)
-                resolve_style_selector(_from_grab_style, _from_grab_style.tag_id, parent_id, StyleState::normal);
-            if (_to_grab_style.id == Theme::STYLE_ID_INVALID)
-                resolve_style_selector(_to_grab_style, _to_grab_style.tag_id, parent_id, StyleState::normal);
-            if (_from_grab_style.id == Theme::STYLE_ID_INVALID || _to_grab_style.id == Theme::STYLE_ID_INVALID) return;
+            if (_from_grab_style.id == theme::STYLE_ID_INVALID)
+                resolve_style_selector(_from_grab_style, _from_grab_style.tag_id, parent_id, style_state::normal);
+            if (_to_grab_style.id == theme::STYLE_ID_INVALID)
+                resolve_style_selector(_to_grab_style, _to_grab_style.tag_id, parent_id, style_state::normal);
+            if (_from_grab_style.id == theme::STYLE_ID_INVALID || _to_grab_style.id == theme::STYLE_ID_INVALID) return;
         }
 
         const auto &from_style = get_theme()->get_style(_from_grab_style.id);
@@ -2053,20 +2054,20 @@ namespace auik
                          ? detail::resolve_slider_grab_rect(from_style, center_x, from_center, {from_w, from_h})
                          : detail::resolve_slider_grab_rect(from_style, from_center, center_y, {from_w, from_h});
         _from_hit_rect.bounds = _from_rect;
-        _from_hit_rect.depth = next_depth(_grab_depth_range);
+        _from_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _from_hit_rect.hit_depth = _from_hit_rect.depth;
         _from_visual.rect = _from_rect;
-        _from_visual.z_order = next_depth(_grab_depth_range);
+        _from_visual.z_order = detail::next_depth(_grab_depth_range);
         fill_quads_instance_by_style(from_style, grab_clip_id, _from_visual);
 
         _to_rect = _axis == amal::axis::y
                        ? detail::resolve_slider_grab_rect(to_style, center_x, to_center, {to_w, to_h})
                        : detail::resolve_slider_grab_rect(to_style, to_center, center_y, {to_w, to_h});
         _to_hit_rect.bounds = _to_rect;
-        _to_hit_rect.depth = next_depth(_grab_depth_range);
+        _to_hit_rect.depth = detail::next_depth(_grab_depth_range);
         _to_hit_rect.hit_depth = _to_hit_rect.depth;
         _to_visual.rect = _to_rect;
-        _to_visual.z_order = next_depth(_grab_depth_range);
+        _to_visual.z_order = detail::next_depth(_grab_depth_range);
         fill_quads_instance_by_style(to_style, grab_clip_id, _to_visual);
 
         if (!from_style.has_visible_border())
@@ -2081,25 +2082,25 @@ namespace auik
         }
     }
 
-    void RangeSlider::rebuild_cached_visuals()
+    void range_slider::rebuild_cached_visuals()
     {
         rebuild_track_visuals();
         rebuild_grab_visuals();
     }
 
-    void RangeSlider::update_active_grab_from_mouse()
+    void range_slider::update_active_grab_from_mouse()
     {
         const auto hover_id = detail::get_context().hover_id;
         if (hover_id.widget_id == id() && hover_id.tag_id == _from_grab_style.tag_id &&
-            hover_id.element_id == static_cast<u32>(ActiveGrab::from))
+            hover_id.element_id == static_cast<u32>(active_grab::from))
         {
-            _active_grab = ActiveGrab::from;
+            _active_grab = active_grab::from;
             return;
         }
         if (hover_id.widget_id == id() && hover_id.tag_id == _to_grab_style.tag_id &&
-            hover_id.element_id == static_cast<u32>(ActiveGrab::to))
+            hover_id.element_id == static_cast<u32>(active_grab::to))
         {
-            _active_grab = ActiveGrab::to;
+            _active_grab = active_grab::to;
             return;
         }
 
@@ -2107,60 +2108,60 @@ namespace auik
         if (_axis == amal::axis::y)
         {
             const f32 track_mid_y = _track_rect.offset.y + _track_rect.size.y * 0.5f;
-            _active_grab = mouse_pos.y < track_mid_y ? ActiveGrab::to : ActiveGrab::from;
+            _active_grab = mouse_pos.y < track_mid_y ? active_grab::to : active_grab::from;
         }
         else
         {
             const f32 track_mid_x = _track_rect.offset.x + _track_rect.size.x * 0.5f;
-            _active_grab = mouse_pos.x > track_mid_x ? ActiveGrab::to : ActiveGrab::from;
+            _active_grab = mouse_pos.x > track_mid_x ? active_grab::to : active_grab::from;
         }
     }
 
-    void RangeSlider::update_active_value_from_mouse()
+    void range_slider::update_active_value_from_mouse()
     {
-        if (_active_grab == ActiveGrab::none) return;
+        if (_active_grab == active_grab::none) return;
         const f32 t = detail::resolve_slider_factor_from_mouse(_track_rect, _drag_grab_offset, _axis);
         const f32 target = _min_value + (_max_value - _min_value) * t;
 
-        if (_active_grab == ActiveGrab::from) set_values(amal::min(target, _to_value), _to_value);
+        if (_active_grab == active_grab::from) set_values(amal::min(target, _to_value), _to_value);
         else set_values(_from_value, amal::max(target, _from_value));
     }
 
-    void RangeSlider::on_click(MouseKey key, KeyPressState state, u32 click_count)
+    void range_slider::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
-        if (key != MouseKey::left) return;
+        if (key != mouse_key::left) return;
 
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             update_active_grab_from_mouse();
             const auto clicked_id = detail::get_context().io.clicked_id;
             const bool clicked_grab = clicked_id.widget_id == id() && clicked_id.tag_id == _from_grab_style.tag_id &&
-                                      (clicked_id.element_id == static_cast<u32>(ActiveGrab::from) ||
-                                       clicked_id.element_id == static_cast<u32>(ActiveGrab::to));
+                                      (clicked_id.element_id == static_cast<u32>(active_grab::from) ||
+                                       clicked_id.element_id == static_cast<u32>(active_grab::to));
             if (!clicked_grab) update_active_value_from_mouse();
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
             return;
         }
 
-        if (state == KeyPressState::release)
+        if (state == key_press_state::release)
         {
-            _active_grab = ActiveGrab::none;
-            add_render_command<detail::ClickEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+            _active_grab = active_grab::none;
+            add_render_command<detail::click_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
         }
     }
 
-    void RangeSlider::on_drag(const amal::vec2 &delta, KeyPressState state)
+    void range_slider::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         (void)delta;
-        if (state == KeyPressState::press)
+        if (state == key_press_state::press)
         {
             update_active_grab_from_mouse();
             const auto drag_id = detail::get_context().io.drag_id;
             const bool drag_from = drag_id.widget_id == id() && drag_id.tag_id == _from_grab_style.tag_id &&
-                                   drag_id.element_id == static_cast<u32>(ActiveGrab::from);
+                                   drag_id.element_id == static_cast<u32>(active_grab::from);
             const bool drag_to = drag_id.widget_id == id() && drag_id.tag_id == _to_grab_style.tag_id &&
-                                 drag_id.element_id == static_cast<u32>(ActiveGrab::to);
+                                 drag_id.element_id == static_cast<u32>(active_grab::to);
             if (drag_from) _drag_grab_offset = detail::resolve_drag_mouse_offset(_from_rect, _axis);
             else if (drag_to) _drag_grab_offset = detail::resolve_drag_mouse_offset(_to_rect, _axis);
             else
@@ -2169,26 +2170,26 @@ namespace auik
                 update_active_value_from_mouse();
             }
         }
-        else if (state == KeyPressState::repeat)
+        else if (state == key_press_state::repeat)
         {
-            if (_active_grab == ActiveGrab::none) update_active_grab_from_mouse();
+            if (_active_grab == active_grab::none) update_active_grab_from_mouse();
             update_active_value_from_mouse();
         }
-        else if (state == KeyPressState::release)
+        else if (state == key_press_state::release)
         {
-            _active_grab = ActiveGrab::none;
+            _active_grab = active_grab::none;
             _drag_grab_offset = 0.0f;
         }
         else return;
 
-        add_render_command<detail::DragEventTraits>(this, [this]() { redraw_external(has_draw_record()); });
+        add_render_command<detail::drag_event_traits>(this, [this]() { redraw_external(has_draw_record()); });
     }
 
     namespace
     {
-        void write_slider(acul::bin_stream &stream, umbf::Block *block)
+        void write_slider(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<Slider *>(block);
+            auto *widget = static_cast<slider *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->range_start_value())
@@ -2201,7 +2202,7 @@ namespace auik
                 .write(widget->grab_style_tag());
         }
 
-        umbf::Block *read_slider(acul::bin_stream &stream)
+        umbf::block *read_slider(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f32 value = 0.0f;
@@ -2224,17 +2225,17 @@ namespace auik
                 .read(grab_style_tag);
 
             const f32 size = amal::axis(axis) == amal::axis::y ? common.inline_size.y : common.inline_size.x;
-            auto *widget = acul::alloc<Slider>(common.id, value, min_value, max_value, range_start, amal::axis(axis),
-                                               size, WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<slider>(common.id, value, min_value, max_value, range_start, amal::axis(axis),
+                                               size, widget_flags(common.widget_flags));
             widget->set_style_tags(track_style_tag, fill_style_tag, grab_style_tag);
             widget->set_step(step);
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        void write_gradient_slider(acul::bin_stream &stream, umbf::Block *block)
+        void write_gradient_slider(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<GradientSlider *>(block);
+            auto *widget = static_cast<gradient_slider *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->min_value())
@@ -2248,7 +2249,7 @@ namespace auik
                 stream.write(widget->colors().data(), static_cast<u32>(widget->colors().size()));
         }
 
-        umbf::Block *read_gradient_slider(acul::bin_stream &stream)
+        umbf::block *read_gradient_slider(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f32 value = 0.0f;
@@ -2273,17 +2274,17 @@ namespace auik
             if (color_count != 0u) stream.read(colors.data(), color_count);
 
             const f32 size = amal::axis(axis) == amal::axis::y ? common.inline_size.y : common.inline_size.x;
-            auto *widget = acul::alloc<GradientSlider>(common.id, value, min_value, max_value, colors, amal::axis(axis),
-                                                       size, WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<gradient_slider>(common.id, value, min_value, max_value, colors,
+                                                        amal::axis(axis), size, widget_flags(common.widget_flags));
             widget->set_style_tags(track_style_tag, grab_style_tag);
             widget->set_step(step);
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        void write_transparency_slider(acul::bin_stream &stream, umbf::Block *block)
+        void write_transparency_slider(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<TransparencySlider *>(block);
+            auto *widget = static_cast<transparency_slider *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->value())
                 .write(widget->min_value())
@@ -2295,7 +2296,7 @@ namespace auik
                 .write(widget->grab_style_tag());
         }
 
-        umbf::Block *read_transparency_slider(acul::bin_stream &stream)
+        umbf::block *read_transparency_slider(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f32 value = 0.0f;
@@ -2316,17 +2317,17 @@ namespace auik
                 .read(grab_style_tag);
 
             const f32 size = amal::axis(axis) == amal::axis::y ? common.inline_size.y : common.inline_size.x;
-            auto *widget = acul::alloc<TransparencySlider>(common.id, value, min_value, max_value, size, color,
-                                                           amal::axis(axis), WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<transparency_slider>(common.id, value, min_value, max_value, size, color,
+                                                            amal::axis(axis), widget_flags(common.widget_flags));
             widget->set_style_tags(track_style_tag, grab_style_tag);
             widget->set_step(step);
             detail::apply_widget_common_data(widget, common);
             return widget;
         }
 
-        void write_range_slider(acul::bin_stream &stream, umbf::Block *block)
+        void write_range_slider(acul::bin_stream &stream, umbf::block *block)
         {
-            auto *widget = static_cast<RangeSlider *>(block);
+            auto *widget = static_cast<range_slider *>(block);
             detail::write_widget_common_data(stream, *widget);
             stream.write(widget->from_value())
                 .write(widget->to_value())
@@ -2340,7 +2341,7 @@ namespace auik
                 .write(widget->to_grab_style_tag());
         }
 
-        umbf::Block *read_range_slider(acul::bin_stream &stream)
+        umbf::block *read_range_slider(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             f32 from_value = 0.0f;
@@ -2365,8 +2366,8 @@ namespace auik
                 .read(to_grab_style_tag);
 
             const f32 size = amal::axis(axis) == amal::axis::y ? common.inline_size.y : common.inline_size.x;
-            auto *widget = acul::alloc<RangeSlider>(common.id, from_value, to_value, min_value, max_value,
-                                                    amal::axis(axis), size, WidgetFlags(common.widget_flags));
+            auto *widget = acul::alloc<range_slider>(common.id, from_value, to_value, min_value, max_value,
+                                                     amal::axis(axis), size, widget_flags(common.widget_flags));
             widget->set_style_tags(track_style_tag, fill_style_tag, from_grab_style_tag, to_grab_style_tag);
             widget->set_step(step);
             detail::apply_widget_common_data(widget, common);
@@ -2376,10 +2377,11 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream slider{read_slider, write_slider};
-        extern AUIK_EXPORT const umbf::registry::BlockStream gradient_slider{read_gradient_slider, write_gradient_slider};
-        extern AUIK_EXPORT const umbf::registry::BlockStream transparency_slider{read_transparency_slider,
-                                                                          write_transparency_slider};
-        extern AUIK_EXPORT const umbf::registry::BlockStream range_slider{read_range_slider, write_range_slider};
+        extern AUIK_EXPORT const umbf::registry::block_stream slider{read_slider, write_slider};
+        extern AUIK_EXPORT const umbf::registry::block_stream gradient_slider{read_gradient_slider,
+                                                                              write_gradient_slider};
+        extern AUIK_EXPORT const umbf::registry::block_stream transparency_slider{read_transparency_slider,
+                                                                                  write_transparency_slider};
+        extern AUIK_EXPORT const umbf::registry::block_stream range_slider{read_range_slider, write_range_slider};
     } // namespace streams
 } // namespace auik

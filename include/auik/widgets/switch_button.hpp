@@ -11,13 +11,13 @@
 
 namespace auik
 {
-    class SwitchButton final : public Widget, public umbf::Block
+    class switch_button final : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT SwitchButton(u32 id, bool value, WidgetFlags widget_flags);
-        AUIK_EXPORT SwitchButton(u32 id, ModelBinding *binding, WidgetFlags widget_flags);
+        AUIK_EXPORT switch_button(u32 id, bool value, struct widget_flags widget_flags);
+        AUIK_EXPORT switch_button(u32 id, struct model_binding *binding, struct widget_flags widget_flags);
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -25,29 +25,29 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
         u32 signature() const noexcept override { return AUIK_TAG_SWITCH_BUTTON; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
         bool value() const { return _value; }
         AUIK_EXPORT void set_value(bool value);
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
 
     private:
         bool _value = false;
-        ModelBinding *_model_binding = nullptr;
-        DrawDataID _track_draw{};
-        DrawDataID _grab_draw{};
-        StyleSelector _track_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SWITCH_BUTTON};
-        StyleSelector _grab_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SWITCH_BUTTON_GRAB};
-        detail::RectData _grab_rect{};
+        model_binding *_model_binding = nullptr;
+        draw_data_id _track_draw{};
+        draw_data_id _grab_draw{};
+        style_selector _track_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SWITCH_BUTTON};
+        style_selector _grab_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SWITCH_BUTTON_GRAB};
+        detail::rect_data _grab_rect{};
         amal::rect _track_rect{};
         amal::vec2 _track_depth_range{0.0f, 1.0f};
         amal::vec2 _grab_depth_range{0.0f, 1.0f};
 
-        amal::vec2 resolve_grab_size(const Style &grab_style) const;
-        amal::vec2 resolve_track_size(const Style &track_style, const Style &grab_style) const;
+        amal::vec2 resolve_grab_size(const style &grab_style) const;
+        amal::vec2 resolve_track_size(const style &track_style, const style &grab_style) const;
         u32 track_rect_tag() const;
         u32 track_style_tag() const;
         void sync_track_tag();
@@ -55,15 +55,15 @@ namespace auik
         bool has_draw_record() const;
     };
 
-    inline SwitchButton *make_switch_button(u32 id, bool value)
+    inline switch_button *make_switch_button(u32 id, bool value)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<SwitchButton>(id, value, widget_flags);
+        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
+                                             widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<switch_button>(id, value, widget_flags);
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream switch_button;
+        extern AUIK_EXPORT const umbf::registry::block_stream switch_button;
     }
 } // namespace auik

@@ -10,13 +10,13 @@
 
 namespace auik
 {
-    class RadioButton final : public Widget, public umbf::Block
+    class radio_button final : public widget, public umbf::block
     {
     public:
-        AUIK_EXPORT RadioButton(u32 id, bool value, WidgetFlags widget_flags);
-        AUIK_EXPORT RadioButton(u32 id, ModelBinding *binding, WidgetFlags widget_flags);
+        AUIK_EXPORT radio_button(u32 id, bool value, struct widget_flags widget_flags);
+        AUIK_EXPORT radio_button(u32 id, struct model_binding *binding, struct widget_flags widget_flags);
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
@@ -24,42 +24,42 @@ namespace auik
         AUIK_EXPORT void update_depth(const amal::vec2 &depth_range) override;
         AUIK_EXPORT void back_hit_depth() override;
         AUIK_EXPORT void restore_hit_depth() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
         u32 signature() const noexcept override { return AUIK_TAG_RADIO_BUTTON; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
 
         bool value() const { return _value; }
         AUIK_EXPORT void set_value(bool value);
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
+        AUIK_EXPORT void set_model_binding(struct model_binding *binding);
 
     private:
         bool _value = false;
-        ModelBinding *_model_binding = nullptr;
-        DrawDataID _background_draw{};
-        DrawDataID _indicator_draw{};
-        StyleSelector _background_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RADIO_BUTTON};
-        StyleSelector _indicator_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RADIO_BUTTON_INDICATOR};
-        detail::RectData _indicator_rect{};
+        model_binding *_model_binding = nullptr;
+        draw_data_id _background_draw{};
+        draw_data_id _indicator_draw{};
+        style_selector _background_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RADIO_BUTTON};
+        style_selector _indicator_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_RADIO_BUTTON_INDICATOR};
+        detail::rect_data _indicator_rect{};
         amal::rect _background_rect{};
         amal::vec2 _background_depth_range{0.0f, 1.0f};
         amal::vec2 _indicator_depth_range{0.0f, 1.0f};
 
-        amal::vec2 resolve_indicator_size(const Style &indicator_style) const;
-        amal::vec2 resolve_background_size(const Style &background_style) const;
+        amal::vec2 resolve_indicator_size(const style &indicator_style) const;
+        amal::vec2 resolve_background_size(const style &background_style) const;
         void rebuild_indicator_layout();
         bool has_draw_record() const;
     };
 
-    inline RadioButton *make_radio_button(u32 id, bool value)
+    inline radio_button *make_radio_button(u32 id, bool value)
     {
-        constexpr WidgetFlags widget_flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                             WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable;
-        return acul::alloc<RadioButton>(id, value, widget_flags);
+        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
+                                             widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<radio_button>(id, value, widget_flags);
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream radio_button;
+        extern AUIK_EXPORT const umbf::registry::block_stream radio_button;
     }
 } // namespace auik

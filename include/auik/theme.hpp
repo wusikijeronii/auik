@@ -1,21 +1,20 @@
 #pragma once
 
-#include <acul/cstddef.hpp>
-#include <acul/type_traits.hpp>
-#include <acul/cstring.hpp>
-#include <acul/utility.hpp>
 #include <acul/any.hpp>
 #include <acul/assert.hpp>
+#include <acul/cstddef.hpp>
+#include <acul/cstring.hpp>
 #include <acul/enum.hpp>
 #include <acul/hash/hashmap.hpp>
 #include <acul/hash/utils.hpp>
 #include <acul/scalars.hpp>
+#include <acul/type_traits.hpp>
+#include <acul/utility.hpp>
 #include <acul/vector.hpp>
 #include <amal/color.hpp>
 #include <amal/vector.hpp>
 #include <auik/symbol_export.h>
 #include <auik/widget_tags.hpp>
-
 
 #define AUIK_SIZE_X_MIN_FIT         0x0
 #define AUIK_SIZE_Y_MIN_FIT         AUIK_SIZE_X_MIN_FIT
@@ -44,11 +43,11 @@
 
 namespace auik
 {
-    class Font;
-    enum class TextOverflowMode : u8;
-    enum class TextWrapMode : u8;
+    class font;
+    enum class text_overflow_mode : u8;
+    enum class text_wrap_mode : u8;
 
-    enum class HAlign : u8
+    enum class horizontal_align : u8
     {
         left,
         center,
@@ -56,7 +55,7 @@ namespace auik
         none = 0xFFu
     };
 
-    enum class VAlign : u8
+    enum class vertical_align : u8
     {
         none,
         top,
@@ -68,7 +67,7 @@ namespace auik
     {
         inline constexpr u32 pack_rgba8(u8 r, u8 g, u8 b, u8 a)
         {
-            // Match GLSL unpackUnorm4x8(): x=LSB -> r, y -> g, z -> b, w=MSB -> a.
+            // match GLSL unpackUnorm4x8(): x=LSB -> r, y -> g, z -> b, w=MSB -> a.
             return static_cast<u32>(r) | (static_cast<u32>(g) << 8u) | (static_cast<u32>(b) << 16u) |
                    (static_cast<u32>(a) << 24u);
         }
@@ -82,7 +81,7 @@ namespace auik
             return pack_rgba8(to_u8(color.x), to_u8(color.y), to_u8(color.z), to_u8(color.w));
         }
 
-        struct StylePropertiesBits
+        struct style_property_flags_scope
         {
             enum enum_type : u32
             {
@@ -107,17 +106,14 @@ namespace auik
                 max_height = 0x20000,
                 border_mask = 0x40000
             };
-
-            using flag_bitmask = acul::true_type;
         };
+        ACUL_ENUM_FLAGS(style_property_flags);
 
-        using StylePropertyFlags = acul::flags<StylePropertiesBits>;
-
-        constexpr StylePropertyFlags g_style_visible_draw_mask =
-            StylePropertiesBits::border_color | StylePropertiesBits::background_color;
+        constexpr style_property_flags g_style_visible_draw_mask =
+            style_property_flags::border_color | style_property_flags::background_color;
     } // namespace detail
 
-    enum class StyleState : u8
+    enum class style_state : u8
     {
         normal,
         hover,
@@ -125,23 +121,23 @@ namespace auik
         focus,
         max
     };
-    using StyleID = u32;
+    using style_id = u32;
 
-    struct StyleExtra
+    struct style_extra
     {
-        StyleExtra *root = nullptr;
-        StyleExtra *next = nullptr;
+        style_extra *root = nullptr;
+        style_extra *next = nullptr;
         u32 id = 0u;
         u32 size = 0u;
     };
 
-    enum class AspectRatioMode : u8
+    enum class aspect_ratio_mode : u8
     {
         initial,
         preserve
     };
 
-    enum class OverflowMode : u8
+    enum class overflow_mode : u8
     {
         visible,
         hidden,
@@ -149,37 +145,37 @@ namespace auik
         scroll
     };
 
-    struct StyleExtraAlign
+    struct style_extra_align
     {
         u32 flags = 0u;
     };
 
-    struct StyleExtraText
+    struct style_extra_text
     {
-        TextWrapMode wrap = static_cast<TextWrapMode>(0u);
-        TextOverflowMode overflow = static_cast<TextOverflowMode>(1u);
+        text_wrap_mode wrap = static_cast<text_wrap_mode>(0u);
+        text_overflow_mode overflow = static_cast<text_overflow_mode>(1u);
     };
 
-    struct StyleExtraOverflow
+    struct style_extra_overflow
     {
-        OverflowMode x = OverflowMode::visible;
-        OverflowMode y = OverflowMode::visible;
+        overflow_mode x = overflow_mode::visible;
+        overflow_mode y = overflow_mode::visible;
     };
 
-    struct StyleExtraAspectRatio
+    struct style_extra_aspect_ratio
     {
-        AspectRatioMode mode = AspectRatioMode::initial;
+        aspect_ratio_mode mode = aspect_ratio_mode::initial;
     };
 
-    class Style final
+    class style final
     {
     public:
-        Style() = default;
-        explicit Style(size_t extra_storage_size) { create_extra_storage(extra_storage_size); }
-        Style(const Style &other) { *this = other; }
-        Style(Style &&other) noexcept { *this = acul::move(other); }
+        style() = default;
+        explicit style(size_t extra_storage_size) { create_extra_storage(extra_storage_size); }
+        style(const style &other) { *this = other; }
+        style(style &&other) noexcept { *this = acul::move(other); }
 
-        Style &operator=(const Style &other)
+        style &operator=(const style &other)
         {
             if (this == &other) return *this;
             destroy_extra();
@@ -206,7 +202,7 @@ namespace auik
             return *this;
         }
 
-        Style &operator=(Style &&other) noexcept
+        style &operator=(style &&other) noexcept
         {
             if (this == &other) return *this;
             destroy_extra();
@@ -231,274 +227,274 @@ namespace auik
             _mask = other._mask;
             _disabled_mask = other._disabled_mask;
             other._extra = nullptr;
-            other._mask &= ~detail::StylePropertyFlags(detail::StylePropertiesBits::extra);
+            other._mask &= ~detail::style_property_flags(detail::style_property_flags::extra);
             return *this;
         }
 
         [[nodiscard]] const amal::vec4 &padding() const { return _padding; }
-        Style &padding(const amal::vec4 &value)
+        style &padding(const amal::vec4 &value)
         {
             _padding = value;
-            enable(detail::StylePropertiesBits::padding);
+            enable(detail::style_property_flags::padding);
             return *this;
         }
-        Style &padding(const amal::vec2 &value)
+        style &padding(const amal::vec2 &value)
         {
             _padding = {value.x, value.y, value.x, value.y};
-            enable(detail::StylePropertiesBits::padding);
+            enable(detail::style_property_flags::padding);
             return *this;
         }
 
         [[nodiscard]] const amal::vec4 &margin() const { return _margin; }
-        Style &margin(const amal::vec4 &value)
+        style &margin(const amal::vec4 &value)
         {
             _margin = value;
-            enable(detail::StylePropertiesBits::margin);
+            enable(detail::style_property_flags::margin);
             return *this;
         }
-        Style &margin(const amal::vec2 &value)
+        style &margin(const amal::vec2 &value)
         {
             _margin = {value.x, value.y, value.x, value.y};
-            enable(detail::StylePropertiesBits::margin);
+            enable(detail::style_property_flags::margin);
             return *this;
         }
 
         [[nodiscard]] u32 background_color() const { return _background_color; }
-        Style &background_color(const amal::vec4 &value)
+        style &background_color(const amal::vec4 &value)
         {
             _background_color = detail::pack_rgba8(value);
-            enable(detail::StylePropertiesBits::background_color);
+            enable(detail::style_property_flags::background_color);
             return *this;
         }
-        Style &background_color(u32 value)
+        style &background_color(u32 value)
         {
             _background_color = value;
-            enable(detail::StylePropertiesBits::background_color);
+            enable(detail::style_property_flags::background_color);
             return *this;
         }
 
         [[nodiscard]] u32 text_color() const { return _text_color; }
-        Style &text_color(const amal::vec4 &value)
+        style &text_color(const amal::vec4 &value)
         {
             _text_color = detail::pack_rgba8(value);
-            enable(detail::StylePropertiesBits::text_color);
+            enable(detail::style_property_flags::text_color);
             return *this;
         }
-        Style &text_color(u32 value)
+        style &text_color(u32 value)
         {
             _text_color = value;
-            enable(detail::StylePropertiesBits::text_color);
+            enable(detail::style_property_flags::text_color);
             return *this;
         }
 
         [[nodiscard]] f32 text_size() const { return _text_size; }
-        Style &text_size(f32 value)
+        style &text_size(f32 value)
         {
             _text_size = value;
-            enable(detail::StylePropertiesBits::text_size);
+            enable(detail::style_property_flags::text_size);
             return *this;
         }
 
-        [[nodiscard]] Font *font() const { return _font; }
-        Style &font(Font *value)
+        [[nodiscard]] class font *font() const { return _font; }
+        style &font(class font *value)
         {
             _font = value;
-            enable(detail::StylePropertiesBits::font);
+            enable(detail::style_property_flags::font);
             return *this;
         }
 
         [[nodiscard]] f32 inline_spacing() const { return _inline_spacing; }
-        Style &inline_spacing(f32 value)
+        style &inline_spacing(f32 value)
         {
             _inline_spacing = value;
-            enable(detail::StylePropertiesBits::inline_spacing);
+            enable(detail::style_property_flags::inline_spacing);
             return *this;
         }
 
         [[nodiscard]] f32 width() const { return _size.x; }
-        Style &width(f32 value)
+        style &width(f32 value)
         {
             _size.x = value;
-            enable(detail::StylePropertiesBits::width);
+            enable(detail::style_property_flags::width);
             return *this;
         }
 
         [[nodiscard]] f32 height() const { return _size.y; }
-        Style &height(f32 value)
+        style &height(f32 value)
         {
             _size.y = value;
-            enable(detail::StylePropertiesBits::height);
+            enable(detail::style_property_flags::height);
             return *this;
         }
 
         [[nodiscard]] const amal::vec2 &size() const { return _size; }
-        Style &size(const amal::vec2 &value)
+        style &size(const amal::vec2 &value)
         {
             _size = value;
-            enable(detail::StylePropertiesBits::width | detail::StylePropertiesBits::height);
+            enable(detail::style_property_flags::width | detail::style_property_flags::height);
             return *this;
         }
 
         [[nodiscard]] f32 min_width() const { return _min_width; }
-        Style &min_width(f32 value)
+        style &min_width(f32 value)
         {
             _min_width = value;
-            enable(detail::StylePropertiesBits::min_width);
+            enable(detail::style_property_flags::min_width);
             return *this;
         }
 
         [[nodiscard]] f32 min_height() const { return _min_height; }
-        Style &min_height(f32 value)
+        style &min_height(f32 value)
         {
             _min_height = value;
-            enable(detail::StylePropertiesBits::min_height);
+            enable(detail::style_property_flags::min_height);
             return *this;
         }
 
         [[nodiscard]] f32 max_width() const { return _max_width; }
-        Style &max_width(f32 value)
+        style &max_width(f32 value)
         {
             _max_width = value;
-            enable(detail::StylePropertiesBits::max_width);
+            enable(detail::style_property_flags::max_width);
             return *this;
         }
 
         [[nodiscard]] f32 max_height() const { return _max_height; }
-        Style &max_height(f32 value)
+        style &max_height(f32 value)
         {
             _max_height = value;
-            enable(detail::StylePropertiesBits::max_height);
+            enable(detail::style_property_flags::max_height);
             return *this;
         }
 
         [[nodiscard]] u32 border_color() const { return _border_color; }
-        Style &border_color(const amal::vec4 &value)
+        style &border_color(const amal::vec4 &value)
         {
             _border_color = detail::pack_rgba8(value);
-            enable(detail::StylePropertiesBits::border_color);
+            enable(detail::style_property_flags::border_color);
             return *this;
         }
-        Style &border_color(u32 value)
+        style &border_color(u32 value)
         {
             _border_color = value;
-            enable(detail::StylePropertiesBits::border_color);
+            enable(detail::style_property_flags::border_color);
             return *this;
         }
 
         [[nodiscard]] f32 border_radius() const { return _border_radius; }
-        Style &border_radius(f32 value)
+        style &border_radius(f32 value)
         {
             _border_radius = value;
-            enable(detail::StylePropertiesBits::border_radius);
+            enable(detail::style_property_flags::border_radius);
             if (value <= 0.0f)
             {
                 _corner_mask = 0u;
-                enable(detail::StylePropertiesBits::corner_mask);
+                enable(detail::style_property_flags::corner_mask);
             }
-            else if (!(_mask & detail::StylePropertiesBits::corner_mask))
+            else if (!(_mask & detail::style_property_flags::corner_mask))
             {
-                // Apply default rounding to all corners only when corner_mask was not set explicitly.
+                // apply default rounding to all corners only when corner_mask was not set explicitly.
                 _corner_mask = 0xFu;
-                enable(detail::StylePropertiesBits::corner_mask);
+                enable(detail::style_property_flags::corner_mask);
             }
             return *this;
         }
 
         [[nodiscard]] f32 border_thickness() const { return _border_thickness; }
-        Style &border_thickness(f32 value)
+        style &border_thickness(f32 value)
         {
             _border_thickness = value;
-            enable(detail::StylePropertiesBits::border_thickness);
+            enable(detail::style_property_flags::border_thickness);
             return *this;
         }
         [[nodiscard]] bool has_visible_border() const { return _border_thickness > 0.0f && _border_color != 0u; }
 
         [[nodiscard]] u32 border_mask() const { return _border_mask; }
-        Style &border_mask(u32 value)
+        style &border_mask(u32 value)
         {
             _border_mask = value & 0xFu;
-            enable(detail::StylePropertiesBits::border_mask);
+            enable(detail::style_property_flags::border_mask);
             return *this;
         }
 
         [[nodiscard]] u32 corner_mask() const { return _corner_mask; }
-        Style &corner_mask(u32 value)
+        style &corner_mask(u32 value)
         {
             _corner_mask = value;
-            enable(detail::StylePropertiesBits::corner_mask);
+            enable(detail::style_property_flags::corner_mask);
             return *this;
         }
 
-        [[nodiscard]] const StyleExtra *extra() const { return _extra ? _extra->next : nullptr; }
+        [[nodiscard]] const style_extra *extra() const { return _extra ? _extra->next : nullptr; }
 
-        [[nodiscard]] static const void *extra_data(const StyleExtra *node)
+        [[nodiscard]] static const void *extra_data(const style_extra *node)
         {
             return node ? reinterpret_cast<const u8 *>(node) + extra_header_size() : nullptr;
         }
 
-        [[nodiscard]] const StyleExtra *extra(u32 id) const
+        [[nodiscard]] const style_extra *extra(u32 id) const
         {
             for (auto *node = extra(); node; node = node->next)
                 if (node->id == id) return node;
             return nullptr;
         }
 
-        [[nodiscard]] const StyleExtraAlign *align_settings() const
+        [[nodiscard]] const style_extra_align *align_settings() const
         {
             const auto *node = extra(AUIK_STYLE_EXTRA_ALIGN);
-            return node ? static_cast<const StyleExtraAlign *>(extra_data(node)) : nullptr;
+            return node ? static_cast<const style_extra_align *>(extra_data(node)) : nullptr;
         }
 
-        [[nodiscard]] const StyleExtraText *text_settings() const
+        [[nodiscard]] const style_extra_text *text_settings() const
         {
             const auto *node = extra(AUIK_STYLE_EXTRA_TEXT);
-            return node ? static_cast<const StyleExtraText *>(extra_data(node)) : nullptr;
+            return node ? static_cast<const style_extra_text *>(extra_data(node)) : nullptr;
         }
 
-        [[nodiscard]] const StyleExtraOverflow *overflow_settings() const
+        [[nodiscard]] const style_extra_overflow *overflow_settings() const
         {
             const auto *node = extra(AUIK_STYLE_EXTRA_OVERFLOW);
-            return node ? static_cast<const StyleExtraOverflow *>(extra_data(node)) : nullptr;
+            return node ? static_cast<const style_extra_overflow *>(extra_data(node)) : nullptr;
         }
 
-        [[nodiscard]] const StyleExtraAspectRatio *aspect_ratio_settings() const
+        [[nodiscard]] const style_extra_aspect_ratio *aspect_ratio_settings() const
         {
             const auto *node = extra(AUIK_STYLE_EXTRA_ASPECT_RATIO);
-            return node ? static_cast<const StyleExtraAspectRatio *>(extra_data(node)) : nullptr;
+            return node ? static_cast<const style_extra_aspect_ratio *>(extra_data(node)) : nullptr;
         }
 
-        Style &align_extra(const StyleExtraAlign &value)
+        style &align_extra(const style_extra_align &value)
         {
-            if (set_extra(AUIK_STYLE_EXTRA_ALIGN, value)) enable(detail::StylePropertiesBits::extra);
+            if (set_extra(AUIK_STYLE_EXTRA_ALIGN, value)) enable(detail::style_property_flags::extra);
             return *this;
         }
 
-        Style &text_extra(const StyleExtraText &value)
+        style &text_extra(const style_extra_text &value)
         {
-            if (set_extra(AUIK_STYLE_EXTRA_TEXT, value)) enable(detail::StylePropertiesBits::extra);
+            if (set_extra(AUIK_STYLE_EXTRA_TEXT, value)) enable(detail::style_property_flags::extra);
             return *this;
         }
 
-        Style &overflow_extra(const StyleExtraOverflow &value)
+        style &overflow_extra(const style_extra_overflow &value)
         {
-            if (set_extra(AUIK_STYLE_EXTRA_OVERFLOW, value)) enable(detail::StylePropertiesBits::extra);
+            if (set_extra(AUIK_STYLE_EXTRA_OVERFLOW, value)) enable(detail::style_property_flags::extra);
             return *this;
         }
 
-        Style &aspect_ratio_extra(const StyleExtraAspectRatio &value)
+        style &aspect_ratio_extra(const style_extra_aspect_ratio &value)
         {
-            if (set_extra(AUIK_STYLE_EXTRA_ASPECT_RATIO, value)) enable(detail::StylePropertiesBits::extra);
+            if (set_extra(AUIK_STYLE_EXTRA_ASPECT_RATIO, value)) enable(detail::style_property_flags::extra);
             return *this;
         }
 
-        Style &copy_extra(const StyleExtra &extra, const void *data)
+        style &copy_extra(const style_extra &extra, const void *data)
         {
             if (this->extra(extra.id)) return *this;
-            if (write_extra(extra.id, data, extra.size)) enable(detail::StylePropertiesBits::extra);
+            if (write_extra(extra.id, data, extra.size)) enable(detail::style_property_flags::extra);
             return *this;
         }
 
-        Style &disable(detail::StylePropertyFlags properties)
+        style &disable(detail::style_property_flags properties)
         {
             _mask &= ~properties;
             _disabled_mask |= properties;
@@ -509,12 +505,12 @@ namespace auik
         {
             if (_extra) acul::release(_extra);
             _extra = nullptr;
-            _mask &= ~detail::StylePropertyFlags(detail::StylePropertiesBits::extra);
-            _disabled_mask &= ~detail::StylePropertyFlags(detail::StylePropertiesBits::extra);
+            _mask &= ~detail::style_property_flags(detail::style_property_flags::extra);
+            _disabled_mask &= ~detail::style_property_flags(detail::style_property_flags::extra);
         }
 
-        [[nodiscard]] detail::StylePropertyFlags mask() const { return _mask; }
-        [[nodiscard]] detail::StylePropertyFlags disabled_mask() const { return _disabled_mask; }
+        [[nodiscard]] detail::style_property_flags mask() const { return _mask; }
+        [[nodiscard]] detail::style_property_flags disabled_mask() const { return _disabled_mask; }
 
         static constexpr size_t extra_storage_size(size_t data_size)
         {
@@ -522,7 +518,7 @@ namespace auik
         }
 
     private:
-        void enable(detail::StylePropertyFlags properties)
+        void enable(detail::style_property_flags properties)
         {
             _disabled_mask &= ~properties;
             _mask |= properties;
@@ -534,21 +530,21 @@ namespace auik
             return (value + alignment - 1u) & ~(alignment - 1u);
         }
 
-        static constexpr size_t extra_header_size() { return align_extra_size(sizeof(StyleExtra)); }
+        static constexpr size_t extra_header_size() { return align_extra_size(sizeof(style_extra)); }
         void create_extra_storage(size_t storage_size)
         {
             if (storage_size == 0u) return;
             ACUL_ENSURE(storage_size <= UINT32_MAX && "style extra storage is too large");
             const size_t allocation_size = extra_header_size() + storage_size;
-            const size_t node_count = (allocation_size + sizeof(StyleExtra) - 1u) / sizeof(StyleExtra);
-            _extra = acul::mem_allocator<StyleExtra>::allocate(node_count);
+            const size_t node_count = (allocation_size + sizeof(style_extra) - 1u) / sizeof(style_extra);
+            _extra = acul::mem_allocator<style_extra>::allocate(node_count);
             ACUL_ASSERT(_extra && "failed to allocate style extra storage");
-            if (_extra) *_extra = StyleExtra{_extra, nullptr, 0u, static_cast<u32>(storage_size)};
+            if (_extra) *_extra = style_extra{_extra, nullptr, 0u, static_cast<u32>(storage_size)};
         }
 
-        StyleExtra *mutable_extra(u32 id)
+        style_extra *mutable_extra(u32 id)
         {
-            return const_cast<StyleExtra *>(static_cast<const Style *>(this)->extra(id));
+            return const_cast<style_extra *>(static_cast<const style *>(this)->extra(id));
         }
 
         bool write_extra(u32 id, const void *data, size_t data_size)
@@ -556,15 +552,15 @@ namespace auik
             ACUL_ASSERT(_extra && "style extra storage was not declared");
             if (!_extra) return false;
             const size_t record_size = extra_storage_size(data_size);
-            StyleExtra *tail = _extra;
+            style_extra *tail = _extra;
             while (tail->next) tail = tail->next;
             auto *storage = reinterpret_cast<u8 *>(_extra) + extra_header_size();
             auto *node_ptr = tail == _extra ? storage : reinterpret_cast<u8 *>(tail) + extra_storage_size(tail->size);
             const size_t used = static_cast<size_t>(node_ptr - storage);
             ACUL_ASSERT(used + record_size <= _extra->size && "style extra storage was not declared");
             if (used + record_size > _extra->size) return false;
-            auto *node = reinterpret_cast<StyleExtra *>(node_ptr);
-            *node = StyleExtra{_extra, nullptr, id, static_cast<u32>(data_size)};
+            auto *node = reinterpret_cast<style_extra *>(node_ptr);
+            *node = style_extra{_extra, nullptr, id, static_cast<u32>(data_size)};
             tail->next = node;
             auto *dst = node_ptr + extra_header_size();
             acul::memset(dst, 0, align_extra_size(data_size));
@@ -572,11 +568,11 @@ namespace auik
             return true;
         }
 
-        void clone_extra(const Style &other)
+        void clone_extra(const style &other)
         {
             if (!other._extra) return;
             create_extra_storage(other._extra->size);
-            for (const StyleExtra *node = other.extra(); node; node = node->next)
+            for (const style_extra *node = other.extra(); node; node = node->next)
                 write_extra(node->id, extra_data(node), node->size);
         }
 
@@ -609,57 +605,58 @@ namespace auik
         f32 _min_height{0.0f};
         f32 _max_width{0.0f};
         f32 _max_height{0.0f};
-        Font *_font{nullptr};
+        class font *_font{nullptr};
         u32 _corner_mask{0};
-        StyleExtra *_extra = nullptr;
-        detail::StylePropertyFlags _mask{0};
-        detail::StylePropertyFlags _disabled_mask{0};
+        style_extra *_extra = nullptr;
+        detail::style_property_flags _mask{0};
+        detail::style_property_flags _disabled_mask{0};
     };
 
-    inline Style make_style(size_t extra_storage_size = 0u) { return Style(extra_storage_size); }
+    inline style make_style(size_t extra_storage_size = 0u) { return style(extra_storage_size); }
 
-    class Theme final
+    class theme final
     {
     public:
-        static constexpr StyleID STYLE_ID_INVALID = static_cast<StyleID>(-1);
+        static constexpr style_id STYLE_ID_INVALID = static_cast<style_id>(-1);
 
-        Theme() = default;
-        ~Theme() { destroy(); }
+        theme() = default;
+        ~theme() { destroy(); }
 
-        StyleID add_style(u32 key, const Style &style, StyleState state = StyleState::normal)
+        style_id add_style(u32 key, const class style &style, enum style_state state = style_state::normal)
         {
-            return add_desc(key, Style(style), state);
+            return add_desc(key, style, state);
         }
 
-        // Transfers ownership of extra data to the theme without cloning it.
-        StyleID add_style(u32 key, Style &&style, StyleState state = StyleState::normal)
+        // transfers ownership of extra data to the theme without cloning it.
+        style_id add_style(u32 key, style &&style, enum style_state state = style_state::normal)
         {
             return add_desc(key, acul::move(style), state);
         }
 
-        StyleID get(u32 key, StyleState state = StyleState::normal) const
+        style_id get(u32 key, enum style_state state = style_state::normal) const
         {
             auto it = _style_options.find(make_theme_key(key, state));
             return it == _style_options.end() ? STYLE_ID_INVALID : it->second;
         }
 
-        const Style *get_desc_style(u32 key, StyleState state = StyleState::normal) const
+        const style *get_desc_style(u32 key, enum style_state state = style_state::normal) const
         {
-            const StyleID id = get(key, state);
+            const style_id id = get(key, state);
             if (id == STYLE_ID_INVALID) return nullptr;
             ACUL_ASSERT(id < _style_options_pool.size());
             return _style_options_pool[id];
         }
 
-        const Style &get_style(StyleID id) const
+        const style &get_style(style_id id) const
         {
-            static const Style empty_style;
+            static const style empty_style;
             ACUL_ENSURE(id < _resolved_pool.size() && _resolved_pool[id], empty_style);
             return *_resolved_pool[id];
         }
 
-        AUIK_EXPORT StyleID get_resolved_style(u32 type, u32 id, u32 parent, StyleState state = StyleState::normal);
-        inline bool has_state_style(u32 type, u32 id, u32 parent, StyleState state) const
+        AUIK_EXPORT style_id get_resolved_style(u32 type, u32 id, u32 parent,
+                                                enum style_state state = style_state::normal);
+        inline bool has_state_style(u32 type, u32 id, u32 parent, enum style_state state) const
         {
             return has_style_desc(id, state) || has_style_desc(type, state) || has_style_desc(parent, state) ||
                    has_style_desc(AUIK_STYLE_TAG_GLOBAL, state);
@@ -681,18 +678,21 @@ namespace auik
         }
 
     private:
-        acul::hashmap<u64, StyleID> _style_options;
-        acul::hashmap<u64, StyleID> _resolved;
-        acul::vector<Style *> _style_options_pool;
-        acul::vector<Style *> _resolved_pool;
+        acul::hashmap<u64, style_id> _style_options;
+        acul::hashmap<u64, style_id> _resolved;
+        acul::vector<style *> _style_options_pool;
+        acul::vector<style *> _resolved_pool;
         acul::hashmap<u32, acul::any> _var_store;
 
-        AUIK_EXPORT StyleID add_desc(u32 key, const Style &style, StyleState state);
-        AUIK_EXPORT StyleID add_desc(u32 key, Style &&style, StyleState state);
+        inline style_id add_desc(u32 key, const class style &style_, enum style_state state)
+        {
+            return add_desc(key, style(style_), state);
+        }
+        AUIK_EXPORT style_id add_desc(u32 key, style &&style, enum style_state state);
         void destroy()
         {
             clear_resolved_cache();
-            for (Style *style : _style_options_pool)
+            for (style *style : _style_options_pool)
             {
                 if (!style) continue;
                 style->destroy_extra();
@@ -703,7 +703,7 @@ namespace auik
             _var_store.clear();
         }
 
-        static u64 make_theme_key(u32 key, StyleState state)
+        static u64 make_theme_key(u32 key, enum style_state state)
         {
             size_t seed = 0;
             acul::hash_combine(seed, key);
@@ -713,7 +713,7 @@ namespace auik
 
         void clear_resolved_cache()
         {
-            for (Style *style : _resolved_pool)
+            for (style *style : _resolved_pool)
             {
                 if (!style) continue;
                 style->destroy_extra();
@@ -723,16 +723,16 @@ namespace auik
             _resolved_pool.clear();
         }
 
-        inline bool has_style_desc(u32 key, StyleState state) const
+        inline bool has_style_desc(u32 key, enum style_state state) const
         {
-            const Style *desc = get_desc_style(key, state);
+            const style *desc = get_desc_style(key, state);
             return desc && static_cast<u32>(desc->mask()) != 0;
         }
     };
 
-    struct StyleSelector
+    struct style_selector
     {
-        StyleID id = Theme::STYLE_ID_INVALID;
+        style_id id = theme::STYLE_ID_INVALID;
         u32 tag_id = 0;
     };
 } // namespace auik

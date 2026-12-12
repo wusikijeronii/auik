@@ -40,7 +40,7 @@ empty
         self.assertEqual(tree.fixed_ids, {'global': '0x00000000'})
         self.assertNotIn('common', tree.tags)
         rule = next(r for r in model['rules'] if r['tag_macro'] == 'AUIK_STYLE_TAG_WINDOW_DOCKED' and not r['state'])
-        self.assertIn('disable(detail::StylePropertiesBits::extra)', rule['style'])
+        self.assertIn('disable(detail::style_property_flags::extra)', rule['style'])
         self.assertEqual(rule['extra_storage_size'], '')
         self.assertTrue(any(r['tag_macro'] == 'AUIK_STYLE_TAG_EMPTY' for r in model['rules']))
         self.assertTrue(any(r['tag_macro'] == 'AUIK_STYLE_TAG_WINDOW_DOCKED' and r['state'] for r in model['rules']))
@@ -67,7 +67,7 @@ x extends @a, @b:
     def test_extra_field_override(self):
         _, model = self.model('a:\n    overflow: auto\nb extends @a:\n    overflow:\n        vertical: hidden\n')
         rule = next(r for r in model['rules'] if r['tag_macro'] == 'AUIK_STYLE_TAG_B')
-        self.assertIn('OverflowMode::auto_, OverflowMode::hidden', rule['style'])
+        self.assertIn('overflow_mode::auto_, overflow_mode::hidden', rule['style'])
 
     def test_disabled_properties(self):
         _, model = self.model("""button:
@@ -83,12 +83,12 @@ x extends @a, @b:
         align:
             horizontal: disabled
 """)
-        active = next(r for r in model['rules'] if r['state'] == 'StyleState::active')
-        for call in ('disable(detail::StylePropertiesBits::background_color)',
-                     'disable(detail::StylePropertiesBits::padding)',
-                     'disable(detail::StylePropertiesBits::min_width)',
-                     'disable(detail::StylePropertiesBits::min_height)',
-                     'disable(detail::StylePropertiesBits::border_radius | detail::StylePropertiesBits::corner_mask)',
+        active = next(r for r in model['rules'] if r['state'] == 'style_state::active')
+        for call in ('disable(detail::style_property_flags::background_color)',
+                     'disable(detail::style_property_flags::padding)',
+                     'disable(detail::style_property_flags::min_width)',
+                     'disable(detail::style_property_flags::min_height)',
+                     'disable(detail::style_property_flags::border_radius | detail::style_property_flags::corner_mask)',
                      'border_mask(0xEu)', 'border_thickness(1.0f)'):
             self.assertIn(call, active['style'])
         properties = ('color', 'font-size', 'font-family', 'inline-spacing', 'width', 'height',
@@ -133,14 +133,14 @@ x extends @a, @b:
         for value in ('disabled', '\n        mode: disabled'):
             _, model = self.model('base:\n    aspect-ratio: preserve\nchild extends @base:\n    aspect-ratio: ' + value + '\n')
             rule = next(r for r in model['rules'] if r['tag_macro'] == 'AUIK_STYLE_TAG_CHILD')
-            self.assertIn('disable(detail::StylePropertiesBits::extra)', rule['style'])
+            self.assertIn('disable(detail::style_property_flags::extra)', rule['style'])
             self.assertEqual(rule['extra_storage_size'], '')
 
             state_value = value.replace('\n        ', '\n            ')
             _, model = self.model('base:\n    @active:\n        aspect-ratio: preserve\nchild extends @base:\n    @active:\n        aspect-ratio: ' + state_value + '\n')
             rule = next(r for r in model['rules'] if r['tag_macro'] == 'AUIK_STYLE_TAG_CHILD' and
-                        r['state'] == 'StyleState::active')
-            self.assertIn('disable(detail::StylePropertiesBits::extra)', rule['style'])
+                        r['state'] == 'style_state::active')
+            self.assertIn('disable(detail::style_property_flags::extra)', rule['style'])
             self.assertEqual(rule['extra_storage_size'], '')
         for value in ('initial', '\n        mode: initial'):
             with self.assertRaises(ValueError): self.model('x:\n    aspect-ratio: ' + value + '\n')
@@ -156,12 +156,12 @@ x extends @a, @b:
             vertical: disabled
 ''')
         rule = next(r for r in model['rules'] if r['tag_macro'] == 'AUIK_STYLE_TAG_X' and
-                    r['state'] == 'StyleState::hover')
-        self.assertIn('ChildLayoutFlagBits::hcenter', rule['style'])
-        self.assertNotIn('ChildLayoutFlagBits::bottom', rule['style'])
-        self.assertIn('StyleExtraAlign', rule['extra_storage_size'])
-        self.assertIn('StyleExtraOverflow', rule['extra_storage_size'])
-        self.assertIn('OverflowMode::auto_', rule['style'])
+                    r['state'] == 'style_state::hover')
+        self.assertIn('child_layout_flags::hcenter', rule['style'])
+        self.assertNotIn('child_layout_flags::bottom', rule['style'])
+        self.assertIn('style_extra_align', rule['extra_storage_size'])
+        self.assertIn('style_extra_overflow', rule['extra_storage_size'])
+        self.assertIn('overflow_mode::auto_', rule['style'])
 
 
 if __name__ == '__main__': unittest.main()

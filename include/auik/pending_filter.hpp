@@ -1,12 +1,13 @@
 #pragma once
 
-#include <acul/type_traits.hpp>
 #include <acul/enum.hpp>
 #include <acul/scalars.hpp>
+#include <acul/type_traits.hpp>
+
 
 namespace auik
 {
-    struct PendingMaskBits
+    struct pending_filter_flags_scope
     {
         enum enum_type : u8
         {
@@ -15,37 +16,36 @@ namespace auik
             resize = 0x2,
             mouse_move = 0x4
         };
-        using flag_bitmask = acul::true_type;
     };
-    using PendingMask = acul::flags<PendingMaskBits>;
+    ACUL_ENUM_FLAGS(pending_filter_flags);
 
-    struct PendingFilter
+    struct pending_filter
     {
-        PendingMask mask = PendingMaskBits::none;
+        pending_filter_flags mask = pending_filter_flags::none;
 
         inline void sync(f64 now)
         {
             if (_min_interval <= 0.0)
             {
-                mask &= ~PendingMaskBits::disallow;
+                mask &= ~pending_filter_flags::disallow;
                 return;
             }
             if (_last_sync_time >= 0.0 && (now - _last_sync_time) < _min_interval)
             {
-                mask |= PendingMaskBits::disallow;
+                mask |= pending_filter_flags::disallow;
                 return;
             }
-            mask &= ~PendingMaskBits::disallow;
+            mask &= ~pending_filter_flags::disallow;
             _last_sync_time = now;
         }
 
-        inline bool allow() const { return !(mask & PendingMaskBits::disallow); }
+        inline bool allow() const { return !(mask & pending_filter_flags::disallow); }
 
-        inline bool has(PendingMaskBits::enum_type bit) const { return (mask & bit) != 0; }
+        inline bool has(pending_filter_flags bit) const { return (mask & bit) != 0; }
 
-        inline void set(PendingMaskBits::enum_type bit) { mask |= bit; }
+        inline void set(pending_filter_flags bit) { mask |= bit; }
 
-        inline void reset() { mask = PendingMaskBits::none; }
+        inline void reset() { mask = pending_filter_flags::none; }
 
         inline void set_frame_rate(f64 frame_rate) { _min_interval = frame_rate > 0.0 ? 1.0 / frame_rate : 0.0; }
 

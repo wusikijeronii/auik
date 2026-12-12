@@ -4,7 +4,8 @@
 #include <auik/detail/text.hpp>
 #include <auik/detail/text_edit.hpp>
 #include <auik/model.hpp>
-#include <auik/theme.hpp>
+#include "../string_view.hpp"
+#include "../theme.hpp"
 #include "widget.hpp"
 
 #define AUIK_TAG_TEXT  0x60F46B05u
@@ -12,39 +13,39 @@
 
 namespace auik
 {
-    class AUIK_CLASS_EXPORT Text : public Widget, public umbf::Block
+    class AUIK_CLASS_EXPORT text : public widget, public umbf::block
     {
     public:
-        TextFlags text_flags = TextFlagBits::none;
+        struct text_flags text_flags = text_flags::none;
 
-        Text(u32 id, acul::string text, amal::vec2 inline_size, WidgetFlags flags,
-             TextLayoutFlags layout_flags = default_text_layout_flags())
-            : Widget(id, flags, EventFlagBits::none, {{0.0f}, inline_size}, AUIK_TAG_TEXT),
+        text(u32 id, acul::string text, amal::vec2 inline_size, struct widget_flags flags,
+             text_layout_flags layout_flags = default_text_layout_flags())
+            : widget(id, flags, event_flags::none, {{0.0f}, inline_size}, AUIK_TAG_TEXT),
               _text(acul::move(text)),
-              _style({Theme::STYLE_ID_INVALID, Theme::STYLE_ID_INVALID})
+              _style({theme::STYLE_ID_INVALID, theme::STYLE_ID_INVALID})
         {
             _layout_config.flags = layout_flags;
         }
-        Text(u32 id, StringView text, amal::vec2 inline_size, WidgetFlags flags,
-             TextLayoutFlags layout_flags = default_text_layout_flags())
-            : Text(id, acul::string(text.str ? text.str : ""), inline_size, flags, layout_flags)
+        text(u32 id, string_view text, amal::vec2 inline_size, struct widget_flags flags,
+             text_layout_flags layout_flags = default_text_layout_flags())
+            : auik::text(id, acul::string(text.str ? text.str : ""), inline_size, flags, layout_flags)
         {
-            if (text.is_translated) set_translated_text_literal(text.str);
+            if (text.translated) set_translated_text_literal(text.str);
         }
-        Text(u32 id, const char *text, amal::vec2 inline_size, WidgetFlags flags,
-             TextLayoutFlags layout_flags = default_text_layout_flags())
-            : Text(id, StringView{text}, inline_size, flags, layout_flags)
+        text(u32 id, const char *text, amal::vec2 inline_size, struct widget_flags flags,
+             text_layout_flags layout_flags = default_text_layout_flags())
+            : auik::text(id, string_view{text}, inline_size, flags, layout_flags)
         {
         }
 
-        Text(u32 id, ModelBinding *binding, amal::vec2 inline_size, WidgetFlags flags,
-             TextLayoutFlags layout_flags = default_text_layout_flags())
-            : Text(id, acul::string{}, inline_size, flags, layout_flags)
+        text(u32 id, struct model_binding *binding, amal::vec2 inline_size, struct widget_flags flags,
+             text_layout_flags layout_flags = default_text_layout_flags())
+            : text(id, acul::string{}, inline_size, flags, layout_flags)
         {
             set_model_binding(binding);
         }
 
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT bool update_locale() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void update_layout(bool min_size_known) override;
@@ -53,20 +54,19 @@ namespace auik
         AUIK_EXPORT void rebuild_clip_rects() override;
         AUIK_EXPORT void reset_draw_records() override;
         AUIK_EXPORT void invalidate_draw_records();
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
         u32 signature() const noexcept override { return AUIK_TAG_TEXT; }
-        umbf::Block *as_snapshot_block() noexcept override { return this; }
+        umbf::block *as_snapshot_block() noexcept override { return this; }
+        AUIK_EXPORT class text *clone(u32 id) const;
 
-        AUIK_EXPORT Text *clone(u32 id) const;
-
-        const acul::string &text() const { return _text; }
-        ModelBinding *model_binding() const { return _model_value_binding; }
-        StringView source_text() const
+        const acul::string &str() const { return _text; }
+        struct model_binding *model_binding() const { return _model_value_binding; }
+        string_view source_text() const
         {
             const char *literal = _translated_text ? translated_text_literal() : nullptr;
-            return _translated_text ? StringView{literal, true} : StringView{_text};
+            return _translated_text ? string_view{literal, true} : string_view{_text};
         }
-        void set_text(const Text &source) { set_text(source.source_text()); }
+        void set_text(const text &source) { set_text(source.source_text()); }
         void set_text(const acul::string &text)
         {
             if (_text == text)
@@ -77,57 +77,57 @@ namespace auik
             _text = text;
             clear_translated_text_literal();
         }
-        AUIK_EXPORT void set_text(StringView text);
-        AUIK_EXPORT void set_model_binding(ModelBinding *binding);
+        AUIK_EXPORT void set_text(string_view text);
+        AUIK_EXPORT void set_model_binding(auik::model_binding *binding);
         AUIK_EXPORT void set_translated_text_literal(const char *literal);
         AUIK_EXPORT void clear_translated_text_literal();
         AUIK_EXPORT const char *translated_text_literal() const;
-        bool is_translated_text() const { return _translated_text; }
+        bool translated_text() const { return _translated_text; }
         AUIK_EXPORT bool update_translated_text();
-        const detail::TextLayoutResult &layout_result() const { return _layout_result; }
+        const detail::text_layout_result &layout_result() const { return _layout_result; }
         u32 style_tag() const { return _style.tag_id; }
         void set_style_tag(u32 tag_id)
         {
             if (_style.tag_id == tag_id) return;
-            _style = {Theme::STYLE_ID_INVALID, tag_id};
+            _style = {theme::STYLE_ID_INVALID, tag_id};
         }
-        void set_style_mask(detail::StylePropertyFlags mask) { _style_mask = mask; }
-        detail::StylePropertyFlags style_mask() const { return _style_mask; }
+        void set_style_mask(detail::style_property_flags mask) { _style_mask = mask; }
+        detail::style_property_flags style_mask() const { return _style_mask; }
 
-        bool multiline() const { return text_wrap_mode(_layout_config.flags) == TextWrapMode::word; }
+        bool multiline() const { return text_wrap_mode(_layout_config.flags) == text_wrap_mode::word; }
         void set_multiline(bool value)
         {
             if (multiline() == value) return;
-            if (value) _layout_config.flags |= TextLayoutFlagBits::wrap_word;
-            else _layout_config.flags &= ~TextLayoutFlagBits::wrap_word;
+            if (value) _layout_config.flags |= text_layout_flags::wrap_word;
+            else _layout_config.flags &= ~text_layout_flags::wrap_word;
         }
 
-        TextLayoutFlags layout_flags() const { return _layout_config.flags; }
-        void set_layout_flags(TextLayoutFlags value) { _layout_config.flags = value; }
+        text_layout_flags layout_flags() const { return _layout_config.flags; }
+        void set_layout_flags(text_layout_flags value) { _layout_config.flags = value; }
 
-        TextOverflowMode overflow_mode() const { return text_overflow_mode(_layout_config.flags); }
-        void set_overflow_mode(TextOverflowMode value)
+        enum text_overflow_mode overflow_mode() const { return text_overflow_mode(_layout_config.flags); }
+        void set_overflow_mode(enum text_overflow_mode value)
         {
             if (overflow_mode() == value) return;
-            if (value == TextOverflowMode::ellipsis) _layout_config.flags |= TextLayoutFlagBits::ellipsis;
-            else _layout_config.flags &= ~TextLayoutFlagBits::ellipsis;
+            if (value == text_overflow_mode::ellipsis) _layout_config.flags |= text_layout_flags::ellipsis;
+            else _layout_config.flags &= ~text_layout_flags::ellipsis;
         }
 
-        bool trim_trailing_spaces() const { return _layout_config.flags & TextLayoutFlagBits::trim_trailing_spaces; }
+        bool trim_trailing_spaces() const { return _layout_config.flags & text_layout_flags::trim_trailing_spaces; }
         void set_trim_trailing_spaces(bool value)
         {
             if (trim_trailing_spaces() == value) return;
-            if (value) _layout_config.flags |= TextLayoutFlagBits::trim_trailing_spaces;
-            else _layout_config.flags &= ~TextLayoutFlagBits::trim_trailing_spaces;
+            if (value) _layout_config.flags |= text_layout_flags::trim_trailing_spaces;
+            else _layout_config.flags &= ~text_layout_flags::trim_trailing_spaces;
         }
 
-        TextLayoutWidthMode width_mode() const { return text_width_mode(_layout_config.flags); }
-        void set_width_mode(TextLayoutWidthMode value)
+        text_layout_width_mode width_mode() const { return text_width_mode(_layout_config.flags); }
+        void set_width_mode(text_layout_width_mode value)
         {
             if (width_mode() == value) return;
-            _layout_config.flags &= ~(TextLayoutFlagBits::width_viewport | TextLayoutFlagBits::width_bounds);
-            if (value == TextLayoutWidthMode::viewport) _layout_config.flags |= TextLayoutFlagBits::width_viewport;
-            else if (value == TextLayoutWidthMode::bounds) _layout_config.flags |= TextLayoutFlagBits::width_bounds;
+            _layout_config.flags &= ~(text_layout_flags::width_viewport | text_layout_flags::width_bounds);
+            if (value == text_layout_width_mode::viewport) _layout_config.flags |= text_layout_flags::width_viewport;
+            else if (value == text_layout_width_mode::bounds) _layout_config.flags |= text_layout_flags::width_bounds;
         }
 
         u32 max_lines() const { return _layout_config.max_lines; }
@@ -157,21 +157,21 @@ namespace auik
     protected:
         acul::string _text;
         acul::string _translation_literal;
-        ModelBinding *_model_value_binding = nullptr;
-        StyleSelector _style;
-        detail::TextLayoutConfig _layout_config{};
-        detail::TextRenderConfig _render_config{};
-        detail::TextLayoutResult _layout_result{};
+        auik::model_binding *_model_value_binding = nullptr;
+        style_selector _style;
+        detail::text_layout_config _layout_config{};
+        detail::text_render_config _render_config{};
+        detail::text_layout_result _layout_result{};
         amal::rect _content_bounds{};
-        acul::vector<TexturesInstanceData> _instances;
-        acul::vector<DrawDataID> _draw_ids;
+        acul::vector<textures_instance_data> _instances;
+        acul::vector<draw_data_id> _draw_ids;
         u32 _hit_id = AUIK_INVALID_DRAW_DATA_ID;
         bool _instances_gpu_dirty = true;
         bool _tight_content_height = false;
         bool _translated_text = false;
-        detail::StylePropertyFlags _style_mask = acul::flag_traits<detail::StylePropertiesBits>::all_flags;
+        detail::style_property_flags _style_mask = acul::flag_traits<detail::style_property_flags>::all_flags;
         u16 _applied_clip_id = 0xFFFFu;
-        const PostFxChain *_applied_post_fx_chain = nullptr;
+        const post_fx_chain *_applied_post_fx_chain = nullptr;
 
         AUIK_EXPORT void update_content_bounds();
 
@@ -180,41 +180,41 @@ namespace auik
         AUIK_NO_EXPORT bool rebuild_text_buffers(const amal::vec2 &bounds_size, bool reuse_layout);
     };
 
-    class EText : public Text
+    class etext : public text
     {
     public:
-        AUIK_EXPORT EText(u32 id, acul::string text, amal::vec2 inline_size, WidgetFlags flags,
-                          TextLayoutFlags layout_flags);
-        AUIK_EXPORT EText(u32 id, StringView text, amal::vec2 inline_size, WidgetFlags flags,
-                          TextLayoutFlags layout_flags);
-        AUIK_EXPORT ~EText() override;
+        AUIK_EXPORT etext(u32 id, acul::string text, amal::vec2 inline_size, struct widget_flags flags,
+                          text_layout_flags layout_flags);
+        AUIK_EXPORT etext(u32 id, string_view text, amal::vec2 inline_size, struct widget_flags flags,
+                          text_layout_flags layout_flags);
+        AUIK_EXPORT ~etext() override;
 
         AUIK_EXPORT void sync_widget_flags() override;
-        AUIK_EXPORT StyleUpdateFlags update_style() override;
+        AUIK_EXPORT style_update_flags update_style() override;
         AUIK_EXPORT void update_layout_min_size_force() override;
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
         AUIK_EXPORT void reset_draw_records() override;
-        AUIK_EXPORT void draw(DrawCtx &ctx) override;
-        AUIK_EXPORT void on_hover(HoverState state) override;
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+        AUIK_EXPORT void on_hover(hover_state state) override;
         AUIK_EXPORT void on_focus(bool focused) override;
-        AUIK_EXPORT void on_click(MouseKey key, KeyPressState state, u32 click_count) override;
-        AUIK_EXPORT void on_drag(const amal::vec2 &delta, KeyPressState state) override;
-        AUIK_EXPORT void on_key(Key key, KeyPressState state, KeyMode mods) override;
+        AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
+        AUIK_EXPORT void on_key(key key, key_press_state state, key_mode mods) override;
         AUIK_EXPORT void on_char_input(u32 char_code, u32 count) override;
         u32 signature() const noexcept override { return AUIK_TAG_ETEXT; }
 
     private:
-        struct ETextEditData *_edit = nullptr;
-        detail::TextEditState _edit_state{};
-        StyleSelector _caret_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_CARET};
-        StyleSelector _selection_style{Theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SELECTION};
-        DrawDataID _caret{};
-        acul::vector<DrawDataID> _selection_draw_ids;
+        struct etext_edit_data *_edit = nullptr;
+        detail::text_edit_state _edit_state{};
+        style_selector _caret_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_CARET};
+        style_selector _selection_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SELECTION};
+        draw_data_id _caret{};
+        acul::vector<draw_data_id> _selection_draw_ids;
         acul::vector<amal::rect> _selection_rects;
         int _drag_anchor = 0;
         bool _dragging_selection = false;
 
-        detail::TextEditString make_text_edit_string();
+        detail::text_edit_string make_text_edit_string();
         int cursor_from_point(const amal::vec2 &point) const;
         int cursor_from_line_x(u32 line_index, f32 x) const;
         f32 cursor_x_on_line(u32 line_index, int cursor) const;
@@ -237,37 +237,35 @@ namespace auik
         void on_disabled_changed(bool disabled) override;
     };
 
-    inline Text *make_text(u32 id, StringView text = "", amal::vec2 inline_size = AUIK_SIZE_INHERIT,
-                           TextLayoutFlags layout_flags = default_text_layout_flags())
+    inline text *make_text(u32 id, string_view text = "", amal::vec2 inline_size = AUIK_SIZE_INHERIT,
+                           text_layout_flags layout_flags = default_text_layout_flags())
     {
-        constexpr WidgetFlags flags =
-            WidgetFlagBits::visible | WidgetFlagBits::attachable | WidgetFlagBits::cache_snapshot;
-        auto *out = acul::alloc<Text>(id, text, inline_size, flags, layout_flags);
+        constexpr widget_flags flags = widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot;
+        auto *out = acul::alloc<auik::text>(id, text, inline_size, flags, layout_flags);
         return out;
     }
 
-    inline Model *make_text_value_model(ModelDB *db, ModelID model_id = 0u, ModelFieldID field_id = 1u,
+    inline model *make_text_value_model(model_db *db, model_id model_id = 0u, model_field_id field_id = 1u,
                                         acul::string value = {})
     {
         return make_value_model<acul::string>(db, model_id, field_id, acul::move(value));
     }
 
-    AUIK_EXPORT void present_model_text_record(ModelBinding *binding, ModelRecord &record, u32 record_index,
-                                               Widget **widgets, u32 widget_count, void *data);
+    AUIK_EXPORT void present_model_text_record(model_binding *binding, model_record &record, u32 record_index,
+                                               widget **widgets, u32 widget_count, void *data);
 
-    inline EText *make_etext(u32 id, StringView text = "", amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+    inline etext *make_etext(u32 id, string_view text = "", amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
-        constexpr WidgetFlags flags = WidgetFlagBits::visible | WidgetFlagBits::attachable |
-                                      WidgetFlagBits::cache_snapshot | WidgetFlagBits::hittable |
-                                      WidgetFlagBits::read_only;
-        auto *out = acul::alloc<EText>(id, text, inline_size, flags, default_text_layout_flags());
-        if (text.is_translated) out->set_translated_text_literal(text.str);
+        constexpr widget_flags flags = widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot |
+                                       widget_flags::hittable | widget_flags::read_only;
+        auto *out = acul::alloc<etext>(id, text, inline_size, flags, default_text_layout_flags());
+        if (text.translated) out->set_translated_text_literal(text.str);
         return out;
     }
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::BlockStream text;
-        extern AUIK_EXPORT const umbf::registry::BlockStream etext;
+        extern AUIK_EXPORT const umbf::registry::block_stream text;
+        extern AUIK_EXPORT const umbf::registry::block_stream etext;
     } // namespace streams
 } // namespace auik

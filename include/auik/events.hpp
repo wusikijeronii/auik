@@ -1,12 +1,12 @@
 #pragma once
 
-#include <acul/type_traits.hpp>
 #include <acul/bit.hpp>
 #include <acul/enum.hpp>
 #include <acul/hash/hashmap.hpp>
 #include <acul/hash/utils.hpp>
 #include <acul/scalars.hpp>
 #include <acul/string/string.hpp>
+#include <acul/type_traits.hpp>
 #include <acul/vector.hpp>
 #include <amal/vector.hpp>
 
@@ -16,7 +16,7 @@
 
 namespace auik
 {
-    struct CursorID
+    struct cursor_scope
     {
         enum enum_type
         {
@@ -31,7 +31,9 @@ namespace auik
         };
     };
 
-    struct EventBase
+    using cursor = cursor_scope::enum_type;
+
+    struct event_base
     {
         void prevent_default() { _prevent_default = true; }
         bool is_prevented_default() const { return _prevent_default; }
@@ -40,7 +42,7 @@ namespace auik
         bool _prevent_default = false;
     };
 
-    struct KeyEnum
+    struct key_enum
     {
         enum enum_type : i16
         {
@@ -166,9 +168,9 @@ namespace auik
         };
     };
 
-    using Key = KeyEnum::enum_type;
+    using key = key_enum::enum_type;
 
-    struct MouseKeyFlagsBits
+    struct mouse_key_scope
     {
         enum enum_type : i8
         {
@@ -177,16 +179,11 @@ namespace auik
             right = 0x02,
             middle = 0x04
         };
-        using flag_bitmask = acul::true_type;
     };
 
-    using MouseKey = MouseKeyFlagsBits::enum_type;
-    using MouseKeyFlags = acul::flags<MouseKeyFlagsBits>;
+    ACUL_ENUM_FLAGS(mouse_key);
 
-    inline constexpr i16 operator+(MouseKey k) { return static_cast<i16>(k); }
-    inline constexpr i16 operator+(MouseKey lhs, i16 rhs) { return static_cast<i16>(lhs) + rhs; }
-
-    enum class HostWindowState : u8
+    enum class host_window_state : u8
     {
         normal = 0,
         minimized = 1,
@@ -194,17 +191,18 @@ namespace auik
         fullscreen = 3
     };
 
-    enum class KeyPressState : i8
+    enum class key_press_state : i8
     {
         release,
         press,
         repeat
     };
 
-    struct KeyModeBits
+    struct key_mode_scope
     {
         enum enum_type : i8
         {
+            none = 0x0000,
             shift = 0x0001,
             control = 0x0002,
             alt = 0x0004,
@@ -212,12 +210,10 @@ namespace auik
             caps_lock = 0x0010,
             num_lock = 0x0020
         };
-        using flag_bitmask = acul::true_type;
     };
+    ACUL_ENUM_FLAGS(key_mode);
 
-    using KeyMode = acul::flags<KeyModeBits>;
-
-    struct EventFlagBits
+    struct event_flags_scope
     {
         enum enum_type : u16
         {
@@ -233,11 +229,11 @@ namespace auik
             change = 0x100,
             drop = 0x200
         };
-        using flag_bitmask = acul::true_type;
     };
-    using EventFlags = acul::flags<EventFlagBits>;
 
-    struct TextFlagBits
+    ACUL_ENUM_FLAGS(event_flags);
+
+    struct text_flags_scope
     {
         enum enum_type : u16
         {
@@ -251,11 +247,10 @@ namespace auik
             allow_tab_input = 0x40,
             password = 0x80
         };
-        using flag_bitmask = acul::true_type;
     };
-    using TextFlags = acul::flags<TextFlagBits>;
+    ACUL_ENUM_FLAGS(text_flags);
 
-    struct ElementID
+    struct element_id
     {
         u32 widget_id = 0;
         u32 tag_id = 0;
@@ -263,90 +258,95 @@ namespace auik
 
         constexpr bool is_valid() const { return widget_id != 0; }
         constexpr explicit operator bool() const { return is_valid(); }
-        constexpr bool operator==(const ElementID &other) const
+        constexpr bool operator==(const struct element_id &other) const
         {
             return widget_id == other.widget_id && tag_id == other.tag_id && element_id == other.element_id;
         }
-        constexpr bool operator!=(const ElementID &other) const { return !(*this == other); }
+        constexpr bool operator!=(const struct element_id &other) const { return !(*this == other); }
     };
 
-    inline constexpr ElementID make_element_id(u32 widget_id = 0, u32 tag_id = 0, u32 element_id = 0)
+    inline constexpr element_id make_element_id(u32 widget_id = 0, u32 tag_id = 0, u32 element_id = 0)
     {
         return {widget_id, tag_id, element_id};
     }
 
-    enum class HoverState : i8
+    enum class hover_state : i8
     {
         leave = 0,
         enter = 1
     };
 
-    struct HoverEvent : EventBase
+    struct hover_event : event_base
     {
-        HoverState state = HoverState::leave;
-        ElementID target{};
+        hover_state state = hover_state::leave;
+        element_id target{};
     };
 
-    struct ClickEvent : EventBase
+    struct click_event : event_base
     {
-        MouseKey key = MouseKey::unknown;
-        KeyPressState state = KeyPressState::release;
+        static constexpr auto type = event_flags::click;
+        mouse_key key = mouse_key::unknown;
+        key_press_state state = key_press_state::release;
         u32 click_count = 0u;
-        ElementID target{};
-        ElementID drag_id{};
-        KeyMode mods{};
+        bool context_request = false;
+        element_id target{};
+        element_id drag_id{};
+        key_mode mods{};
     };
 
-    struct FocusEvent : EventBase
+    struct focus_event : event_base
     {
         bool focused = false;
     };
 
-    struct DragEvent : EventBase
+    struct drag_event : event_base
     {
+        static constexpr auto type = event_flags::drag;
         amal::vec2 delta{0.0f, 0.0f};
-        KeyPressState state = KeyPressState::release;
-        ElementID origin{};
-        KeyMode mods{};
+        key_press_state state = key_press_state::release;
+        element_id origin{};
+        key_mode mods{};
     };
 
-    struct DropEvent : EventBase
+    struct drop_event : event_base
     {
-        ElementID drag_id{};
-        ElementID drop_id{};
+        static constexpr auto type = event_flags::drop;
+        element_id drag_id{};
+        element_id drop_id{};
     };
 
-    struct ScrollEvent : EventBase
+    struct scroll_event : event_base
     {
+        static constexpr auto type = event_flags::scroll;
         amal::vec2 delta{0.0f, 0.0f};
     };
 
-    struct KeyEvent : EventBase
+    struct key_event : event_base
     {
-        Key key = Key::unknown;
-        KeyPressState state = KeyPressState::release;
-        KeyMode mods = KeyModeBits::enum_type(0);
+        key key = key::unknown;
+        key_press_state state = key_press_state::release;
+        key_mode mods = key_mode::none;
     };
 
-    struct CharEvent : EventBase
+    struct char_event : event_base
     {
         u32 char_code = 0u;
         u32 count = 0u;
     };
 
-    struct ChangeEvent : EventBase
+    struct change_event : event_base
     {
         u32 target = 0u;
         u32 current_target = 0u;
     };
 
-    struct Shortcut
+    struct shortcut
     {
-        KeyMode mods{};
+        key_mode mods{};
         acul::u128 keys{};
-        MouseKeyFlags mouse{};
+        mouse_key mouse{};
 
-        void set_key(Key key, bool value = true)
+        void set_key(key key, bool value = true)
         {
             const auto index = static_cast<u16>(key);
             if (index >= 128u) return;
@@ -356,7 +356,7 @@ namespace auik
             else word &= ~mask;
         }
 
-        bool has_key(Key key) const
+        bool has_key(key key) const
         {
             const auto index = static_cast<u16>(key);
             if (index >= 128u) return false;
@@ -365,19 +365,19 @@ namespace auik
         }
 
         bool empty() const { return !mods && keys.first == 0u && keys.second == 0u && !mouse; }
-        bool operator==(const Shortcut &) const = default;
+        bool operator==(const shortcut &) const = default;
     };
 
-    inline acul::u128 make_shortcut_keys(Key key)
+    inline acul::u128 make_shortcut_keys(key key)
     {
-        Shortcut shortcut{};
+        shortcut shortcut{};
         shortcut.set_key(key);
         return shortcut.keys;
     }
 
     namespace detail
     {
-        inline u64 make_shortcut_hash(const Shortcut &shortcut, u32 id = AUIK_TAG_GLOBAL)
+        inline u64 make_shortcut_hash(const shortcut &shortcut, u32 id = AUIK_TAG_GLOBAL)
         {
             size_t result = 0u;
             acul::hash_combine(result, id);

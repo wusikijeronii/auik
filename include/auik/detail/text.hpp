@@ -4,34 +4,36 @@
 #include <amal/rect.hpp>
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
+#include "acul/enum.hpp"
 
 namespace auik
 {
-    enum class TextOverflowMode : u8
+    enum class text_overflow_mode : u8
     {
         clip,
         ellipsis
     };
 
-    enum class TextWrapMode : u8
+    enum class text_wrap_mode : u8
     {
         none,
         word
     };
 
-    enum class TextLayoutWidthMode : u8
+    enum class text_layout_width_mode : u8
     {
-        // Measure the full natural text width. This is for dynamic labels that should grow their required width and let
+        // measure the full natural text width. this is for dynamic labels that should grow their required width and let
         // a parent container/window decide whether scrolling is needed.
         natural,
-        // Measure the full natural text width, but treat the widget bounds as a viewport. The owner can move the text
-        // with an external x offset and clip it to the viewport; single-line Textbox uses this for horizontal caret scroll.
+        // measure the full natural text width, but treat the widget bounds as a viewport. the owner can move the text
+        // with an external x offset and clip it to the viewport; single-line textbox uses this for horizontal caret
+        // scroll.
         viewport,
-        // Constrain layout to max_width/widget bounds. This is for fixed text, wrapping, and ellipsis/truncation.
+        // constrain layout to max_width/widget bounds. this is for fixed text, wrapping, and ellipsis/truncation.
         bounds
     };
 
-    struct TextLayoutFlagBits
+    struct text_layout_flags_scope
     {
         enum enum_type
         {
@@ -42,40 +44,45 @@ namespace auik
             width_bounds = 0x8,
             trim_trailing_spaces = 0x10
         };
-
-        using flag_bitmask = acul::true_type;
     };
 
-    using TextLayoutFlags = acul::flags<TextLayoutFlagBits>;
+    ACUL_ENUM_FLAGS(text_layout_flags);
 
-    constexpr inline TextLayoutFlags default_text_layout_flags()
-    { return TextLayoutFlagBits::ellipsis | TextLayoutFlagBits::width_bounds | TextLayoutFlagBits::trim_trailing_spaces; }
-
-    inline TextLayoutFlags make_text_layout_flags(TextOverflowMode overflow = TextOverflowMode::ellipsis,
-                                                  TextWrapMode wrap = TextWrapMode::none,
-                                                  TextLayoutWidthMode width_mode = TextLayoutWidthMode::bounds,
-                                                  bool trim_trailing_spaces = true)
+    constexpr inline text_layout_flags default_text_layout_flags()
     {
-        TextLayoutFlags flags = TextLayoutFlagBits::none;
-        if (overflow == TextOverflowMode::ellipsis) flags |= TextLayoutFlagBits::ellipsis;
-        if (wrap == TextWrapMode::word) flags |= TextLayoutFlagBits::wrap_word;
-        if (width_mode == TextLayoutWidthMode::viewport) flags |= TextLayoutFlagBits::width_viewport;
-        else if (width_mode == TextLayoutWidthMode::bounds) flags |= TextLayoutFlagBits::width_bounds;
-        if (trim_trailing_spaces) flags |= TextLayoutFlagBits::trim_trailing_spaces;
+        return text_layout_flags::ellipsis | text_layout_flags::width_bounds | text_layout_flags::trim_trailing_spaces;
+    }
+
+    inline text_layout_flags
+    make_text_layout_flags(text_overflow_mode overflow = text_overflow_mode::ellipsis,
+                           text_wrap_mode wrap = text_wrap_mode::none,
+                           text_layout_width_mode width_mode = text_layout_width_mode::bounds,
+                           bool trim_trailing_spaces = true)
+    {
+        text_layout_flags flags = text_layout_flags::none;
+        if (overflow == text_overflow_mode::ellipsis) flags |= text_layout_flags::ellipsis;
+        if (wrap == text_wrap_mode::word) flags |= text_layout_flags::wrap_word;
+        if (width_mode == text_layout_width_mode::viewport) flags |= text_layout_flags::width_viewport;
+        else if (width_mode == text_layout_width_mode::bounds) flags |= text_layout_flags::width_bounds;
+        if (trim_trailing_spaces) flags |= text_layout_flags::trim_trailing_spaces;
         return flags;
     }
 
-    constexpr inline TextOverflowMode text_overflow_mode(TextLayoutFlags flags)
-    { return flags & TextLayoutFlagBits::ellipsis ? TextOverflowMode::ellipsis : TextOverflowMode::clip; }
-
-    constexpr inline TextWrapMode text_wrap_mode(TextLayoutFlags flags)
-    { return flags & TextLayoutFlagBits::wrap_word ? TextWrapMode::word : TextWrapMode::none; }
-
-    constexpr inline TextLayoutWidthMode text_width_mode(TextLayoutFlags flags)
+    constexpr inline text_overflow_mode text_overflow_mode(text_layout_flags flags)
     {
-        if (flags & TextLayoutFlagBits::width_bounds) return TextLayoutWidthMode::bounds;
-        if (flags & TextLayoutFlagBits::width_viewport) return TextLayoutWidthMode::viewport;
-        return TextLayoutWidthMode::natural;
+        return flags & text_layout_flags::ellipsis ? text_overflow_mode::ellipsis : text_overflow_mode::clip;
+    }
+
+    constexpr inline text_wrap_mode text_wrap_mode(text_layout_flags flags)
+    {
+        return flags & text_layout_flags::wrap_word ? text_wrap_mode::word : text_wrap_mode::none;
+    }
+
+    constexpr inline text_layout_width_mode text_width_mode(text_layout_flags flags)
+    {
+        if (flags & text_layout_flags::width_bounds) return text_layout_width_mode::bounds;
+        if (flags & text_layout_flags::width_viewport) return text_layout_width_mode::viewport;
+        return text_layout_width_mode::natural;
     }
 } // namespace auik
 
@@ -84,18 +91,18 @@ namespace auik::detail
     bool is_utf8_trail(unsigned char ch);
     int next_utf8_index(const acul::string &text, int idx);
     int prev_utf8_index(const acul::string &text, int idx);
-    acul::string encode_utf8_codepoint(u32 char_code, TextFlags flags);
+    acul::string encode_utf8_codepoint(u32 char_code, text_flags flags);
     u32 decode_utf8_codepoint(const acul::string &text, size_t &idx);
-    acul::string filter_text_input(const acul::string &input, TextFlags flags, bool allow_newline);
+    acul::string filter_text_input(const acul::string &input, text_flags flags, bool allow_newline);
 
-    struct TextLayoutConfig
+    struct text_layout_config
     {
         f32 max_width = 0.0f;
         u32 max_lines = 0;
-        TextLayoutFlags flags = default_text_layout_flags();
+        text_layout_flags flags = default_text_layout_flags();
     };
 
-    struct TextRenderConfig
+    struct text_render_config
     {
         amal::vec2 origin{0.0f, 0.0f};
         amal::vec2 size{0.0f, 0.0f};
@@ -103,7 +110,7 @@ namespace auik::detail
         u16 clip_id = 0xFFFFu;
     };
 
-    struct ShapedGlyph
+    struct shaped_glyph
     {
         u32 glyph_index = 0;
         u32 cluster = 0;
@@ -113,7 +120,7 @@ namespace auik::detail
         amal::vec2 offset{0.0f, 0.0f};
     };
 
-    struct TextLine
+    struct text_line
     {
         u32 glyph_offset = 0;
         u32 glyph_count = 0;
@@ -122,10 +129,10 @@ namespace auik::detail
         f32 width = 0.0f;
     };
 
-    struct TextLayoutResult
+    struct text_layout_result
     {
-        acul::vector<ShapedGlyph> glyphs;
-        acul::vector<TextLine> lines;
+        acul::vector<shaped_glyph> glyphs;
+        acul::vector<text_line> lines;
         amal::vec2 size{0.0f, 0.0f};
         f32 ascender = 0.0f;
         f32 descender = 0.0f;
@@ -144,31 +151,31 @@ namespace auik::detail
         }
     };
 
-    struct TextFontAccess
+    struct text_font_access
     {
-        static FT_Face face(Font &font, u32 size_px);
-        static hb_font_t *shaping_font(Font &font, u32 size_px);
-        static Glyph *find_glyph_by_index(Font &font, u32 size_px, u32 glyph_index);
-        static const Glyph *find_glyph_by_index(const Font &font, u32 size_px, u32 glyph_index);
-        static bool load_glyph_indices(Font &font, u32 size_px, const acul::vector<u32> &glyph_indices);
-        static f32 ascender(Font &font, u32 size_px);
-        static f32 descender(Font &font, u32 size_px);
-        static f32 line_height(Font &font, u32 size_px);
+        static FT_Face face(font &font, u32 size_px);
+        static hb_font_t *shaping_font(font &font, u32 size_px);
+        static glyph *find_glyph_by_index(font &font, u32 size_px, u32 glyph_index);
+        static const glyph *find_glyph_by_index(const font &font, u32 size_px, u32 glyph_index);
+        static bool load_glyph_indices(font &font, u32 size_px, const acul::vector<u32> &glyph_indices);
+        static f32 ascender(font &font, u32 size_px);
+        static f32 descender(font &font, u32 size_px);
+        static f32 line_height(font &font, u32 size_px);
     };
 
-    bool layout_single_line(Font &font, u32 size_px, const acul::string &utf8_text, const TextLayoutConfig &config,
-                            TextLayoutResult &out);
-    bool layout_multiline(Font &font, u32 size_px, const acul::string &utf8_text, const TextLayoutConfig &config,
-                          TextLayoutResult &out);
-    bool build_text_instances_from_layout(Font &font, u32 size_px, const TextLayoutResult &layout,
-                                          const TextRenderConfig &render_config, u32 tint_color,
-                                          acul::vector<TexturesInstanceData> &out);
-    bool build_single_line_instances(Font &font, u32 size_px, const acul::string &utf8_text,
-                                     const TextLayoutConfig &layout_config, const TextRenderConfig &render_config,
-                                     u32 tint_color, acul::vector<TexturesInstanceData> &out,
-                                     TextLayoutResult *layout_result = nullptr);
-    bool build_multiline_instances(Font &font, u32 size_px, const acul::string &utf8_text,
-                                   const TextLayoutConfig &layout_config, const TextRenderConfig &render_config,
-                                   u32 tint_color, acul::vector<TexturesInstanceData> &out,
-                                   TextLayoutResult *layout_result = nullptr);
+    bool layout_single_line(font &font, u32 size_px, const acul::string &utf8_text, const text_layout_config &config,
+                            text_layout_result &out);
+    bool layout_multiline(font &font, u32 size_px, const acul::string &utf8_text, const text_layout_config &config,
+                          text_layout_result &out);
+    bool build_text_instances_from_layout(font &font, u32 size_px, const text_layout_result &layout,
+                                          const text_render_config &render_config, u32 tint_color,
+                                          acul::vector<textures_instance_data> &out);
+    bool build_single_line_instances(font &font, u32 size_px, const acul::string &utf8_text,
+                                     const text_layout_config &layout_config, const text_render_config &render_config,
+                                     u32 tint_color, acul::vector<textures_instance_data> &out,
+                                     text_layout_result *layout_result = nullptr);
+    bool build_multiline_instances(font &font, u32 size_px, const acul::string &utf8_text,
+                                   const text_layout_config &layout_config, const text_render_config &render_config,
+                                   u32 tint_color, acul::vector<textures_instance_data> &out,
+                                   text_layout_result *layout_result = nullptr);
 } // namespace auik::detail

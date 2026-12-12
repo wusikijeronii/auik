@@ -13,12 +13,12 @@ namespace auik
 {
     namespace
     {
-        static FT_Int32 to_ft_load_flags(FontLoadFlags flags)
+        static FT_Int32 to_ft_load_flags(font_load_flags flags)
         {
-            return static_cast<FT_Int32>(static_cast<FontLoadFlags::mask_t>(flags));
+            return static_cast<FT_Int32>(static_cast<font_load_flags::mask_t>(flags));
         }
 
-        static FT_Render_Mode to_ft_render_mode(FontRenderMode mode)
+        static FT_Render_Mode to_ft_render_mode(font_render_mode mode)
         {
             return static_cast<FT_Render_Mode>(static_cast<u32>(mode));
         }
@@ -66,11 +66,11 @@ namespace auik
             return false;
         }
 
-        static bool make_gray_image_from_bitmap(const FT_Bitmap &bitmap, umbf::Image2D &dst)
+        static bool make_gray_image_from_bitmap(const FT_Bitmap &bitmap, umbf::image2d &dst)
         {
             dst.width = bitmap.width;
             dst.height = bitmap.rows;
-            dst.format = {umbf::ImageFormat::Type::uint, 1};
+            dst.format = {umbf::image_type::uint, 1};
             dst.channels = {"r"};
             const size_t size = static_cast<size_t>(dst.width) * dst.height;
             auto *pixels = acul::mem_allocator<u8>::allocate(size);
@@ -88,11 +88,11 @@ namespace auik
             return true;
         }
 
-        static bool make_mono_image_from_bitmap(const FT_Bitmap &bitmap, umbf::Image2D &dst)
+        static bool make_mono_image_from_bitmap(const FT_Bitmap &bitmap, umbf::image2d &dst)
         {
             dst.width = bitmap.width;
             dst.height = bitmap.rows;
-            dst.format = {umbf::ImageFormat::Type::uint, 1};
+            dst.format = {umbf::image_type::uint, 1};
             dst.channels = {"r"};
             const size_t size = static_cast<size_t>(dst.width) * dst.height;
             auto *pixels = acul::mem_allocator<u8>::allocate(size);
@@ -114,11 +114,11 @@ namespace auik
             return true;
         }
 
-        static bool make_bgra_image_from_bitmap(const FT_Bitmap &bitmap, umbf::Image2D &dst)
+        static bool make_bgra_image_from_bitmap(const FT_Bitmap &bitmap, umbf::image2d &dst)
         {
             dst.width = bitmap.width;
             dst.height = bitmap.rows;
-            dst.format = {umbf::ImageFormat::Type::uint, 1};
+            dst.format = {umbf::image_type::uint, 1};
             dst.channels = {"r"};
             const size_t size = static_cast<size_t>(dst.width) * dst.height;
             auto *pixels = acul::mem_allocator<u8>::allocate(size);
@@ -140,7 +140,7 @@ namespace auik
             return true;
         }
 
-        static bool make_glyph_image(const FT_Bitmap &bitmap, umbf::Image2D &dst, bool &colored)
+        static bool make_glyph_image(const FT_Bitmap &bitmap, umbf::image2d &dst, bool &colored)
         {
             colored = bitmap.pixel_mode == FT_PIXEL_MODE_BGRA;
             switch (bitmap.pixel_mode)
@@ -156,17 +156,17 @@ namespace auik
             }
         }
 
-        struct PreparedGlyph
+        struct prepared_glyph
         {
             u32 size_px = 0;
             u32 glyph_index = 0;
-            Glyph glyph{};
-            umbf::Image2D image{};
+            glyph glyph{};
+            umbf::image2d image{};
         };
 
-        static bool prepare_glyph(Font &font, u32 size_px, u32 glyph_index, u32 codepoint, PreparedGlyph &item)
+        static bool prepare_glyph(font &font, u32 size_px, u32 glyph_index, u32 codepoint, prepared_glyph &item)
         {
-            auto *face = detail::TextFontAccess::face(font, size_px);
+            auto *face = detail::text_font_access::face(font, size_px);
             if (!face || glyph_index == 0) return false;
 
             auto error = FT_Load_Glyph(face, glyph_index, to_ft_load_flags(font.load_flags()));
@@ -197,11 +197,11 @@ namespace auik
             return true;
         }
 
-        static bool finalize_prepared_glyphs(acul::vector<PreparedGlyph> &prepared)
+        static bool finalize_prepared_glyphs(acul::vector<prepared_glyph> &prepared)
         {
             if (prepared.empty()) return false;
 
-            acul::vector<umbf::Image2D> images;
+            acul::vector<umbf::image2d> images;
             acul::vector<size_t> image_to_glyph;
             images.reserve(prepared.size());
             image_to_glyph.reserve(prepared.size());
@@ -223,7 +223,7 @@ namespace auik
 
             if (!images.empty())
             {
-                acul::vector<detail::AtlasAllocation> allocations;
+                acul::vector<detail::atlas_allocation> allocations;
                 if (!detail::allocate_atlas_regions(images, allocations) || allocations.size() != images.size())
                 {
                     release_prepared();
@@ -247,11 +247,11 @@ namespace auik
 
     } // namespace
 
-    Font::Font(const FontInfo &info, int face_index) { load(info, face_index); }
-    Font::Font(const acul::string &path, int face_index) { load(path, face_index); }
-    Font::~Font() { clear(); }
+    font::font(const font_info &info, int face_index) { load(info, face_index); }
+    font::font(const acul::string &path, int face_index) { load(path, face_index); }
+    font::~font() { clear(); }
 
-    Font::Font(Font &&other) noexcept
+    font::font(font &&other) noexcept
         : _info(acul::move(other._info)),
           _face(other._face),
           _hb_face(other._hb_face),
@@ -267,7 +267,7 @@ namespace auik
         other._active_size_px = 0;
     }
 
-    Font &Font::operator=(Font &&other) noexcept
+    font &font::operator=(font &&other) noexcept
     {
         if (this == &other) return *this;
 
@@ -288,17 +288,16 @@ namespace auik
         return *this;
     }
 
-    acul::op_result Font::load(const FontInfo &info, int face_index)
+    acul::op_result font::load(const font_info &info, int face_index)
     {
         _info = info;
         return load(info.path, face_index);
     }
 
-    acul::op_result Font::load(const acul::string &path, int face_index)
+    acul::op_result font::load(const acul::string &path, int face_index)
     {
         clear();
-        if (path.empty())
-            return {ACUL_OP_INVALID_SIZE, AUIK_OP_DOMAIN, AUIK_OP_CODE_FONT_PATH_EMPTY};
+        if (path.empty()) return {ACUL_OP_INVALID_SIZE, AUIK_OP_DOMAIN, AUIK_OP_CODE_FONT_PATH_EMPTY};
         if (!detail::g_context || !detail::g_context->ft_library)
             return {ACUL_OP_NULLPTR, AUIK_OP_DOMAIN, AUIK_OP_CODE_FREETYPE_NOT_INITIALIZED};
 
@@ -325,7 +324,7 @@ namespace auik
     {
         if (result.success()) return {};
         if (result.domain_id != AUIK_OP_DOMAIN)
-            return acul::format("Foreign operation error (domain=0x%04x, state=%u, code=%u)", result.domain_id,
+            return acul::format("foreign operation error (domain=0x%04x, state=%u, code=%u)", result.domain_id,
                                 result.state, result.code);
 
         if (result.state == ACUL_OP_READ_ERROR)
@@ -337,16 +336,20 @@ namespace auik
 
         switch (result.code)
         {
-            case AUIK_OP_CODE_FONT_PATH_EMPTY: return "Font path is empty";
-            case AUIK_OP_CODE_FREETYPE_NOT_INITIALIZED: return "FreeType library is not initialized";
-            case AUIK_OP_CODE_HARFBUZZ_FACE_CREATE_ERROR: return "Failed to create HarfBuzz face";
-            case AUIK_OP_CODE_FONT_NOT_REGISTERED: return "Font face is not registered";
+            case AUIK_OP_CODE_FONT_PATH_EMPTY:
+                return "font path is empty";
+            case AUIK_OP_CODE_FREETYPE_NOT_INITIALIZED:
+                return "free_type library is not initialized";
+            case AUIK_OP_CODE_HARFBUZZ_FACE_CREATE_ERROR:
+                return "failed to create harf_buzz face";
+            case AUIK_OP_CODE_FONT_NOT_REGISTERED:
+                return "font face is not registered";
             default:
-                return acul::format("Font operation failed (state=%u, code=%u)", result.state, result.code);
+                return acul::format("font operation failed (state=%u, code=%u)", result.state, result.code);
         }
     }
 
-    void Font::clear()
+    void font::clear()
     {
         for (auto &size : _sizes)
             if (size.hb_font) hb_font_destroy(size.hb_font);
@@ -365,7 +368,7 @@ namespace auik
         _face_index = 0;
     }
 
-    bool Font::ensure_size_px(u32 size_px)
+    bool font::ensure_size_px(u32 size_px)
     {
         if (!_face || size_px == 0) return false;
         if (_active_size_px == size_px) return true;
@@ -374,14 +377,14 @@ namespace auik
         return true;
     }
 
-    u32 Font::find_size_id(u32 size_px) const
+    u32 font::find_size_id(u32 size_px) const
     {
         for (u32 i = 0; i < _sizes.size(); ++i)
             if (_sizes[i].size_px == size_px) return i;
         return invalid_size_id;
     }
 
-    u32 Font::ensure_size_id(u32 size_px)
+    u32 font::ensure_size_id(u32 size_px)
     {
         if (!_hb_face || size_px == 0) return invalid_size_id;
         const u32 existing = find_size_id(size_px);
@@ -394,72 +397,72 @@ namespace auik
         hb_font_set_scale(hb_font, scale, scale);
         hb_font_set_ppem(hb_font, size_px, size_px);
 
-        FontSizeData data{};
+        font_size_data data{};
         data.size_px = size_px;
         data.hb_font = hb_font;
         _sizes.push_back(acul::move(data));
         return static_cast<u32>(_sizes.size() - 1u);
     }
 
-    GlyphCache *Font::find_cache(u32 size_px)
+    glyph_cache *font::find_cache(u32 size_px)
     {
         const u32 id = find_size_id(size_px);
         return id != invalid_size_id ? &_sizes[id].glyphs : nullptr;
     }
 
-    const GlyphCache *Font::find_cache(u32 size_px) const
+    const glyph_cache *font::find_cache(u32 size_px) const
     {
         const u32 id = find_size_id(size_px);
         return id != invalid_size_id ? &_sizes[id].glyphs : nullptr;
     }
 
-    void Font::set_load_flags(FontLoadFlags flags)
+    void font::set_load_flags(font_load_flags flags)
     {
         _load_flags = flags;
         for (auto &size : _sizes) size.glyphs.clear();
         _active_size_px = 0;
     }
 
-    void Font::add_load_flags(FontLoadFlags flags)
+    void font::add_load_flags(font_load_flags flags)
     {
         _load_flags |= flags;
         for (auto &size : _sizes) size.glyphs.clear();
         _active_size_px = 0;
     }
 
-    void Font::remove_load_flags(FontLoadFlags flags)
+    void font::remove_load_flags(font_load_flags flags)
     {
         _load_flags &= ~flags;
         for (auto &size : _sizes) size.glyphs.clear();
         _active_size_px = 0;
     }
 
-    void Font::set_render_mode(FontRenderMode mode)
+    void font::set_render_mode(font_render_mode mode)
     {
         _render_mode = mode;
         for (auto &size : _sizes) size.glyphs.clear();
         _active_size_px = 0;
     }
 
-    size_t Font::glyph_count() const
+    size_t font::glyph_count() const
     {
         size_t total = 0;
         for (const auto &size : _sizes) total += size.glyphs.size();
         return total;
     }
 
-    bool Font::load_glyph(u32 size_px, u32 codepoint)
+    bool font::load_glyph(u32 size_px, u32 codepoint)
     {
         acul::vector<u32> codepoints;
         codepoints.push_back(codepoint);
         return load_glyphs(size_px, codepoints);
     }
 
-    bool Font::load_glyphs(u32 size_px, const acul::vector<u32> &codepoints)
+    bool font::load_glyphs(u32 size_px, const acul::vector<u32> &codepoints)
     {
         if (!_face || size_px == 0 || codepoints.empty()) return false;
 
-        acul::vector<PreparedGlyph> prepared;
+        acul::vector<prepared_glyph> prepared;
         bool loaded_any = false;
         const u32 size_id = ensure_size_id(size_px);
         if (size_id == invalid_size_id) return false;
@@ -487,7 +490,7 @@ namespace auik
             if (glyph_index == 0) continue;
             if (cache.find(glyph_index) != cache.end() || is_pending(glyph_index)) continue;
 
-            PreparedGlyph item;
+            prepared_glyph item;
             if (!prepare_glyph(*this, size_px, glyph_index, codepoint, item))
             {
                 release_prepared();
@@ -511,7 +514,7 @@ namespace auik
         return loaded_any;
     }
 
-    bool Font::load_glyphs(u32 size_px, const acul::string &utf8_text)
+    bool font::load_glyphs(u32 size_px, const acul::string &utf8_text)
     {
         acul::vector<u32> codepoints;
         size_t offset = 0;
@@ -529,7 +532,7 @@ namespace auik
         return load_glyphs(size_px, codepoints);
     }
 
-    Glyph *Font::find_glyph(u32 size_px, u32 codepoint)
+    glyph *font::find_glyph(u32 size_px, u32 codepoint)
     {
         if (!_face) return nullptr;
         const u32 glyph_index = FT_Get_Char_Index(_face, codepoint);
@@ -540,7 +543,7 @@ namespace auik
         return it != cache->end() ? &it->second : nullptr;
     }
 
-    const Glyph *Font::find_glyph(u32 size_px, u32 codepoint) const
+    const glyph *font::find_glyph(u32 size_px, u32 codepoint) const
     {
         if (!_face) return nullptr;
         const u32 glyph_index = FT_Get_Char_Index(_face, codepoint);
@@ -551,19 +554,19 @@ namespace auik
         return it != cache->end() ? &it->second : nullptr;
     }
 
-    FT_Face detail::TextFontAccess::face(Font &font, u32 size_px)
+    FT_Face detail::text_font_access::face(font &font, u32 size_px)
     {
         if (!font.ensure_size_px(size_px)) return nullptr;
         return font._face;
     }
 
-    hb_font_t *detail::TextFontAccess::shaping_font(Font &font, u32 size_px)
+    hb_font_t *detail::text_font_access::shaping_font(font &font, u32 size_px)
     {
         const u32 id = font.ensure_size_id(size_px);
-        return id != Font::invalid_size_id ? font._sizes[id].hb_font : nullptr;
+        return id != font::invalid_size_id ? font._sizes[id].hb_font : nullptr;
     }
 
-    Glyph *detail::TextFontAccess::find_glyph_by_index(Font &font, u32 size_px, u32 glyph_index)
+    glyph *detail::text_font_access::find_glyph_by_index(font &font, u32 size_px, u32 glyph_index)
     {
         auto *cache = font.find_cache(size_px);
         if (!cache) return nullptr;
@@ -571,7 +574,7 @@ namespace auik
         return it != cache->end() ? &it->second : nullptr;
     }
 
-    const Glyph *detail::TextFontAccess::find_glyph_by_index(const Font &font, u32 size_px, u32 glyph_index)
+    const glyph *detail::text_font_access::find_glyph_by_index(const font &font, u32 size_px, u32 glyph_index)
     {
         auto *cache = font.find_cache(size_px);
         if (!cache) return nullptr;
@@ -579,14 +582,14 @@ namespace auik
         return it != cache->end() ? &it->second : nullptr;
     }
 
-    bool detail::TextFontAccess::load_glyph_indices(Font &font, u32 size_px, const acul::vector<u32> &glyph_indices)
+    bool detail::text_font_access::load_glyph_indices(font &font, u32 size_px, const acul::vector<u32> &glyph_indices)
     {
         if (!font._face || size_px == 0 || glyph_indices.empty()) return false;
 
-        acul::vector<PreparedGlyph> prepared;
+        acul::vector<prepared_glyph> prepared;
         prepared.reserve(glyph_indices.size());
         const u32 size_id = font.ensure_size_id(size_px);
-        if (size_id == Font::invalid_size_id) return false;
+        if (size_id == font::invalid_size_id) return false;
         auto &cache = font._sizes[size_id].glyphs;
 
         auto is_pending = [&](u32 glyph_index) {
@@ -600,7 +603,7 @@ namespace auik
         {
             if (glyph_index == 0 || cache.find(glyph_index) != cache.end() || is_pending(glyph_index)) continue;
 
-            PreparedGlyph item;
+            prepared_glyph item;
             if (!prepare_glyph(font, size_px, glyph_index, 0, item))
             {
                 for (auto &prepared_item : prepared)
@@ -620,19 +623,19 @@ namespace auik
         return loaded_any;
     }
 
-    f32 detail::TextFontAccess::ascender(Font &font, u32 size_px)
+    f32 detail::text_font_access::ascender(font &font, u32 size_px)
     {
         if (!font.ensure_size_px(size_px) || !font._face->size) return 0.0f;
         return static_cast<f32>(font._face->size->metrics.ascender) / 64.0f;
     }
 
-    f32 detail::TextFontAccess::descender(Font &font, u32 size_px)
+    f32 detail::text_font_access::descender(font &font, u32 size_px)
     {
         if (!font.ensure_size_px(size_px) || !font._face->size) return 0.0f;
         return static_cast<f32>(font._face->size->metrics.descender) / 64.0f;
     }
 
-    f32 detail::TextFontAccess::line_height(Font &font, u32 size_px)
+    f32 detail::text_font_access::line_height(font &font, u32 size_px)
     {
         if (!font.ensure_size_px(size_px) || !font._face->size) return 0.0f;
         const auto &metrics = font._face->size->metrics;
@@ -640,13 +643,12 @@ namespace auik
         return static_cast<f32>(amal::max(metrics.height, glyph_extents)) / 64.0f;
     }
 
-    bool load_fonts(FontRegistry &fonts, const acul::vector<acul::string> &search_dirs)
+    bool load_fonts(font_registry &fonts, const acul::vector<acul::string> &search_dirs)
     {
         if (!detail::g_context || !detail::g_context->ft_library) return false;
         FcConfig *config = FcInitLoadConfigAndFonts();
         FcPattern *pat = FcPatternCreate();
-        FcObjectSet *os =
-            FcObjectSetBuild(FC_FAMILY, FC_WEIGHT, FC_SLANT, FC_FILE, FC_FULLNAME, FC_LANG, (char *)0);
+        FcObjectSet *os = FcObjectSetBuild(FC_FAMILY, FC_WEIGHT, FC_SLANT, FC_FILE, FC_FULLNAME, FC_LANG, (char *)0);
         if (!search_dirs.empty())
             for (auto &path : search_dirs) FcConfigAppFontAddDir(config, (const FcChar8 *)path.c_str());
         FcFontSet *fs = FcFontList(config, pat, os);
@@ -677,14 +679,14 @@ namespace auik
         return true;
     }
 
-    static bool cache_font_icon_glyphs(Font &font, const FontIconGlyphLoader &loader)
+    static bool cache_font_icon_glyphs(font &font, const font_icon_glyph_loader &loader)
     {
         if (loader.size == 0u || loader.codepoints.size() != loader.ids.size()) return false;
 
-        auto *face = detail::TextFontAccess::face(font, loader.size);
+        auto *face = detail::text_font_access::face(font, loader.size);
         if (!face) return false;
 
-        acul::vector<PreparedGlyph> prepared;
+        acul::vector<prepared_glyph> prepared;
         prepared.reserve(loader.codepoints.size());
 
         auto release_images = [&]() {
@@ -695,7 +697,7 @@ namespace auik
         for (u32 codepoint : loader.codepoints)
         {
             const u32 glyph_index = FT_Get_Char_Index(face, codepoint);
-            PreparedGlyph item;
+            prepared_glyph item;
             if (!prepare_glyph(font, loader.size, glyph_index, codepoint, item))
             {
                 release_images();
@@ -710,11 +712,11 @@ namespace auik
             prepared.push_back(acul::move(item));
         }
 
-        acul::vector<umbf::Image2D> images;
+        acul::vector<umbf::image2d> images;
         images.reserve(prepared.size());
         for (const auto &item : prepared) images.push_back(item.image);
 
-        acul::vector<detail::AtlasAllocation> allocations;
+        acul::vector<detail::atlas_allocation> allocations;
         if (!detail::allocate_atlas_regions(images, allocations) || allocations.size() != loader.ids.size())
         {
             release_images();
@@ -743,11 +745,11 @@ namespace auik
         return true;
     }
 
-    static bool load_font_info_icon_glyphs(const FontInfo &font_info, const FontIconGlyphLoader *loader)
+    static bool load_font_info_icon_glyphs(const font_info &font_info, const font_icon_glyph_loader *loader)
     {
         for (auto *node = loader; node; node = node->next)
         {
-            Font font;
+            font font;
             if (!font.load(font_info.path).success()) return false;
             font.set_load_flags(node->load_flags);
             font.set_render_mode(node->render_mode);
@@ -756,7 +758,7 @@ namespace auik
         return true;
     }
 
-    bool load_font_icons(Font *font, const FontIconGlyphLoader *loader)
+    bool load_font_icons(font *font, const font_icon_glyph_loader *loader)
     {
         if (!font || !font->is_loaded() || !loader) return false;
         for (auto *node = loader; node; node = node->next)
@@ -773,32 +775,33 @@ namespace auik
         return true;
     }
 
-    bool load_font_icons(const FontRegistry &fonts, const acul::string &family, const FontIconGlyphLoader *loader)
+    bool load_font_icons(const font_registry &fonts, const acul::string &family, const font_icon_glyph_loader *loader)
     {
         if (!loader) return false;
-        FontInfo *font_info = get_font_info_by_family(fonts, family);
+        font_info *font_info = get_font_info_by_family(fonts, family);
         if (!font_info) return false;
         return load_font_info_icon_glyphs(*font_info, loader);
     }
 
-    bool load_remix_icons(const FontRegistry &fonts, f32 dpi, const FontIconGlyphLoader *next)
+    bool load_remix_icons(const font_registry &fonts, f32 dpi, const font_icon_glyph_loader *next)
     {
-        FontInfo *font_info = get_font_info_by_family(fonts, "remixicon");
+        font_info *font_info = get_font_info_by_family(fonts, "remixicon");
         if (!font_info) return false;
 
-        const FontIconGlyphLoader arrows{.size = round_font_px(16.0f * dpi),
-                                         .codepoints = {0xEA6Eu, 0xEA4Eu, 0xEA78u},
-                                         .ids = {AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP},
-                                         .load_flags = FontLoadFlagBits::target_light | FontLoadFlagBits::no_bitmap,
-                                         .render_mode = FontRenderMode::light,
-                                         .next = next};
+        const font_icon_glyph_loader arrows{
+            .size = round_font_px(16.0f * dpi),
+            .codepoints = {0xEA6Eu, 0xEA4Eu, 0xEA78u},
+            .ids = {AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP},
+            .load_flags = font_load_flags::target_light | font_load_flags::no_bitmap,
+            .render_mode = font_render_mode::light,
+            .next = next};
 
-        const FontIconGlyphLoader menu{
+        const font_icon_glyph_loader menu{
             .size = round_font_px(12.0f * dpi), .codepoints = {0xEF3Bu}, .ids = {AUIK_ICON_MENU}, .next = &arrows};
-        const FontIconGlyphLoader defaults{.size = round_font_px(14.0f * dpi),
-                                           .codepoints = {0xEB7Bu, 0xEB99u},
-                                           .ids = {AUIK_ICON_CHECKMARK, AUIK_ICON_CLOSE},
-                                           .next = &menu};
+        const font_icon_glyph_loader defaults{.size = round_font_px(14.0f * dpi),
+                                              .codepoints = {0xEB7Bu, 0xEB99u},
+                                              .ids = {AUIK_ICON_CHECKMARK, AUIK_ICON_CLOSE},
+                                              .next = &menu};
         return load_font_info_icon_glyphs(*font_info, &defaults);
     }
 } // namespace auik
