@@ -1,4 +1,4 @@
-#include <acul/io/stdio.hpp>
+#include <acul/io/fs/cstdio.hpp>
 #include <auik/model.hpp>
 
 void test_model_field_batch()
