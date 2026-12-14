@@ -456,7 +456,8 @@ namespace auik
         const f32 popup_width = popup_padding.x + max_item_required.x + popup_padding.z;
         const f32 compact_width = amal::max(control_width, popup_width);
         amal::vec2 min_size = {width_fixed() ? style_size().x : 0.0f, height_fixed() ? style_size().y : 0.0f};
-        if (width_fill()) min_size.x = compact_width;
+        // A fill control can clip the label. Only the trigger and its insets must fit.
+        if (width_fill()) min_size.x = amal::max(style.min_width(), padding.x + spacing + trigger_width + padding.z);
         if (height_fill()) min_size.y = 0.0f;
         if (min_size.x <= 0.0f) min_size.x = width_fixed() ? 140.0f : compact_width;
         const f32 label_height = amal::max(label_required.y, style.text_size());
@@ -477,8 +478,7 @@ namespace auik
                                       amal::max(min_required.y - margin.y - margin.w, 0.0f)};
         amal::vec2 widsize = {amal::max(size().x - margin.x - margin.z, 0.0f),
                               amal::max(size().y - margin.y - margin.w, 0.0f)};
-        // fill consumes the bounds assigned by the parent. the natural width remains in required_size(), so a
-        // scrollable parent can still expose overflow without moving the trigger outside the assigned clip rect.
+        // Keep the trigger inside the assigned bounds even when the popup needs more width.
         if (width_fill()) widsize.x = widsize.x > 0.0f ? widsize.x : min_combo.x;
         else if (!width_fixed()) widsize.x = min_combo.x;
         else widsize.x = amal::max(widsize.x, min_combo.x);
@@ -1069,7 +1069,8 @@ namespace auik
         const f32 popup_width = popup_padding.x + max_item_required.x + popup_padding.z;
         const f32 compact_width = amal::max(control_width, popup_width);
         amal::vec2 min_size = {width_fixed() ? style_size().x : 0.0f, height_fixed() ? style_size().y : 0.0f};
-        if (width_fill()) min_size.x = compact_width;
+        // A fill control can clip the label. Only the trigger and its insets must fit.
+        if (width_fill()) min_size.x = amal::max(style.min_width(), padding.x + spacing + trigger_width + padding.z);
         if (height_fill()) min_size.y = 0.0f;
         if (min_size.x <= 0.0f) min_size.x = width_fixed() ? 140.0f : compact_width;
         const f32 label_height = amal::max(label_required.y, style.text_size());

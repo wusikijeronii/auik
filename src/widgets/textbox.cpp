@@ -265,19 +265,29 @@ namespace auik
         const auto &style = get_theme()->get_style(_style.id);
         const auto padding = style.padding();
         const auto margin = style.margin();
-        f32 text_w = _text.layout_result().size.x;
         f32 text_h = _text.required_size().y;
-        if (_placeholder)
-        {
-            text_w = amal::max(text_w, _placeholder->layout_result().size.x);
-            text_h = amal::max(text_h, _placeholder->required_size().y);
-        }
+        if (_placeholder) text_h = amal::max(text_h, _placeholder->required_size().y);
 
-        const auto insets = text_horizontal_insets();
-        text_w += insets.x + insets.y;
-        amal::vec2 min_size = {width_fixed() ? style_size().x : 0.0f, height_fixed() ? style_size().y : 0.0f};
-        if (height_fill()) min_size.y = 0.0f;
-        if (min_size.x <= 0.0f) min_size.x = text_w + padding.x + padding.z;
+        amal::vec2 min_size = {0.f, height_fixed() ? style_size().y : 0.f};
+        if (width_fixed()) min_size.x = style_size().x;
+        else
+        {
+            f32 text_w = 0.f;
+            if (!width_fill())
+            {
+                text_w = _text.layout_result().size.x;
+                if (_placeholder) text_w = amal::max(text_w, _placeholder->layout_result().size.x);
+            }
+            // Reserve one character for fill controls and empty fit controls.
+            if (text_w <= 0.f)
+            {
+                if (auto *font = style.font())
+                    text_w = detail::text_font_access::glyph_advance(*font, round_font_px(style.text_size()), '0');
+                if (text_w <= 0.f) text_w = style.text_size() * 0.5f;
+            }
+            const auto insets = text_horizontal_insets();
+            min_size.x = text_w + insets.x + insets.y + padding.x + padding.z;
+        }
         f32 line_height = _text.layout_result().line_height;
         if (line_height <= 0.0f && style.font())
             line_height = detail::text_font_access::line_height(*style.font(), round_font_px(style.text_size()));
@@ -578,14 +588,22 @@ namespace auik
     {
         draw_ctx text_ctx = ctx;
         text_ctx.hit_allowed = false;
-        text *display_text = show_placeholder() ? _placeholder : &_text;
-        if (!display_text) return;
-        if (display_text == &_text && is_password())
+        // A local redraw retains the other text widget's glyphs until explicitly retired.
+        if (show_placeholder())
         {
-            draw_password_content(text_ctx);
+            if (_text.draw_record_count()) _text.invalidate_draw_commands();
+            if (_edit && !_edit->password_dots.empty())
+            {
+                draw_ctx invalidate_ctx = text_ctx;
+                invalidate_ctx.reason |= draw_reason_flags::invalidate;
+                draw_password_content(invalidate_ctx);
+            }
+            _placeholder->draw_local(text_ctx);
             return;
         }
-        display_text->draw_local(text_ctx);
+        if (_placeholder && _placeholder->draw_record_count()) _placeholder->invalidate_draw_commands();
+        if (is_password()) draw_password_content(text_ctx);
+        else _text.draw_local(text_ctx);
     }
 
     void textbox::draw_password_content(draw_ctx &ctx)

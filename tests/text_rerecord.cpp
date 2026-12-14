@@ -2,6 +2,7 @@
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/text.hpp>
+#include <auik/widgets/textbox.hpp>
 
 namespace
 {
@@ -17,6 +18,22 @@ namespace
             for (auto &g : _instances) g.rect = {{10.f, 10.f}, {5.f, 10.f}};
         }
         void empty() { _instances.clear(); }
+    };
+
+    struct placeholder_field : auik::textbox
+    {
+        placeholder_field() : textbox(9401, "", {100.f, 30.f}, auik::widget_flags::visible, AUIK_TAG_TEXTBOX)
+        {
+            _placeholder = acul::alloc<glyphs>();
+            _placeholder->set_parent(this);
+            _text.set_clip_id(0);
+        }
+
+        void draw_content()
+        {
+            auik::draw_ctx draw{auik::draw_reason_flags::record};
+            draw_text_content(draw);
+        }
     };
 } // namespace
 void test_text_rerecord()
@@ -64,6 +81,23 @@ void test_text_rerecord()
         text.update_draw_commands(auik::draw_reason_flags::record);
         for (bool v : live) ACUL_ASSERT(!v);
     }
+    auik::model_db shortcuts;
+    ACUL_ASSERT(auik::setup_shortcut_model(&shortcuts));
+    {
+        placeholder_field field;
+        for (int n = 0; n < 3; ++n)
+        {
+            const auto before = retired;
+            field.set_value("");
+            field.draw_content();
+            ACUL_ASSERT(live.back());
+            field.set_value("preview");
+            field.draw_content();
+            ACUL_ASSERT(retired == before + 5);
+            for (bool v : live) ACUL_ASSERT(!v);
+        }
+    }
+    ctx.io.shortcut_model_db = nullptr;
     auik::detail::g_context = nullptr;
     acul::puts("PASS: 1000 forced text re-records leave only current glyphs live; empty replacement retires all");
 }

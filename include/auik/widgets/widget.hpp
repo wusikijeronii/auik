@@ -458,6 +458,7 @@ namespace auik
         inline void dispatch_click(mouse_key key, key_press_state state, u32 click_count);
         virtual void dispatch_click(click_event &event);
         inline void dispatch_drag(const amal::vec2 &delta, key_press_state state);
+        inline bool dispatch_drag_cancel(element_id origin);
         inline void dispatch_drop(element_id drag_id, element_id drop_id);
         inline void dispatch_scroll(const amal::vec2 &delta);
         inline void dispatch_focus(bool focused);
@@ -617,6 +618,13 @@ namespace auik
             return *this;
         }
 
+        // Return true after reverting the preview to consume Escape without a drop or release.
+        user_bind &on_drag_cancel(acul::unique_function<bool(element_id)> fn)
+        {
+            on_drag_cancel_fn = acul::move(fn);
+            return *this;
+        }
+
         user_bind &on_drop(acul::unique_function<void(drop_event &)> fn)
         {
             on_drop_fn = acul::move(fn);
@@ -666,6 +674,7 @@ namespace auik
         acul::unique_function<void(hover_event &)> on_hover_fn = nullptr;
         acul::unique_function<void(click_event &)> on_click_fn = nullptr;
         acul::unique_function<void(drag_event &)> on_drag_fn = nullptr;
+        acul::unique_function<bool(element_id)> on_drag_cancel_fn = nullptr;
         acul::unique_function<void(drop_event &)> on_drop_fn = nullptr;
         acul::unique_function<void(scroll_event &)> on_scroll_fn = nullptr;
         acul::unique_function<void(focus_event &)> on_focus_fn = nullptr;
@@ -799,6 +808,11 @@ namespace auik
             if (e.is_prevented_default()) return;
         }
         on_drag(delta, state);
+    }
+
+    inline bool widget::dispatch_drag_cancel(element_id origin)
+    {
+        return _user_bind && _user_bind->on_drag_cancel_fn && _user_bind->on_drag_cancel_fn(origin);
     }
 
     inline void widget::dispatch_drop(element_id drag_id, element_id drop_id)

@@ -155,7 +155,8 @@ namespace auik
                     row_width = 0.0f;
                     row_height = 0.0f;
                 }
-                const f32 child_width = wrap_enabled && child->width_fill() ? wrap_width : req.x;
+                // Fill consumes spare width without hiding the child's measured minimum.
+                const f32 child_width = wrap_enabled && child->width_fill() ? amal::max(wrap_width, req.x) : req.x;
                 max_width = amal::max(max_width, child_width);
                 total_height += req.y;
             }
@@ -1375,12 +1376,14 @@ namespace auik
         if (_scroll.clip_rect_overridden) ensure_own_clip_rect(_scroll.clip_rect_override);
         else set_clip_id(parent() ? parent()->content_clip_id() : clip_id());
 
+        // The provisional metrics can clamp a valid offset before overflow is resolved.
+        const auto requested_offset = _scroll.content_offset;
         _scroll.set_metrics(_scroll.content_size.x, _scroll.view_size.x, amal::axis::x);
         _scroll.set_metrics(_scroll.content_size.y, _scroll.view_size.y, amal::axis::y);
         const amal::vec2 max_scroll{scroll_x_enabled && _scroll.scrollbar_x ? _scroll.scrollbar_x->max_scroll() : 0.0f,
                                     scroll_y_enabled && _scroll.scrollbar_y ? _scroll.scrollbar_y->max_scroll() : 0.0f};
         _scroll.max_offset = max_scroll;
-        _scroll.content_offset = amal::clamp(_scroll.content_offset, amal::vec2{0.0f}, max_scroll);
+        _scroll.content_offset = amal::clamp(requested_offset, amal::vec2{0.0f}, max_scroll);
 
         const amal::vec2 pre_layout_children_size = _scroll.content_size;
         amal::vec2 layout_view_size{need_scroll_x ? amal::max(_scroll.content_size.x, _scroll.view_size.x)
@@ -1443,7 +1446,7 @@ namespace auik
                 scroll_x_enabled && _scroll.scrollbar_x ? _scroll.scrollbar_x->max_scroll() : 0.0f,
                 scroll_y_enabled && _scroll.scrollbar_y ? _scroll.scrollbar_y->max_scroll() : 0.0f};
             _scroll.max_offset = refined_max_scroll;
-            _scroll.content_offset = amal::clamp(_scroll.content_offset, amal::vec2{0.0f}, refined_max_scroll);
+            _scroll.content_offset = amal::clamp(requested_offset, amal::vec2{0.0f}, refined_max_scroll);
             layout_view_size = {need_scroll_x ? amal::max(_scroll.content_size.x, _scroll.view_size.x)
                                               : _scroll.view_size.x,
                                 _scroll.view_size.y};
@@ -2733,6 +2736,8 @@ namespace auik
                 _content_bg = {};
             }
         }
+        // An animation tick can redraw the header before the queued parent layout runs.
+        update_style();
         if (_trigger) _trigger->start_icon_animation(_expanded);
         invalidate_layout();
 

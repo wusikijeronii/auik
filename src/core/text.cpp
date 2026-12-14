@@ -520,6 +520,14 @@ namespace auik
             return append_instances_from_layout(font, size_px, layout, render_config, tint_color, out);
         }
 
+        f32 text_font_access::glyph_advance(font &font, u32 size_px, u32 codepoint)
+        {
+            auto *hb_font = shaping_font(font, size_px);
+            hb_codepoint_t glyph;
+            if (!hb_font || !hb_font_get_nominal_glyph(hb_font, codepoint, &glyph)) return 0.f;
+            return static_cast<f32>(hb_font_get_glyph_h_advance(hb_font, glyph)) / g_hb_scale;
+        }
+
         bool layout_single_line(font &font, u32 size_px, const acul::string &utf8_text, const text_layout_config &config,
                                 text_layout_result &out)
         {

@@ -441,6 +441,40 @@ void test_dock_tree()
         ctx.dirty_flags |= auik::dirty_flags::destroying;
     }
     {
+        // A fill section must propagate fixed content to its scrolling parent.
+        auto style = auik::make_style(auik::style::extra_storage_size(sizeof(auik::style_extra_overflow)));
+        style.overflow_extra({auik::overflow_mode::auto_, auik::overflow_mode::hidden});
+        theme.add_style(7100, style);
+        style.destroy_extra();
+        auto *panel = auik::make_draw_block(8700);
+        counted_widget parent(8702);
+        parent.set_visible();
+        parent.set_clip_id(auik::push_clip_rect({0.f, 0.f, 640.f, 480.f}));
+        panel->set_parent(&parent);
+        panel->set_clip_id(parent.clip_id());
+        panel->set_style_tag(7100);
+        panel->set_size({280.f, 100.f});
+        auto *section = auik::make_block(8701);
+        section->set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
+        auto *wide = auik::make_dummy({320.f, 20.f});
+        section->add_child(wide);
+        panel->add_child(section);
+        panel->on_attach();
+        panel->update_style();
+        panel->update_layout(false);
+        auto *scroll = panel->get_scroll_data();
+        ACUL_ASSERT(scroll->max_offset.x == 40.f);
+        ACUL_ASSERT(scroll->scroll_to(20.f, amal::axis::x));
+        panel->update_layout(false);
+        ACUL_ASSERT(scroll->content_offset.x == 20.f);
+        wide->unset_visible();
+        wide->invalidate_layout_measure();
+        panel->update_layout(false);
+        ACUL_ASSERT(scroll->max_offset.x == 0.f && scroll->content_offset.x == 0.f);
+        panel->on_detach();
+        acul::release(panel);
+    }
+    {
         theme.add_style(7101, auik::make_style().min_width(300.f));
         const auto resolved = theme.get_resolved_style(7101, 0, 0);
         ACUL_ASSERT(theme.get_style(resolved).min_width() == 300.f);
@@ -1041,13 +1075,20 @@ void test_dock_tree()
             ACUL_ASSERT(event.drag_id.widget_id == source.id());
             ACUL_ASSERT(event.drop_id.widget_id == label.id());
         });
-        auto gesture = [&]() {
+        auto gesture = [&](bool cancel = false) {
             ctx.io.mouse_down = true;
             ctx.io.clicked_id = handle.rect().id;
             ctx.io.active_mouse_buttons = auik::mouse_key::left;
             auik::detail::on_mouse_move({1.f, 0.f});
             const auto owner = ctx.io.drag_id.widget_id;
             ctx.hover_id = label.rect().id;
+            if (cancel)
+            {
+                auik::detail::on_key_event(auik::key::escape, auik::key_press_state::press, {});
+                auik::detail::on_key_event(auik::key::escape, auik::key_press_state::release, {});
+                auik::detail::on_mouse_move({1.f, 0.f});
+                ACUL_ASSERT(!ctx.io.drag_id && !ctx.io.clicked_id && ctx.io.mouse_down);
+            }
             auik::detail::on_mouse_click_event(auik::mouse_key::left, auik::key_press_state::release);
             return owner;
         };
@@ -1056,6 +1097,13 @@ void test_dock_tree()
         ACUL_ASSERT(gesture() == source.id() && drops == 0);
         label.forward_to_parent |= auik::event_flags::drop;
         ACUL_ASSERT(gesture() == source.id() && drops == 1);
+        int cancellations = 0;
+        source.bind().on_drag_cancel([&](auik::element_id origin) {
+            ACUL_ASSERT(origin.widget_id == source.id());
+            ++cancellations;
+            return true;
+        });
+        ACUL_ASSERT(gesture(true) == source.id() && cancellations == 1 && drops == 1);
         label.bind().on_drop([&](auik::drop_event &) { drops += 10; });
         ACUL_ASSERT(gesture() == source.id() && drops == 11);
         label.accept = false;

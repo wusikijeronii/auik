@@ -688,6 +688,25 @@ namespace auik
             return true;
         }
 
+        static bool cancel_active_drag(context &ctx)
+        {
+            auto &io = ctx.io;
+            if (!io.drag_id) return false;
+            auto *source = get_widget_by_id(io.drag_id.widget_id);
+            if (!source || !source->dispatch_drag_cancel(io.drag_id)) return false;
+
+            end_unbound_drag();
+            io.drag_id = {};
+            io.drag_key_flags = {};
+            // Keep the physical button state, but don't start another drag before mouse-up.
+            io.clicked_id = {};
+            ctx.frame_cache.drag_widget_id = 0;
+            ctx.frame_cache.drag_delta = {};
+            ctx.frame_cache.changes &= ~frame_change_flags::drag_delta;
+            mark_host_refresh_request();
+            return true;
+        }
+
         AUIK_EXPORT void reset_event_state()
         {
             auto &ctx = get_context();
@@ -699,7 +718,7 @@ namespace auik
 
             // focus loss/minimize may skip mouse-up event from backend.
             // force drag release to clear widget-local drag state (e.g. scrollbar thumb active).
-            if (prev_drag.widget_id)
+            if (prev_drag.widget_id && !cancel_active_drag(ctx))
             {
                 auto it = ctx.id_map.find(prev_drag.widget_id);
                 if (it != ctx.id_map.end() && it->second->has_event_handler(event_flags::drag))
@@ -832,6 +851,7 @@ namespace auik
                 io.active_keys = active.keys;
             }
 
+            if (key == key::escape && state == key_press_state::press && cancel_active_drag(ctx)) return;
             widget *target = resolve_focus_event_target(ctx, event_flags::key_input);
             if (target && target->dispatch_key(key, state, mods)) return;
             if (state != key_press_state::release) dispatch_shortcut(ctx);

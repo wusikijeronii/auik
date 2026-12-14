@@ -142,6 +142,7 @@ namespace auik::detail
         }
 
     private:
+        friend class popup_trigger;
         friend void start_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
         friend bool tick_popup_icon_animation(animation_state *state, class widget *owner, void *user_data, f64 now);
         friend void finish_popup_icon_animation(animation_state *state, class widget *owner, void *user_data);
@@ -428,7 +429,8 @@ namespace auik::detail
                     emit_context_draw(ctx, stream, _icon_draw, &icon_data, _hit_rect, false);
                 }
             }
-            if (_rotate_transient) _rotate_transient->reset_draw_records();
+            // The animated icon owns a separate stream record that survives removal of the trigger.
+            if (_rotate_transient) _rotate_transient->clear_draw();
             return;
         }
         auto *theme = get_theme();

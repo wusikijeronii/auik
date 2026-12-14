@@ -158,6 +158,7 @@ namespace auik::detail
         static glyph *find_glyph_by_index(font &font, u32 size_px, u32 glyph_index);
         static const glyph *find_glyph_by_index(const font &font, u32 size_px, u32 glyph_index);
         static bool load_glyph_indices(font &font, u32 size_px, const acul::vector<u32> &glyph_indices);
+        static f32 glyph_advance(font &font, u32 size_px, u32 codepoint);
         static f32 ascender(font &font, u32 size_px);
         static f32 descender(font &font, u32 size_px);
         static f32 line_height(font &font, u32 size_px);

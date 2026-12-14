@@ -333,7 +333,6 @@ image-button:
     align:
         vertical: center
     inline-spacing: @(7px * @dpi)
-    min-width: 160px
     padding: (4px, 9px)
     font-size: @(13px * @dpi)
     bg-color: @color-surface-light
@@ -612,9 +611,9 @@ separator:
     bg-color: (77, 77, 77)
 
 slider:
-    padding: (2.5px, 0px)
+    padding: (4px, 0px)
     bg-color: @color-surface-light
-    radius: 2.5px
+    radius: 4px
     @active:
         bg-color: @color-accent
 
