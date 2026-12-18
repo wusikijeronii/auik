@@ -136,6 +136,8 @@ namespace auik
         }
     } // namespace
 
+    void set_active_shortcut_context(u32 id) { detail::get_context().active_shortcut_context = id; }
+
     bool setup_shortcut_model(model_db *db)
     {
         auto &io = detail::get_context().io;
@@ -657,7 +659,7 @@ namespace auik
             return mods;
         }
 
-        static inline bool dispatch_shortcut(context &ctx)
+        static inline bool dispatch_shortcut(context &ctx, u32 editor_id = 0u)
         {
             auto &io = ctx.io;
             const key_mode mods = build_active_shortcut_mods(io);
@@ -665,27 +667,31 @@ namespace auik
             if (shortcut.empty()) return false;
             auto *model = shortcut_model(io);
             if (!model) return false;
-            widget *node = resolve_input_root(ctx);
-            while (node)
-            {
-                if (node->has_event_handler(event_flags::shortcut))
-                {
-                    const u64 shortcut_hash = detail::make_shortcut_hash(shortcut, node->id());
-                    auto *callback = shortcut_callback(model->find_record(shortcut_hash));
-                    if (callback && callback->callback)
-                    {
-                        callback->callback();
-                        return true;
-                    }
-                }
-                node = node->focus_parent();
-            }
+            auto invoke = [&](u32 id) {
+                auto *callback = shortcut_callback(model->find_record(detail::make_shortcut_hash(shortcut, id)));
+                if (!callback || !callback->callback) return false;
+                callback->callback();
+                return true;
+            };
 
-            const u64 global_hash = detail::make_shortcut_hash(shortcut, AUIK_TAG_GLOBAL);
-            auto *callback = shortcut_callback(model->find_record(global_hash));
-            if (!callback || !callback->callback) return false;
-            callback->callback();
-            return true;
+            if (editor_id) return invoke(editor_id);
+            u32 active = shortcut.mouse ? 0u : ctx.active_shortcut_context;
+            bool allow_global = true;
+            for (auto *node = resolve_input_root(ctx); node; node = node->focus_parent())
+            {
+                if (node->has_event_handler(event_flags::shortcut) && invoke(node->id())) return true;
+                if (active && (node->id() == active || !node->accepts_shortcut_context(active))) active = 0u;
+                allow_global = allow_global && node->accepts_shortcut_context(AUIK_TAG_GLOBAL);
+                if (!active && !allow_global) return false;
+            }
+            if (active)
+            {
+                auto *target = get_widget_by_id(active);
+                if (target && target->visible() && !target->disabled() &&
+                    target->has_event_handler(event_flags::shortcut) && invoke(active))
+                    return true;
+            }
+            return allow_global && invoke(AUIK_TAG_GLOBAL);
         }
 
         static bool cancel_active_drag(context &ctx)
@@ -853,8 +859,10 @@ namespace auik
 
             if (key == key::escape && state == key_press_state::press && cancel_active_drag(ctx)) return;
             widget *target = resolve_focus_event_target(ctx, event_flags::key_input);
+            // Enter and Escape can move focus during on_key. Keep this key local to the editor.
+            const u32 editor_id = target && target->editing_text() ? target->id() : 0u;
             if (target && target->dispatch_key(key, state, mods)) return;
-            if (state != key_press_state::release) dispatch_shortcut(ctx);
+            if (state != key_press_state::release) dispatch_shortcut(ctx, editor_id);
         }
 
         AUIK_EXPORT void on_char_event(u32 char_code)

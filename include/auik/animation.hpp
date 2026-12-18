@@ -30,8 +30,7 @@ namespace auik
         PFN_animation_destroy destroy = nullptr;
         PFN_animation_complete on_complete = nullptr;
         bool is_active = false;
-        bool tick_scheduled = false;
-        u64 task_owner_id = 0u;
+        u64 tick_id = 0;
 
         AUIK_EXPORT bool next_frame(f64 now, class widget *owner, void *user_data = nullptr);
         AUIK_EXPORT void clear(widget *owner = nullptr, void *user_data = nullptr);

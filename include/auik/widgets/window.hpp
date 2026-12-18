@@ -72,6 +72,8 @@ namespace auik
         acul::vector<class widget *> &children;
         auik::window_flags window_flags;
 
+        AUIK_EXPORT bool accepts_shortcut_context(u32 context_id) const override;
+
         AUIK_EXPORT window(u32 id, string_view title, const amal::rect &bounds, auik::window_flags window_flags,
                            struct widget_flags widget_flags, draw_block *header = nullptr);
         AUIK_EXPORT ~window() override;

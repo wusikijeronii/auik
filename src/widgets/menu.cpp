@@ -1175,7 +1175,6 @@ namespace auik
         const f32 max_x = bounds.x + bounds.z;
         const f32 max_y = bounds.y + bounds.w;
         const f32 anchor_left = anchor.offset.x;
-        const f32 anchor_right = anchor.offset.x + anchor.size.x;
         const f32 anchor_bottom = anchor.offset.y + anchor.size.y;
 
         auto clamp = [&](amal::vec2 pos) {
@@ -1192,8 +1191,11 @@ namespace auik
             get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup_id, 0, style_state::normal));
         const auto &item_style = get_theme()->get_style(get_theme()->get_resolved_style(
             AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, popup_id, style_state::normal));
-        const f32 right_x = anchor_right - 1.0f;
-        const f32 left_x = anchor_left - popup_size.x + 1.0f;
+        // The item bounds exclude the parent menu's padding and the row margins.
+        const auto parent_box = _popups[depth - 1u]->bounds();
+        const auto margin = popup_style.margin();
+        const f32 right_x = parent_box.offset.x + parent_box.size.x + margin.x;
+        const f32 left_x = parent_box.offset.x - popup_size.x - margin.z;
         const f32 popup_y = anchor.offset.y - popup_style.padding().y - item_style.margin().y;
         const bool fits_right = right_x + popup_size.x <= max_x;
         const bool fits_left = left_x >= min_x;
@@ -1209,9 +1211,8 @@ namespace auik
                 const auto *ancestor = _popups[i];
                 if (!ancestor || !ancestor->visible()) continue;
                 const auto box = ancestor->bounds();
-                // adjacent levels share a one-pixel seam, not an occupied area.
                 const f32 width =
-                    amal::min(pos.x + popup_size.x, box.offset.x + box.size.x) - amal::max(pos.x, box.offset.x) - 1.0f;
+                    amal::min(pos.x + popup_size.x, box.offset.x + box.size.x) - amal::max(pos.x, box.offset.x);
                 const f32 height =
                     amal::min(pos.y + popup_size.y, box.offset.y + box.size.y) - amal::max(pos.y, box.offset.y);
                 area += amal::max(width, 0.0f) * amal::max(height, 0.0f);

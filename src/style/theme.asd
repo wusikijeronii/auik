@@ -1,6 +1,7 @@
 @color-surface: (38, 38, 39)
 @color-surface-light: (58, 58, 59)
 @color-surface-dark: (30, 30, 31)
+@color-popup: (24, 24, 25)
 @color-hover: (255, 255, 255, 0.15)
 @color-border: (51, 51, 51)
 @color-accent: (72, 114, 255)
@@ -416,9 +417,11 @@ combo-box-popup:
     margin: 0px
     padding: (2px, 0px)
     max-height: @(280px * @dpi)
-    bg-color: @color-surface-dark
+    bg-color: @color-popup
     radius: (0px, 0px, 6px, 6px)
-    overflow: auto
+    overflow:
+        horizontal: hidden
+        vertical: auto
 
 combo-box-item:
     margin: (2px, 4px)
@@ -447,12 +450,12 @@ combo-box-item-multi:
 combo-box-item-selected:
     margin: (2px, 4px)
     padding: (4px, 8px)
-    bg-color: @color-accent
+    bg-color: @color-surface-light
     radius: 5px
     @hover:
-        bg-color: @color-accent-hover
+        bg-color: (68, 68, 69)
     @focus:
-        bg-color: @color-accent-hover
+        bg-color: (68, 68, 69)
 
 tabbar:
     width: fit
@@ -501,7 +504,7 @@ tabbar-popup:
     padding: (2px, 0px)
     min-height: @(96px * @dpi)
     max-height: @(280px * @dpi)
-    bg-color: @color-surface-dark
+    bg-color: @color-popup
     radius: 4px
     overflow: auto
 
@@ -601,9 +604,10 @@ menu-shortcut:
 
 menu-popup:
     padding: 4px
-    bg-color: @color-surface-dark
+    bg-color: @color-popup
     radius: 6px
     overflow: auto
+    border: 1px @color-border
 
 separator:
     margin: (2px, 4px)

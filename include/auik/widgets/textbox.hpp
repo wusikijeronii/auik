@@ -188,6 +188,7 @@ namespace auik
         virtual bool accepts_newline() const { return false; }
         virtual bool should_resize_to_content() const { return false; }
         virtual bool has_internal_scrollbar() const { return false; }
+        bool editing_text() const override { return !read_only() && should_draw_caret(); }
         virtual bool should_draw_caret() const { return true; }
         bool is_password() const { return text_flags & text_flags::password; }
         AUIK_EXPORT void sync_text_presentation();

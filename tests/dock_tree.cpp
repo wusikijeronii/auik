@@ -234,6 +234,23 @@ void test_dock_tree()
         auik::insert_umbf_streams(resolver);
         umbf::registry::resolver = &resolver;
         acul::bin_stream snapshot;
+        {
+            auto *stack = auik::make_widget_stack();
+            for (u32 id : {8691u, 8692u, 8693u})
+            {
+                auto *page = auik::make_block(id);
+                if (id != 8692u) page->set_cache_snapshot();
+                stack->add_child(page);
+            }
+            stack->set_active_index(2);
+            acul::bin_stream pages;
+            auik::streams::widget_stack.write(pages, stack);
+            acul::release(stack);
+            auto *copy = static_cast<auik::widget_stack *>(auik::streams::widget_stack.read(pages));
+            ACUL_ASSERT(copy->child_count() == 2 && copy->active_index() == 1);
+            ACUL_ASSERT(copy->children()[0]->id() == 8691u && copy->children()[1]->id() == 8693u);
+            acul::release(copy);
+        }
         auto *original = auik::make_dockspace(8700);
         original->forward_to_parent = auik::event_flags::drag | auik::event_flags::drop;
         auto *panel = auik::make_dock_window(8701, "inspector");

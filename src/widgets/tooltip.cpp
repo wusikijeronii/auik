@@ -3,6 +3,7 @@
 #include <auik/detail/context.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/widgets/tooltip.hpp>
+#include <auik/widgets/text.hpp>
 
 #define AUIK_POPUP_TIP_SCREEN_PADDING  8.0f
 #define AUIK_POPUP_TIP_CURSOR_OFFSET_Y 10.0f
@@ -122,6 +123,37 @@ namespace auik
             else hide_popup_tip(*info);
         });
         return true;
+    }
+
+    void detail::update_truncated_tip(widget *owner, const text *label)
+    {
+        constexpr u32 tag = 0xB51567D2u;
+        auto *info = owner->user_data<popup_tip_info>(tag);
+        if (!label || !label->layout_result().truncated)
+        {
+            if (info && info->tracking)
+            {
+                info->tracking = false;
+                hide_popup_tip(*info);
+            }
+            return;
+        }
+        if (!info)
+        {
+            info = owner->emplace_user_data_tagged<popup_tip_info>(tag);
+            info->widget = owner;
+            info->window = make_popup_tip_window();
+            info->window->set_focus_parent(owner);
+            info->window->add_child(make_text(AUIK_TAG_TEXT, label->source_text(), AUIK_SIZE_FIT));
+            info->task_owner = (static_cast<u64>(tag) << 32u) | owner->id();
+        }
+        auto *content = static_cast<text *>(info->window->children.front());
+        if (info->tracking && content->str() == label->str()) return;
+        hide_popup_tip(*info);
+        content->set_text(*label);
+        content->invalidate_layout_measure();
+        info->tracking = true;
+        schedule_popup_tip(*info);
     }
 
     void remove_popup_tip_from_widget(class widget *widget)

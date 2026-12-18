@@ -54,7 +54,11 @@ namespace auik
         if (bind != ctx.widget_attach_binds.end() && bind->second.on_detach) bind->second.on_detach(this);
         auto &map = ctx.id_map;
         auto it = map.find(id());
-        if (it != map.end() && it->second == this) map.erase(it);
+        if (it != map.end() && it->second == this)
+        {
+            if (ctx.active_shortcut_context == id()) ctx.active_shortcut_context = 0;
+            map.erase(it);
+        }
         _widget_state_flags &= ~widget_state_flags::attached;
     }
 } // namespace auik

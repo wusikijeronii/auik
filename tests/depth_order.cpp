@@ -29,7 +29,11 @@ namespace
             locale_stamp = locale_epoch;
             return changed;
         }
-        void draw(auik::draw_ctx &) override {}
+        bool recorded = false;
+        void draw(auik::draw_ctx &ctx) override
+        {
+            recorded = !(ctx.reason & auik::draw_reason_flags::invalidate);
+        }
         void update_depth(const amal::vec2 &range) override
         {
             ++depths;
@@ -399,6 +403,31 @@ void test_depth_order()
         ACUL_ASSERT(panel.layouts == 0);
         remove_widget_from_root_unsync(&panel);
         ctx.disposal_queue.discard();
+    }
+    {
+        widget_stack stack;
+        auto *first = acul::alloc<probe>(8920);
+        auto *second = acul::alloc<probe>(8921);
+        stack.add_child(first);
+        stack.add_child(second);
+        stack.set_active_index(2);
+        ACUL_ASSERT(stack.active_index() == 0 && stack.child_count() == 2);
+        stack.on_attach();
+        detail::mark_fast_update_dirty();
+        for (size_t index : {0u, 1u, 0u})
+        {
+            stack.set_active_index(index);
+            auto *active = index ? second : first;
+            stack.remove_state_flags_inherit(widget_state_flags::visible);
+            stack.add_state_flags_inherit(widget_state_flags::visible);
+            ACUL_ASSERT(stack.accepts_child_style_update(active));
+            ACUL_ASSERT(!stack.accepts_child_style_update(index ? first : second));
+            ACUL_ASSERT(first->visible() == (index == 0) && second->visible() == (index == 1));
+            active->set_clip_id(0);
+            active->update_draw_commands(draw_reason_flags::layout);
+            ACUL_ASSERT(first->recorded == (index == 0) && second->recorded == (index == 1));
+        }
+        stack.on_detach();
     }
     detail::g_context = nullptr;
     acul::puts("PASS: chronological depth allocation, compaction, popup ownership and deferred callback lifetime");

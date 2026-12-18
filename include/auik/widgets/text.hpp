@@ -182,6 +182,8 @@ namespace auik
 
     class etext : public text
     {
+        bool editing_text() const override { return !read_only(); }
+
     public:
         AUIK_EXPORT etext(u32 id, acul::string text, amal::vec2 inline_size, struct widget_flags flags,
                           text_layout_flags layout_flags);

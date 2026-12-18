@@ -55,8 +55,6 @@ namespace auik
         amal::vec2 caption_button_size{};
         bool caption_buttons[AUIK_WINDOW_CAPTION_BTN_COUNT]{};
         image_button *caption_button_widgets[AUIK_WINDOW_CAPTION_BTN_COUNT]{};
-        f32 content_end_x = 0.0f;
-        f32 caption_buttons_width = 0.0f;
         i32 hover_button = -1;
         i32 active_button = -1;
         void (*destroy)(titlebar_state *state) = nullptr;
@@ -111,15 +109,12 @@ namespace auik
         void ensure_caption_buttons();
 
         draw_data_id _bg;
-        draw_data_id _bg_hit;
-        f32 _content_width = 0.0f;
         style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TITLEBAR};
         style_selector _icon_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TITLEBAR_ICON};
         acul::vector<class widget *> _children;
         image *_icon = nullptr;
         image_button *_caption_buttons[AUIK_WINDOW_CAPTION_BTN_COUNT]{};
         detail::image_texture_resource _icon_texture{};
-        f32 _caption_buttons_width = 0.0f;
         struct viewport *_menu_popup_viewport = nullptr;
         bool _show_icon = false;
         struct titlebar_state *_state = nullptr;

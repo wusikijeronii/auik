@@ -280,7 +280,7 @@ namespace auik
 
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
 
-        _caption_buttons_width = 0.0f;
+        f32 caption_buttons_width = 0.f;
         const amal::vec2 caption_button_size = _state ? _state->caption_button_size : amal::vec2{};
         if (caption_button_size.x > 0.0f && caption_button_size.y > 0.0f)
         {
@@ -295,7 +295,7 @@ namespace auik
                 button->set_size(caption_button_size);
                 button->update_style_invalidated();
                 button->update_layout(true);
-                _caption_buttons_width += caption_button_size.x;
+                caption_buttons_width += caption_button_size.x;
             }
         }
         const amal::vec4 icon_margin = get_theme()->get_style(_icon_style.id).margin();
@@ -333,7 +333,7 @@ namespace auik
             child_measures.push_back(measure);
         }
 
-        const f32 layout_right = position().x + amal::max(size().x - _caption_buttons_width, 0.0f);
+        const f32 layout_right = position().x + amal::max(size().x - caption_buttons_width, 0.0f);
         const f32 available_children_width = amal::max(layout_right - position().x, 0.0f);
         const f32 fill_children_width = amal::max(available_children_width - fixed_children_width, 0.0f);
         const f32 fill_extra_width =
@@ -356,7 +356,6 @@ namespace auik
         }
 
         amal::vec2 cursor = position();
-        f32 content_end_x = position().x;
         for (const auto &measure : child_measures)
         {
             auto *child = measure.child;
@@ -376,12 +375,10 @@ namespace auik
                 const amal::vec2 icon_pos = child->position();
                 child->translate({0.0f, centered_y - icon_pos.y});
                 cursor.x = child->position().x + child->size().x + icon_margin.z;
-                content_end_x = amal::max(content_end_x, cursor.x);
             }
             else
             {
                 const bool fill_child_height = child->height_fill();
-                const bool fill_child_width = measure.width_fill;
                 const f32 child_h = fill_child_height ? size().y : measured_required.y;
                 const f32 outer_y =
                     fill_child_height
@@ -393,15 +390,7 @@ namespace auik
                 child->set_layout_size({child_w, child_h});
                 child->update_layout(true);
                 cursor.x = outer_pos.x + amal::max(child_w, child->size().x);
-                const f32 interactive_end_x = fill_child_width ? outer_pos.x + measured_required.x : cursor.x;
-                content_end_x = amal::max(content_end_x, interactive_end_x);
             }
-        }
-        _content_width = amal::max(content_end_x - position().x, 0.0f);
-        if (_state)
-        {
-            _state->content_end_x = _content_width;
-            _state->caption_buttons_width = _caption_buttons_width;
         }
     }
 
@@ -442,8 +431,7 @@ namespace auik
     void titlebar::rebuild_clip_rects()
     {
         ensure_own_clip_rect({position().x, position().y, size().x, size().y});
-        draw_data_id *hit_ids[] = {&_bg_hit};
-        invalidate_hit_rect_batch(hit_ids, 1);
+        invalidate_hit_rect(_bg);
         for (auto *button : _caption_buttons)
         {
             if (!button) continue;
@@ -462,7 +450,6 @@ namespace auik
     {
         widget::reset_draw_records();
         _bg = {};
-        _bg_hit = {};
         for (auto *button : _caption_buttons)
             if (button) button->reset_draw_records();
         for (auto *child : _children)
@@ -520,13 +507,9 @@ namespace auik
         bg_data.rect = bounds();
         bg_data.z_order = titlebar_bg_z;
         const bool bg_visible = fill_quads_instance_by_style(theme->get_style(_style.id), clip_id(), bg_data);
-        emit_quads_instance(ctx, quads_stream, _bg, bg_data, rect(), bg_visible, false);
-
-        auto hit = rect();
-        hit.bounds.offset.x += _content_width;
-        hit.bounds.size.x = amal::max(size().x - _content_width - _caption_buttons_width, 0.0f);
-        emit_quads_instance(ctx, quads_stream, _bg_hit, bg_data, hit, false,
-                            hit.bounds.size.x > 0 && can_emit_hit(ctx));
+        auto background = rect();
+        if (background.hit_depth == background.depth) background.hit_depth = titlebar_bg_z;
+        emit_quads_instance(ctx, quads_stream, _bg, bg_data, background, bg_visible, can_emit_hit(ctx));
 
         for (auto *child : _children)
         {
@@ -644,15 +627,6 @@ namespace auik
         }
     }
 
-    static LRESULT hit_test_titlebar_drag_area(const titlebar_state &state, const amal::ivec2 &pos, i32 client_width)
-    {
-        if (state.height <= 0.0f) return HTCLIENT;
-        if (pos.y < 0 || pos.y >= static_cast<i32>(state.height)) return HTCLIENT;
-        const i32 x0 = amal::max(static_cast<i32>(state.content_end_x), 0);
-        const i32 x1 = amal::max(client_width - static_cast<i32>(state.caption_buttons_width), x0);
-        return pos.x >= x0 && pos.x < x1 ? HTCAPTION : HTCLIENT;
-    }
-
     static bool get_client_hit_pos(HWND hwnd, LPARAM lParam, amal::ivec2 &pos, i32 &client_width)
     {
         POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -697,9 +671,10 @@ namespace auik
                     return caption_button_hit_code(button_index);
                 }
 
-                const LRESULT drag_hit = hit_test_titlebar_drag_area(*state, pos, client_width);
-                if (state->titlebar) state->titlebar->set_caption_hover_button(-1);
-                return drag_hit != HTCLIENT ? drag_hit : prev_hit;
+                if (!state->titlebar) return prev_hit;
+                state->titlebar->set_caption_hover_button(-1);
+                const bool on_background = detail::get_context().hover_id == state->titlebar->rect().id;
+                return pos.y >= 0 && pos.y < state->height && on_background ? HTCAPTION : HTCLIENT;
             }
             case WM_NCMOUSEMOVE:
             {
@@ -713,6 +688,9 @@ namespace auik
                 i32 client_width = 0;
                 if (!get_client_hit_pos(hwnd, lParam, pos, client_width)) break;
                 state->titlebar->set_caption_hover_button(hit_test_caption_button_index(*state, pos, client_width));
+                // Keep picking live while Windows routes pointer movement to the non-client area.
+                if (prev_proc && pos.y >= 0 && pos.y < state->height)
+                    CallWindowProcW(prev_proc, hwnd, WM_MOUSEMOVE, 0, MAKELPARAM(pos.x, pos.y));
                 return 0;
             }
             case WM_NCMOUSELEAVE:
@@ -737,11 +715,7 @@ namespace auik
                 if (!state) break;
                 if (wParam == HTCAPTION)
                 {
-                    amal::ivec2 pos{};
-                    i32 client_width = 0;
-                    if (get_client_hit_pos(hwnd, lParam, pos, client_width) &&
-                        hit_test_titlebar_drag_area(*state, pos, client_width) == HTCAPTION && state->titlebar)
-                        focus_widget(state->titlebar);
+                    if (state->titlebar) focus_widget(state->titlebar);
                     break;
                 }
                 const i32 button_index = [&]() -> i32 {

@@ -108,6 +108,7 @@ namespace auik
         AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
         AUIK_EXPORT void on_drag(const amal::vec2 &delta, key_press_state state) override;
         bool accepts_focus_on_mouse_press(element_id) const override { return false; }
+        bool accepts_shortcut_context(u32) const override { return false; }
         virtual u32 signature() const noexcept override { return AUIK_TAG_MODAL_QUEUE; }
         umbf::block *as_snapshot_block() noexcept override { return this; }
 

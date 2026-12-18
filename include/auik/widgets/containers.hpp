@@ -330,8 +330,6 @@ namespace auik
 
         AUIK_EXPORT void clear_children();
         AUIK_EXPORT void add_child(widget *child);
-        AUIK_EXPORT void add_child_to_background(widget *child);
-        AUIK_EXPORT void add_child_to_foreground(widget *child);
         AUIK_EXPORT void set_active_index(size_t index);
         size_t active_index() const { return _active_index; }
         widget *active_child() const;
@@ -369,8 +367,6 @@ namespace auik
 
     private:
         void set_child_ref_active(widget *child, bool active);
-        void add_layer_child(widget *child, auik::depth_zone layer);
-        void update_layer_layout(auik::depth_zone layer);
 
         acul::vector<class widget *> _children;
         size_t _active_index = 0u;

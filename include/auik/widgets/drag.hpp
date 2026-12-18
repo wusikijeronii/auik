@@ -31,6 +31,12 @@ namespace auik
             AUIK_EXPORT void set_display_precision(u8 value);
             u8 display_precision() const { return _display_precision; }
             AUIK_EXPORT void set_limits(T min_value, T max_value);
+            // Pointer gestures may use a narrower range than typed or bound values.
+            void set_drag_limits(T min_value, T max_value)
+            {
+                _drag_min = min_value;
+                _drag_max = max_value;
+            }
             T min_value() const { return _min_value; }
             T max_value() const { return _max_value; }
             AUIK_EXPORT void update_layout_min_size_force() override;
@@ -59,6 +65,8 @@ namespace auik
             struct model_binding *_value_model_binding = nullptr;
             T _min_value{};
             T _max_value{};
+            T _drag_min = acul::numeric_limits<T>::lowest();
+            T _drag_max = acul::numeric_limits<T>::max();
             f32 _speed = 1.0f;
             f64 _drag_origin_value = 0.0;
             f64 _drag_delta_steps = 0.0;

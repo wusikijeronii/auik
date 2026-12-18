@@ -22,7 +22,6 @@ namespace auik
 
             ~bounds_animation_data()
             {
-                if (detail::g_context) cancel_delayed_tasks(state.task_owner_id);
                 state.cancel(owner, this);
             }
         };
@@ -76,7 +75,6 @@ namespace auik
             data->state.at_start = start_bounds_animation;
             data->state.tick = tick_bounds_animation;
             data->state.at_finish = finish_bounds_animation;
-            data->state.task_owner_id = (static_cast<u64>(tag) << 32u) | widget.id();
             return start_animation(data->state, &widget, data);
         }
 
@@ -90,7 +88,6 @@ namespace auik
 
             ~scroll_animation_data()
             {
-                if (detail::g_context && state.task_owner_id) cancel_delayed_tasks(state.task_owner_id);
                 state.cancel(owner, this);
             }
         };
@@ -256,6 +253,8 @@ namespace auik
 
     void animation_state::clear(widget *owner, void *user_data)
     {
+        if (tick_id && detail::g_context) cancel_delayed_task(tick_id);
+        tick_id = 0;
         if (!user_data) user_data = owner;
         if (is_active && at_finish) at_finish(this, owner, user_data);
         if (destroy) destroy(this, owner, user_data);
@@ -271,17 +270,16 @@ namespace auik
         destroy = nullptr;
         on_complete = nullptr;
         is_active = false;
-        tick_scheduled = false;
-        task_owner_id = 0u;
     }
 
     void animation_state::cancel(widget *owner, void *user_data)
     {
+        if (tick_id && detail::g_context) cancel_delayed_task(tick_id);
+        tick_id = 0;
         if (!user_data) user_data = owner;
         if (destroy) destroy(this, owner, user_data);
         post_data_id = AUIK_INVALID_POST_EFFECT_DATA_ID;
         is_active = false;
-        tick_scheduled = false;
     }
 
     void configure_scale_animation(animation_state &state, f64 duration, f32 from, f32 to,
@@ -357,14 +355,12 @@ namespace auik
 
     bool next_animation_frame(animation_state &state, class widget *owner, void *user_data)
     {
-        if (!detail::g_context || !owner || state.tick_scheduled) return false;
+        if (!detail::g_context || !owner || state.tick_id) return false;
         if (!user_data) user_data = owner;
         const f64 now = current_animation_time();
         const f64 delay = get_max_animation_delay() > 0.0 ? get_max_animation_delay() : (1.0 / 60.0);
-        state.tick_scheduled = true;
-        const u64 task_owner_id = state.task_owner_id ? state.task_owner_id : owner->id();
-        schedule_delayed_host_task(task_owner_id, now + delay, [&state, owner, user_data]() {
-            state.tick_scheduled = false;
+        state.tick_id = schedule_delayed_host_task(owner->id(), now + delay, [&state, owner, user_data]() {
+            state.tick_id = 0;
             const bool active = state.next_frame(current_animation_time(), owner, user_data);
             owner->update_draw_commands(draw_reason_flags::external);
             detail::get_context().dirty_flags |= dirty_flags::redraw;
@@ -416,7 +412,6 @@ namespace auik
         data->state.tick = tick_scroll_animation;
         data->state.at_finish = finish_scroll_animation;
         data->state.on_complete = complete;
-        data->state.task_owner_id = (static_cast<u64>(user_data_tag) << 32u) | owner->id();
         return start_animation(data->state, owner, data);
     }
 } // namespace auik

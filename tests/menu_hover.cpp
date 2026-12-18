@@ -2,6 +2,7 @@
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/combobox.hpp>
+#include <auik/widgets/text.hpp>
 #include <auik/widgets/detail/scrollbar.hpp>
 #include <auik/widgets/menu.hpp>
 #include <auik/widgets/titlebar.hpp>
@@ -106,7 +107,7 @@ static void run_popup_tests(bool comboboxes)
     viewport.rect = {{0, 0}, {800, 600}};
     theme theme;
     theme.add_style(AUIK_STYLE_TAG_GLOBAL, make_style().min_width(80.f).min_height(20.f));
-    theme.add_style(AUIK_STYLE_TAG_MENU_POPUP, make_style().background_color(0xff191919u));
+    theme.add_style(AUIK_STYLE_TAG_MENU_POPUP, make_style().margin({7, 0, 9, 0}).background_color(0xff191919u));
     for (u32 tag : {AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_STYLE_TAG_COMBO_BOX_ITEM_MULTI})
     {
         theme.add_style(tag, make_style().padding({4, 3, 4, 3}).background_color(normal_color));
@@ -244,7 +245,15 @@ static void run_popup_tests(bool comboboxes)
                 flush(ctx);
                 root.update_draw_commands(draw_reason_flags::record);
                 ACUL_ASSERT(combo.is_open() && first_row_y() < before_wheel);
-                combo.close();
+                press({combo.id(), AUIK_TAG_COMBO_BOX_ITEM, 3}, {110, initial_row_y + 5});
+                release();
+                if constexpr (requires { combo.selected_index(); })
+                    ACUL_ASSERT(!combo.is_open() && combo.selected_index() == 3);
+                else
+                {
+                    ACUL_ASSERT(combo.is_open() && combo.is_selected(3));
+                    combo.close();
+                }
                 // A queued blur cannot close a popup which has regained focus.
                 combo.open();
                 focus_widget(&outside);
@@ -254,17 +263,148 @@ static void run_popup_tests(bool comboboxes)
                 focus_widget(&outside);
                 flush(ctx);
                 ACUL_ASSERT(!combo.is_open());
+                const auto pending = ctx.delayed_tasks.size();
+                combo.unset_visible();
+                combo.sync_widget_flags();
+                combo.reset_clip_rect_records();
+                ACUL_ASSERT(ctx.delayed_tasks.size() + 1 == pending);
                 combo.on_detach();
                 flush(ctx);
                 root.owner = nullptr;
                 ctx.hover_id = {};
                 detail::reset_style_selector();
             };
+            // The titlebar measures its compact selector while the tabs are still active.
+            {
+                ex_combobox selector(9465, 1, [](block *content, u32) {
+                    auto *item = make_block(9466);
+                    item->set_size({100, 30});
+                    push_widget_to_ex_combobox(item, content);
+                }, 0, AUIK_SIZE_FIT);
+                selector.set_parent(&root);
+                selector.on_attach();
+                selector.remove_state_flags_inherit(widget_state_flags::visible);
+                selector.update_style_invalidated();
+                selector.update_layout_min_size_force();
+                ACUL_ASSERT(selector.required_size().x >= 100 && selector.required_size().y >= 30);
+                selector.on_detach();
+            }
+            {
+                ex_multiple_combobox selector(9470, 2, [](block *, u32) {}, AUIK_SIZE_FIT);
+                selector.set_parent(&root);
+                selector.on_attach();
+                selector.set_multiple_placeholder(make_text(9471, "", {120, 40}));
+                auto height = [&]() {
+                    selector.update_style_invalidated();
+                    selector.update_layout_min_size_force();
+                    return selector.required_size().y;
+                };
+                selector.set_selected_indices({0, 1});
+                ACUL_ASSERT(height() >= 40);
+                selector.set_selected_indices({0});
+                ACUL_ASSERT(height() < 40);
+                selector.set_selected_indices({0, 1});
+                ACUL_ASSERT(height() >= 40);
+                selector.set_multiple_placeholder(nullptr);
+                ACUL_ASSERT(height() < 40);
+                selector.on_detach();
+            }
             acul::vector<string_view> items(40, string_view{""});
+            auto check_reopen = [&](auto &combo, auto replace_items) {
+                root.owner = &combo;
+                combo.set_parent(&root);
+                combo.set_focus_parent(&root);
+                combo.set_position({100, 50});
+                combo.set_layout_size({160, 24});
+                combo.set_clip_id(root.clip_id());
+                combo.on_attach();
+                combo.update_style_invalidated();
+                combo.update_layout(false);
+                focus_widget(&combo);
+                flush(ctx);
+                const auto before = ctx.delayed_tasks.size();
+                combo.open();
+                const auto opened = ctx.delayed_tasks.size();
+                ACUL_ASSERT(opened == before + 2); // Arrow animation and outside-click timer.
+                replace_items();
+                ACUL_ASSERT(combo.is_open() && ctx.delayed_tasks.size() == opened);
+                combo.close();
+                combo.open();
+                ACUL_ASSERT(ctx.delayed_tasks.size() == opened);
+
+                // Reopen after the timer fires but before its deferred UI command runs.
+                dispatch_delayed_tasks(window_context.time + 1.0);
+                combo.close();
+                combo.open();
+                flush(ctx);
+                ACUL_ASSERT(combo.is_open() && ctx.delayed_tasks.size() == opened);
+                combo.close();
+                focus_widget(&outside);
+                combo.on_detach();
+                flush(ctx);
+                root.owner = nullptr;
+                detail::reset_style_selector();
+            };
+            {
+                combobox control(9466, items, 0, {160, 24}, detail::get_combobox_widget_flags());
+                check_reopen(control, [&]() { control.set_items(items); });
+            }
             combobox single(9460, items, 0, {160, 24}, detail::get_combobox_widget_flags());
             check_combo(single);
             multiple_combobox multiple(9461, items, "", {160, 24}, detail::get_combobox_widget_flags());
+            ACUL_ASSERT(!multiple.placeholder());
+            ctx.string_locale = [](const char *) { return "Selected"; };
+            multiple.set_placeholder(tr("combo:selected"));
+            ACUL_ASSERT(multiple.placeholder() && multiple.placeholder()->str() == "Selected");
+            acul::bin_stream snapshot;
+            auik::streams::multiple_combobox.write(snapshot, &multiple);
+            ctx.string_locale = [](const char *) { return "Auswahl"; };
+            multiple.update_locale();
+            ACUL_ASSERT(multiple.placeholder()->str() == "Auswahl");
+            auto *copy = static_cast<multiple_combobox *>(auik::streams::multiple_combobox.read(snapshot));
+            ACUL_ASSERT(copy->placeholder() && copy->placeholder()->translated_text());
+            ACUL_ASSERT(copy->placeholder()->str() == "Auswahl");
+            ACUL_ASSERT(acul::string(copy->placeholder()->source_text().str) == "combo:selected");
+            acul::release(copy);
+            ctx.string_locale = nullptr;
+            multiple.set_placeholder(string_view{});
+            ACUL_ASSERT(!multiple.placeholder());
             check_combo(multiple);
+            auto factory = +[](block *content, u32 index) {
+                push_widget_to_ex_combobox(make_text(9600 + index, "", AUIK_SIZE_FIT), content);
+                if (index % 2) push_widget_to_ex_combobox(make_text(9700 + index, "", AUIK_SIZE_FIT), content);
+            };
+            {
+                ex_combobox control(9467, 40, factory, 1, {160, 24});
+                check_reopen(control, [&]() { control.set_items(40, factory); });
+            }
+            ex_combobox custom(9462, 40, factory, 1, {160, 24});
+            check_combo(custom);
+            custom.set_items(2, factory);
+            ACUL_ASSERT(custom.item_count() == 2 && custom.selected_index() == 1);
+            custom.set_items(0, {});
+            ACUL_ASSERT(custom.item_count() == 0 && custom.selected_index() == 0);
+            u32 rows = 0;
+            ex_multiple_combobox custom_multi(9463, 40, [&](block *content, u32 index) {
+                ++rows;
+                factory(content, index);
+            }, {160, 24});
+            custom_multi.set_multiple_placeholder(make_text(9800, "", AUIK_SIZE_FIT));
+            custom_multi.set_selected_indices({1, 2, 1, 42});
+            ACUL_ASSERT(custom_multi.selected_indices().size() == 2);
+            ACUL_ASSERT(rows == 40);
+            check_combo(custom_multi);
+            ACUL_ASSERT(rows == 40);
+            custom_multi.set_selected_indices({1, 2});
+            ACUL_ASSERT(rows == 40);
+            custom_multi.set_multiple_placeholder(nullptr);
+            custom_multi.set_multiple_placeholder(make_text(9801, "", AUIK_SIZE_FIT));
+            custom_multi.set_selected_indices({2});
+            custom_multi.set_selected_indices({1, 2});
+            custom_multi.set_selected_indices({});
+            ACUL_ASSERT(rows == 41);
+            custom_multi.set_items(2, factory);
+            ACUL_ASSERT(custom_multi.selected_indices().empty());
             remove_widget_from_root_unsync(&outside);
             flush(ctx);
         }
@@ -506,8 +646,14 @@ static void run_popup_tests(bool comboboxes)
                 root.update_draw_commands(draw_reason_flags::record);
                 const auto anchor = row_bounds(geometry);
                 hover(geometry, nested);
+                ctx.hover_id = {};
+                menu->on_hover(hover_state::leave);
+                flush(ctx);
+                root.update_draw_commands(draw_reason_flags::record);
                 const auto first = row_bounds((*(*geometry_groups)[0])[0]);
                 const auto last = row_bounds(nested);
+                ACUL_ASSERT(first.offset.x >= anchor.offset.x + anchor.size.x + 7.f ||
+                            first.offset.x + first.size.x + 9.f <= anchor.offset.x);
                 ACUL_ASSERT(first.offset.y < anchor.offset.y && "move a fitting submenu up instead of shortening it");
                 ACUL_ASSERT(first.offset.y >= 0 && last.offset.y + last.size.y <= 600);
                 owner.set_open(false);

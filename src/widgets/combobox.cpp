@@ -5,9 +5,11 @@
 #include <auik/detail/rect.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/combobox.hpp>
+#include <auik/widgets/containers.hpp>
 #include <auik/widgets/detail/popup_trigger.hpp>
 #include <auik/widgets/detail/selectable.hpp>
 #include <auik/widgets/text.hpp>
+#include <auik/widgets/tooltip.hpp>
 #include <auik/widgets/window.hpp>
 #include "../core/session_stream_utils.hpp"
 
@@ -39,16 +41,16 @@ namespace auik
             return style_state::normal;
         }
 
-        static void sync_combo_label_clip(text *label, const amal::rect &label_rect, u16 parent_clip_id,
-                                          u16 &label_clip_id)
+        static void sync_preview_clip(widget *preview, const amal::rect &preview_rect, u16 parent_clip_id,
+                                      u16 &preview_clip_id)
         {
-            if (!label || parent_clip_id == 0xFFFFu) return;
-            const amal::vec4 label_clip =
-                detail::intersect_rects(clip_rect(parent_clip_id), {label_rect.offset.x, label_rect.offset.y,
-                                                                    label_rect.size.x, label_rect.size.y});
-            if (label_clip_id == 0xFFFFu) label_clip_id = push_clip_rect(label_clip);
-            else update_clip_rect(label_clip_id, label_clip);
-            label->set_clip_id(label_clip_id);
+            if (!preview || parent_clip_id == 0xFFFFu) return;
+            const amal::vec4 preview_clip =
+                detail::intersect_rects(clip_rect(parent_clip_id), {preview_rect.offset.x, preview_rect.offset.y,
+                                                                    preview_rect.size.x, preview_rect.size.y});
+            if (preview_clip_id == 0xFFFFu) preview_clip_id = push_clip_rect(preview_clip);
+            else update_clip_rect(preview_clip_id, preview_clip);
+            preview->set_clip_id(preview_clip_id);
         }
 
         static inline dropdown_popup_placement resolve_dropdown_popup_placement(f32 control_y, f32 control_h,
@@ -99,24 +101,85 @@ namespace auik
             layout_target->update_layout(false);
         }
 
+        class combo_row final : public block
+        {
+        public:
+            combo_row(u32 owner, u32 index, PFN_on_ex_combo_create &on_ex_combo_create)
+                : block(AUIK_TAG_COMBO_BOX_ITEM, detail::get_selectable_item_flags(), AUIK_TAG_COMBO_BOX_ITEM)
+            {
+                set_size({AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT});
+                rect().id = make_element_id(owner, AUIK_TAG_COMBO_BOX_ITEM, index);
+                on_ex_combo_create(this, index);
+            }
+
+            void set_selected(bool selected)
+            {
+                const u32 tag = selected ? AUIK_STYLE_TAG_COMBO_BOX_ITEM_SELECTED : AUIK_STYLE_TAG_COMBO_BOX_ITEM;
+                if (_style.tag_id == tag) return;
+                _style = {theme::STYLE_ID_INVALID, tag};
+                invalidate_style();
+            }
+
+            style_update_flags update_style() override
+            {
+                auto flags = block::update_style();
+                flags |= resolve_style_selector(_style, id(), parent() ? parent()->id() : 0u, style_state());
+                return flags;
+            }
+
+            void update_layout_min_size_force() override
+            {
+                const auto &style = get_theme()->get_style(_style.id);
+                update_layout_min_size_with(style.margin(), style.padding());
+            }
+
+            void update_layout(bool known) override
+            {
+                const auto &style = get_theme()->get_style(_style.id);
+                update_layout_with(known, style.margin(), style.padding());
+            }
+
+            void update_depth(const amal::vec2 &range) override
+            {
+                block::update_depth(range);
+                detail::depth_cursor cursor(depth_range(), depth_requirement());
+                rect().depth = rect().hit_depth = detail::next_depth(cursor.next(1u));
+            }
+
+            void reset_draw_records() override
+            {
+                block::reset_draw_records();
+                _background = {};
+            }
+
+            void draw(draw_ctx &ctx) override
+            {
+                quads_instance_data bg{};
+                bg.rect = bounds();
+                bg.z_order = rect().depth;
+                const bool drawn = fill_quads_instance_by_style(get_theme()->get_style(_style.id), clip_id(), bg);
+                emit_quads_instance(ctx, get_primary_quads_stream(), _background, bg, rect(), drawn, can_emit_hit(ctx));
+
+                // The whole row is a single hit target, including its content.
+                draw_ctx visual = ctx;
+                visual.hit_allowed = false;
+                block::draw(visual);
+            }
+
+        private:
+            style_selector _style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_COMBO_BOX_ITEM};
+            draw_data_id _background{};
+        };
     } // namespace
 
-    combobox::combobox(u32 id, const acul::vector<string_view> &items, u32 selected_index, amal::vec2 inline_size,
-                       struct widget_flags widget_flags)
+    detail::combobox_list_base::combobox_list_base(u32 id, amal::vec2 inline_size, struct widget_flags widget_flags)
         : widget(id, widget_flags, event_flags::click | event_flags::focus, {{0.0f, 0.0f}, inline_size},
-                 AUIK_TAG_COMBO_BOX),
-          _selected_index(selected_index)
+                 AUIK_TAG_COMBO_BOX)
     {
         _trigger = acul::alloc<detail::popup_trigger>(AUIK_STYLE_TAG_COMBO_BOX, AUIK_TAG_COMBO_BOX,
                                                       AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP, true);
         _trigger->set_update_target(this);
         _trigger->set_hit_id(make_element_id(id, AUIK_TAG_COMBO_BOX, 0u));
-        _label = acul::alloc<text>(AUIK_TAG_TEXT, "", amal::vec2{0.0f, 0.0f}, widget_flags::visible);
-        _label->set_style_mask(detail::style_property_flags::text_color | detail::style_property_flags::text_size |
-                               detail::style_property_flags::font);
-        _label->set_width_mode(text_layout_width_mode::bounds);
-        _label->set_overflow_mode(text_overflow_mode::ellipsis);
-        _label->set_parent(this);
 
         _popup = acul::alloc<window>(AUIK_TAG_COMBO_BOX_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
                                      window_flags::none, widget_flags::hittable);
@@ -125,7 +188,266 @@ namespace auik
         _popup->set_dock_style_tag(0u);
         _popup->set_auto_size(false, false);
         _popup->set_focus_parent(this);
+    }
 
+    detail::combobox_list_base::~combobox_list_base()
+    {
+        _open = false;
+        if (_popup)
+        {
+            _popup->unset_visible();
+            _popup->sync_widget_flags();
+        }
+        erase_widget_from_transient_cache(this);
+        cancel_delayed_tasks(id());
+        if (_popup) acul::release(_popup);
+        if (_preview) acul::release(_preview);
+        if (_trigger) acul::release(_trigger);
+    }
+
+    u32 detail::combobox_list_base::item_count() const { return static_cast<u32>(_popup->children.size()); }
+
+    void detail::combobox_list_base::update_selection(u32 index)
+    {
+        auto *item = _popup->children[index];
+        item->set_style_state(style_state::normal);
+        set_row_selected(*item, is_selected(index));
+        item->update_style_invalidated();
+    }
+
+    template <class Base> void detail::widget_combo<Base>::set_widget_items(u32 count, PFN_on_ex_combo_create on_ex_combo_create)
+    {
+        ACUL_ENSURE(!count || on_ex_combo_create);
+        this->_popup->clear_children();
+        _on_ex_combo_create = acul::move(on_ex_combo_create);
+        if (!this->_preview)
+        {
+            auto *preview = acul::alloc<block>(this->id(), widget_flags::visible, AUIK_TAG_BLOCK);
+            preview->set_size(AUIK_SIZE_FIT);
+            this->_preview = preview;
+            this->_preview->set_parent(this);
+        }
+        for (u32 i = 0; i < count; ++i)
+        {
+            auto *row = acul::alloc<combo_row>(this->id(), i, _on_ex_combo_create);
+            this->_popup->add_child(row);
+        }
+        this->items_changed();
+    }
+
+    template <class Base>
+    void detail::text_combo<Base>::set_text_items(const acul::vector<string_view> &items, bool append)
+    {
+        if (!this->_preview)
+        {
+            auto *label = acul::alloc<text>(AUIK_TAG_TEXT, "", amal::vec2{0.0f, 0.0f}, widget_flags::visible);
+            label->set_style_mask(detail::style_property_flags::text_color | detail::style_property_flags::text_size |
+                                  detail::style_property_flags::font);
+            label->set_width_mode(text_layout_width_mode::bounds);
+            label->set_overflow_mode(text_overflow_mode::ellipsis);
+            label->set_parent(this);
+            this->_preview = label;
+        }
+        if (!append) this->_popup->clear_children();
+        const u32 first = this->item_count();
+        for (auto value : items)
+        {
+            const auto row_id = make_element_id(AUIK_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, this->item_count());
+            auto *item = acul::alloc<selectable>(row_id, value, false, amal::vec2{AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT},
+                                                 this->_popup, get_selectable_item_flags());
+            // Route hits to the control without sharing its delayed-task owner ID.
+            item->rect().id.widget_id = this->id();
+            item->set_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM);
+            if constexpr (acul::is_same_v<Base, multiple_combobox_base>) item->set_selected_icon(AUIK_ICON_CHECKMARK);
+            else item->set_selected_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM_SELECTED);
+            this->_popup->add_child(item);
+        }
+        this->items_changed(first);
+    }
+
+    template <class Base> void detail::text_combo<Base>::set_row_selected(widget &row, bool selected)
+    {
+        static_cast<selectable &>(row).set_selected(selected);
+    }
+
+    template <class Base> void detail::text_combo<Base>::refresh_preview(u32 index)
+    {
+        auto *label = static_cast<text *>(this->_preview);
+        if (index < this->item_count()) label->set_text(*static_cast<selectable *>(this->_popup->children[index]));
+        else if (const auto *hint = placeholder()) label->set_text(*hint);
+        else label->set_text(string_view{});
+    }
+
+    template <class Base> void detail::text_combo<Base>::configure_preview(enum style_state state, f32)
+    {
+        auto *label = static_cast<text *>(this->_preview);
+        label->set_style_tag(this->style_tag());
+        label->set_style_state(state);
+        const auto hover = get_context().hover_id;
+        const auto *hovered = this->is_open() && hover.widget_id == this->id() &&
+                                      hover.tag_id == AUIK_TAG_COMBO_BOX_ITEM && hover.element_id < this->item_count()
+                                  ? static_cast<selectable *>(this->_popup->children[hover.element_id])
+                                  : nullptr;
+        update_truncated_tip(this, hovered);
+    }
+
+    template <class Base> amal::vec2 detail::text_combo<Base>::measure_preview()
+    {
+        auto required = measure_combo_label_natural_size(static_cast<text *>(this->_preview));
+        for (auto *child : this->_popup->children)
+        {
+            child->update_layout_min_size();
+            required.x = amal::max(required.x, child->required_size().x);
+        }
+        return required;
+    }
+
+    template <class Base> void detail::text_combo<Base>::set_preview_width(f32 width)
+    {
+        auto *label = static_cast<text *>(this->_preview);
+        if (label->max_width() == width) return;
+        label->set_max_width(width);
+        label->invalidate_layout_measure();
+    }
+
+    template <class Base> void detail::widget_combo<Base>::set_row_selected(widget &row, bool selected)
+    {
+        static_cast<combo_row &>(row).set_selected(selected);
+    }
+
+    template <class Base> void detail::widget_combo<Base>::build_preview(block *content, u32 index)
+    {
+        if (index < this->item_count()) _on_ex_combo_create(content, index);
+    }
+
+    template <class Base> void detail::widget_combo<Base>::refresh_preview(u32 index)
+    {
+        auto *row = static_cast<block *>(this->_preview);
+        row->clear_children();
+        build_preview(row, index);
+    }
+
+    template <class Base> void detail::widget_combo<Base>::configure_preview(enum style_state, f32 spacing)
+    {
+        static_cast<block *>(this->_preview)->set_inline_spacing(spacing);
+    }
+
+    template <class Base> amal::vec2 detail::widget_combo<Base>::measure_preview()
+    {
+        this->_preview->update_layout_min_size();
+        return this->_preview->required_size();
+    }
+
+    template <class Base> f32 detail::widget_combo<Base>::popup_width(f32 padding, f32 available)
+    {
+        f32 width = this->size().x;
+        const f32 spacing = static_cast<block *>(this->_preview)->inline_spacing();
+        for (auto *child : this->_popup->children)
+        {
+            auto *row = static_cast<combo_row *>(child);
+            if (row->inline_spacing() != spacing)
+            {
+                row->set_inline_spacing(spacing);
+                row->invalidate_layout_measure();
+            }
+            row->update_layout_min_size();
+            width = amal::max(width, row->required_size().x + padding);
+        }
+        return amal::min(width, available);
+    }
+
+    void detail::combobox_list_base::items_changed(u32 first)
+    {
+        reset_selection(item_count());
+        for (u32 i = first; i < item_count(); ++i)
+        {
+            _popup->children[i]->set_focus_parent(_popup);
+            update_selection(i);
+        }
+        if (!first) sync_preview();
+        else invalidate_layout_measure();
+        mark_host_refresh_request();
+        if (_open)
+        {
+            sync_combo_selection_layout(this);
+            redraw_all_commands();
+        }
+    }
+
+    void detail::combobox_list_base::sync_preview()
+    {
+        refresh_preview(preview_index());
+        _preview->update_depth(_content_depth_range);
+        _preview->invalidate_layout_measure();
+        invalidate_layout_measure();
+        get_context().dirty_flags |= dirty_flags::redraw;
+    }
+
+    void detail::combobox_base::reset_selection(u32 count)
+    {
+        if (_selected_index >= count) _selected_index = count ? count - 1 : 0;
+    }
+
+    void detail::combobox_base::set_selected_index(u32 index)
+    {
+        if (!item_count()) return;
+        index = amal::min(index, item_count() - 1);
+        if (_selected_index == index) return;
+        const u32 previous = _selected_index;
+        _selected_index = index;
+        update_selection(previous);
+        update_selection(index);
+        sync_preview();
+        mark_host_refresh_request();
+    }
+
+    void detail::combobox_base::choose(u32 index)
+    {
+        close();
+        commit_selection(index);
+        if (mark_changed()) return;
+        sync_combo_selection_layout(this);
+        redraw_all_commands();
+    }
+
+    bool detail::multiple_combobox_base::is_selected(u32 index) const
+    {
+        for (u32 selected : _selected_indices)
+            if (selected == index) return true;
+        return false;
+    }
+
+    void detail::multiple_combobox_base::set_selected_indices(const acul::vector<u32> &indices)
+    {
+        acul::vector<u32> next;
+        for (u32 index : indices)
+            if (index < item_count() && acul::find(next.begin(), next.end(), index) == next.end())
+                next.push_back(index);
+        if (next == _selected_indices) return;
+        const bool update_preview = _selected_indices.size() <= 1 || next.size() <= 1;
+        _selected_indices = acul::move(next);
+        for (u32 i = 0; i < item_count(); ++i) update_selection(i);
+        if (update_preview) sync_preview();
+        if (!mark_changed()) mark_host_refresh_request();
+    }
+
+    void detail::multiple_combobox_base::choose(u32 index)
+    {
+        const bool was_multiple = _selected_indices.size() > 1;
+        auto it = acul::find(_selected_indices.begin(), _selected_indices.end(), index);
+        if (it == _selected_indices.end()) _selected_indices.push_back(index);
+        else _selected_indices.erase(it);
+        update_selection(index);
+        if (!was_multiple || _selected_indices.size() <= 1) sync_preview();
+        if (mark_changed()) return;
+        sync_combo_selection_layout(this);
+        redraw_all_commands();
+    }
+
+    combobox::combobox(u32 id, const acul::vector<string_view> &items, u32 selected_index, amal::vec2 inline_size,
+                       struct widget_flags widget_flags)
+        : text_combo(id, selected_index, inline_size, widget_flags)
+    {
         set_items(items);
     }
 
@@ -137,46 +459,35 @@ namespace auik
             _model_binding->on_field_change = nullptr;
             detach_model_binding(*_model_binding);
         }
-        _open = false;
-        if (_popup)
-        {
-            _popup->unset_visible();
-            _popup->sync_widget_flags();
-        }
-        erase_widget_from_transient_cache(this);
-        cancel_delayed_tasks(id());
-        if (_popup) acul::release(_popup);
-        if (_label) acul::release(_label);
-        if (_trigger) acul::release(_trigger);
     }
 
     const acul::string &combobox::selected_text() const
     {
         static const acul::string empty{};
-        if (!_popup || _selected_index >= _popup->children.size()) return empty;
-        auto *item = static_cast<detail::selectable *>(_popup->children[_selected_index]);
+        if (!_popup || selected_index() >= _popup->children.size()) return empty;
+        auto *item = static_cast<detail::selectable *>(_popup->children[selected_index()]);
         return item ? item->str() : empty;
     }
 
-    acul::vector<acul::string> combobox::items() const
+    template <class Base> acul::vector<acul::string> detail::text_combo<Base>::text_items() const
     {
         acul::vector<acul::string> out{};
-        if (!_popup) return out;
-        out.resize(_popup->children.size());
-        for (u32 i = 0; i < _popup->children.size(); ++i)
+        if (!this->_popup) return out;
+        out.resize(this->_popup->children.size());
+        for (u32 i = 0; i < this->_popup->children.size(); ++i)
         {
-            auto *item = static_cast<detail::selectable *>(_popup->children[i]);
+            auto *item = static_cast<detail::selectable *>(this->_popup->children[i]);
             out[i] = item ? item->str() : acul::string{};
         }
         return out;
     }
 
-    acul::vector<string_view> combobox::item_text_views() const
+    template <class Base> acul::vector<string_view> detail::text_combo<Base>::text_views() const
     {
         acul::vector<string_view> out{};
-        if (!_popup) return out;
-        out.reserve(_popup->children.size());
-        for (auto *child : _popup->children)
+        if (!this->_popup) return out;
+        out.reserve(this->_popup->children.size());
+        for (auto *child : this->_popup->children)
         {
             auto *item = static_cast<detail::selectable *>(child);
             if (!item)
@@ -188,6 +499,14 @@ namespace auik
         }
         return out;
     }
+
+    namespace detail
+    {
+        template class text_combo<combobox_base>;
+        template class text_combo<multiple_combobox_base>;
+        template class widget_combo<combobox_base>;
+        template class widget_combo<multiple_combobox_base>;
+    } // namespace detail
 
     void combobox::set_model_binding(struct model_binding *binding)
     {
@@ -247,9 +566,10 @@ namespace auik
         if (has_selected) set_selected_index(selected_index);
     }
 
-    void combobox::request_model_selected_index(u32 index)
+    void combobox::commit_selection(u32 index)
     {
-        if (!_model_binding || !is_model_binding_valid(*_model_binding)) return;
+        if (!_model_binding) return set_selected_index(index);
+        if (!is_model_binding_valid(*_model_binding)) return;
         acul::vector<model_field *> changed_fields;
         for (u32 item_index = 0; item_index < _model_binding->records.size(); ++item_index)
         {
@@ -272,118 +592,88 @@ namespace auik
             if (field) dispatch_model_field(*field);
     }
 
-    void combobox::set_items(const acul::vector<string_view> &items)
+    void combobox::set_items(const acul::vector<string_view> &items) { set_text_items(items); }
+    void combobox::add_item(string_view value) { set_text_items({value}, true); }
+    void combobox::add_items(const acul::vector<string_view> &items) { set_text_items(items, true); }
+
+    multiple_combobox::multiple_combobox(u32 id, const acul::vector<string_view> &items, string_view placeholder,
+                                         amal::vec2 inline_size, struct widget_flags widget_flags)
+        : text_combo(id, inline_size, widget_flags)
     {
-        const u32 prev_selected = _selected_index;
-        _popup->unset_visible();
-        _popup->sync_widget_flags();
-        _popup->clear_children();
+        set_items(items);
+        set_placeholder(placeholder);
+    }
 
-        for (u32 i = 0; i < items.size(); ++i)
+    multiple_combobox::~multiple_combobox() = default;
+
+    bool multiple_combobox::update_locale()
+    {
+        const bool changed = text_combo::update_locale();
+        return (_placeholder && _placeholder->update_locale()) || changed;
+    }
+
+    void multiple_combobox::set_items(const acul::vector<string_view> &items) { set_text_items(items); }
+
+    void multiple_combobox::set_placeholder(acul::string value) { set_placeholder(string_view{value}); }
+
+    void multiple_combobox::set_placeholder(string_view value)
+    {
+        if (!value.str || !*value.str)
         {
-            auto *item = acul::alloc<detail::selectable>(make_element_id(id(), AUIK_TAG_COMBO_BOX_ITEM, i), items[i],
-                                                         false, amal::vec2{AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT}, _popup,
-                                                         detail::get_selectable_item_flags());
-            item->set_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM);
-            item->set_selected_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM_SELECTED);
-            item->set_focus_parent(_popup);
-            _popup->add_child(item);
+            if (!_placeholder) return;
+            _placeholder.reset();
         }
+        else if (_placeholder) _placeholder->set_text(value);
+        else _placeholder = acul::make_unique<text>(AUIK_TAG_TEXT, value, amal::vec2{0.f, 0.f}, widget_flags::none);
+        if (selected_indices().size() != 1) sync_preview();
+    }
 
-        if (_popup->children.empty()) _selected_index = 0u;
-        else if (prev_selected >= _popup->children.size())
-            _selected_index = static_cast<u32>(_popup->children.size() - 1u);
-        else _selected_index = prev_selected;
+    ex_combobox::ex_combobox(u32 id, u32 count, PFN_on_ex_combo_create on_ex_combo_create, u32 index, amal::vec2 size)
+        : widget_combo(id, index, size, detail::get_combobox_widget_flags() & ~widget_flags::cache_snapshot)
+    {
+        set_items(count, acul::move(on_ex_combo_create));
+    }
 
-        for (u32 i = 0; i < _popup->children.size(); ++i)
+    void ex_combobox::set_items(u32 count, PFN_on_ex_combo_create on_ex_combo_create)
+    {
+        set_widget_items(count, acul::move(on_ex_combo_create));
+    }
+
+    ex_multiple_combobox::ex_multiple_combobox(u32 id, u32 count, PFN_on_ex_combo_create on_ex_combo_create, amal::vec2 size)
+        : widget_combo(id, size, detail::get_combobox_widget_flags() & ~widget_flags::cache_snapshot)
+    {
+        set_items(count, acul::move(on_ex_combo_create));
+    }
+
+    ex_multiple_combobox::~ex_multiple_combobox() = default;
+
+    void ex_multiple_combobox::set_multiple_placeholder(text *placeholder)
+    {
+        if (_multiple_placeholder.get() == placeholder) return;
+        ACUL_ENSURE(!placeholder || !placeholder->parent());
+        _multiple_placeholder.reset(placeholder);
+        if (selected_indices().size() > 1)
         {
-            auto *item = static_cast<detail::selectable *>(_popup->children[i]);
-            if (!item) continue;
-            item->set_style_state(style_state::normal);
-            item->set_selected(i == _selected_index);
-            item->update_style_invalidated();
-        }
-
-        sync_label_text();
-        auto &ctx = detail::get_context();
-        ctx.dirty_flags |= dirty_flags::redraw;
-        mark_host_refresh_request();
-        if (_open)
-        {
-            update_popup_layout();
-            redraw_all_commands();
+            sync_preview();
+            mark_host_refresh_request();
         }
     }
 
-    void combobox::add_item(string_view text)
+    void ex_multiple_combobox::build_preview(block *content, u32 index)
     {
-        if (!_popup) return;
-        const u32 index = static_cast<u32>(_popup->children.size());
-        auto *item = acul::alloc<detail::selectable>(make_element_id(id(), AUIK_TAG_COMBO_BOX_ITEM, index), text, false,
-                                                     amal::vec2{AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT}, _popup,
-                                                     detail::get_selectable_item_flags());
-        item->set_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM);
-        item->set_selected_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM_SELECTED);
-        item->set_focus_parent(_popup);
-        item->set_style_state(style_state::normal);
-        item->set_selected(index == _selected_index);
-        item->update_style_invalidated();
-        _popup->add_child(item);
-        if (index == 0u) _selected_index = 0u;
-        sync_label_text();
-
-        auto &ctx = detail::get_context();
-        ctx.dirty_flags |= dirty_flags::redraw;
-        mark_host_refresh_request();
-        if (_open)
+        if (selected_indices().size() > 1)
         {
-            update_popup_layout();
-            redraw_all_commands();
+            if (_multiple_placeholder) push_widget_to_ex_combobox(_multiple_placeholder->clone(_multiple_placeholder->id()), content);
         }
+        else widget_combo::build_preview(content, index);
     }
 
-    void combobox::add_items(const acul::vector<string_view> &items)
+    void ex_multiple_combobox::set_items(u32 count, PFN_on_ex_combo_create on_ex_combo_create)
     {
-        for (string_view item : items) add_item(item);
+        set_widget_items(count, acul::move(on_ex_combo_create));
     }
 
-    void combobox::set_selected_index(u32 index)
-    {
-        const u32 count = _popup ? static_cast<u32>(_popup->children.size()) : 0u;
-        if (count == 0u)
-        {
-            _selected_index = 0u;
-            sync_label_text();
-            return;
-        }
-        if (index >= count) index = count - 1u;
-        if (_selected_index == index) return;
-
-        if (_selected_index < count)
-        {
-            auto *prev = static_cast<detail::selectable *>(_popup->children[_selected_index]);
-            if (prev)
-            {
-                prev->set_style_state(style_state::normal);
-                prev->set_selected(false);
-                prev->update_style_invalidated();
-            }
-        }
-        auto *next = static_cast<detail::selectable *>(_popup->children[index]);
-        if (next)
-        {
-            next->set_style_state(style_state::normal);
-            next->set_selected(true);
-            next->update_style_invalidated();
-        }
-        _selected_index = index;
-        sync_label_text();
-        auto &ctx = detail::get_context();
-        ctx.dirty_flags |= dirty_flags::redraw;
-        mark_host_refresh_request();
-    }
-
-    style_update_flags combobox::update_style()
+    style_update_flags detail::combobox_list_base::update_style()
     {
         const u32 parent_id = parent() ? parent()->id() : 0u;
         const enum style_state control_state = get_combo_control_style_state(_open, style_state(), id());
@@ -391,12 +681,12 @@ namespace auik
         apply_style_layout(get_theme()->get_style(_style.id));
         if (_trigger)
         {
+            _trigger->set_style_tag(_style.tag_id);
             _trigger->set_open(_open);
             flags |= _trigger->update_style(id(), parent_id, control_state);
         }
-        _label->set_style_tag(_style.tag_id);
-        _label->set_style_state(control_state);
-        flags |= _label->update_style_invalidated();
+        configure_preview(control_state, get_theme()->get_style(_style.id).inline_spacing());
+        flags |= _preview->update_style_invalidated();
         if (_popup)
         {
             const auto transition = detail::get_widget_style_selector_transition(id());
@@ -407,14 +697,14 @@ namespace auik
             if (transition.prev_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
                 transition.prev_id.element_id < _popup->children.size())
             {
-                auto *item = static_cast<detail::selectable *>(_popup->children[transition.prev_id.element_id]);
+                auto *item = _popup->children[transition.prev_id.element_id];
                 item->set_style_state(style_state::normal);
                 flags |= item->update_style_invalidated();
             }
             if (transition.current_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
                 transition.current_id.element_id < _popup->children.size())
             {
-                auto *item = static_cast<detail::selectable *>(_popup->children[transition.current_id.element_id]);
+                auto *item = _popup->children[transition.current_id.element_id];
                 item->set_style_state(transition.current_state);
                 flags |= item->update_style_invalidated();
             }
@@ -422,29 +712,14 @@ namespace auik
         return flags;
     }
 
-    void combobox::update_layout_min_size_force()
+    void detail::combobox_list_base::update_layout_min_size_force()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const style_id popup_style_id = get_theme()->get_resolved_style(
             AUIK_STYLE_TAG_COMBO_BOX_POPUP, _popup ? _popup->id() : 0u, 0, style_state::normal);
         const amal::vec4 popup_padding = get_theme()->get_style(popup_style_id).padding();
-        // measure label natural size, independent of the currently assigned combo bounds.
-        const amal::vec2 label_required = measure_combo_label_natural_size(_label);
-        amal::vec2 max_item_required = label_required;
-        if (_popup)
-        {
-            for (auto *child : _popup->children)
-            {
-                auto *item = static_cast<detail::selectable *>(child);
-                if (!item) continue;
-                item->update_layout_min_size();
-                const amal::vec2 item_required = item->required_size();
-                max_item_required.x = amal::max(max_item_required.x, item_required.x);
-                max_item_required.y = amal::max(max_item_required.y, item_required.y);
-            }
-        }
+        const auto preview_required = measure_preview();
         if (_trigger) _trigger->update_layout_min_size_force({0.0f, 0.0f}, true);
-
         const f32 icon_height =
             _trigger && _trigger->icon_size().y > 0.0f ? _trigger->icon_size().y : style.text_size();
         const amal::vec4 margin = style.margin();
@@ -452,21 +727,23 @@ namespace auik
         const f32 trigger_width =
             _trigger ? _trigger->required_size().x : (style.text_size() + style.padding().x + style.padding().z);
         const f32 spacing = amal::max(style.inline_spacing(), 8.0f);
-        const f32 control_width = padding.x + max_item_required.x + spacing + trigger_width + padding.z;
-        const f32 popup_width = popup_padding.x + max_item_required.x + popup_padding.z;
+        // The trigger's required size already includes the control padding and margins.
+        const f32 icon_width = amal::max(trigger_width - padding.x - padding.z - margin.x - margin.z, 0.f);
+        const f32 control_width = padding.x + preview_required.x + spacing + icon_width + padding.z;
+        const f32 popup_width = popup_padding.x + preview_required.x + popup_padding.z;
         const f32 compact_width = amal::max(control_width, popup_width);
         amal::vec2 min_size = {width_fixed() ? style_size().x : 0.0f, height_fixed() ? style_size().y : 0.0f};
-        // A fill control can clip the label. Only the trigger and its insets must fit.
-        if (width_fill()) min_size.x = amal::max(style.min_width(), padding.x + spacing + trigger_width + padding.z);
+        // A fill control can clip the preview. Only the trigger and its insets must fit.
+        if (width_fill()) min_size.x = amal::max(style.min_width(), padding.x + spacing + icon_width + padding.z);
         if (height_fill()) min_size.y = 0.0f;
         if (min_size.x <= 0.0f) min_size.x = width_fixed() ? 140.0f : compact_width;
-        const f32 label_height = amal::max(label_required.y, style.text_size());
-        const f32 content_min_height = amal::max(label_height, icon_height) + padding.y + padding.w;
+        const f32 preview_height = amal::max(preview_required.y, style.text_size());
+        const f32 content_min_height = amal::max(preview_height, icon_height) + padding.y + padding.w;
         min_size.y = amal::max(min_size.y, content_min_height);
         set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
     }
 
-    void combobox::update_layout(bool min_size_known)
+    void detail::combobox_list_base::update_layout(bool min_size_known)
     {
         if (layout_measure_required(min_size_known)) update_layout_min_size_force();
 
@@ -506,69 +783,76 @@ namespace auik
         }
     }
 
-    void combobox::translate(const amal::vec2 &delta)
+    void detail::combobox_list_base::translate(const amal::vec2 &delta)
     {
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         widget::translate(delta);
-        _label_rect.offset += delta;
+        _preview_rect.offset += delta;
         if (_trigger) _trigger->translate(delta);
-        if (_label) _label->translate(delta);
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
+        if (_preview) _preview->translate(delta);
+        sync_preview_clip(_preview, _preview_rect, clip_id(), _preview_clip_id);
         if (_open && _popup) static_cast<class widget *>(_popup)->translate(delta);
     }
 
-    void combobox::reset_clip_rect_records()
+    void detail::combobox_list_base::remove_state_flags_inherit(widget_state_flags flags)
+    {
+        widget::remove_state_flags_inherit(flags);
+        if ((flags & widget_state_flags::visible) && _trigger) _trigger->cancel_icon_animation();
+    }
+
+    void detail::combobox_list_base::reset_clip_rect_records()
     {
         widget::reset_clip_rect_records();
-        _label_clip_id = 0xFFFFu;
-        if (_label) _label->reset_clip_rect_records();
+        _preview_clip_id = 0xFFFFu;
+        if (_preview) _preview->reset_clip_rect_records();
         if (_popup) _popup->reset_clip_rect_records();
     }
 
-    void combobox::reset_draw_records()
+    void detail::combobox_list_base::reset_draw_records()
     {
         widget::reset_draw_records();
         if (_trigger) _trigger->reset_draw_records();
-        if (_label) _label->reset_draw_records();
+        if (_preview) _preview->reset_draw_records();
         if (_popup) _popup->reset_draw_records();
     }
 
-    void combobox::rebuild_clip_rects()
+    void detail::combobox_list_base::rebuild_clip_rects()
     {
         ACUL_ENSURE(parent() && "combobox must have parent");
         set_clip_id(parent()->content_clip_id());
         if (_trigger) _trigger->rebuild_clip_rects(clip_id());
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
+        sync_preview_clip(_preview, _preview_rect, clip_id(), _preview_clip_id);
+        _preview->rebuild_clip_rects();
         if (_popup) _popup->rebuild_clip_rects();
     }
 
-    void combobox::update_depth(const amal::vec2 &depth_range)
+    void detail::combobox_list_base::update_depth(const amal::vec2 &depth_range)
     {
         widget::update_depth(depth_range);
         amal::vec2 trigger_range{};
         detail::assign_next_depth(this->depth_range(), trigger_range);
         if (_trigger) _trigger->update_depth(trigger_range);
         detail::assign_next_depth(trigger_range, _content_depth_range);
-        if (_label) _label->update_depth(_content_depth_range);
+        if (_preview) _preview->update_depth(_content_depth_range);
     }
 
-    void combobox::back_hit_depth()
+    void detail::combobox_list_base::back_hit_depth()
     {
         widget::back_hit_depth();
         if (_trigger) _trigger->back_hit_depth();
-        if (_label) _label->back_hit_depth();
+        if (_preview) _preview->back_hit_depth();
         if (_popup) static_cast<class widget *>(_popup)->back_hit_depth();
     }
 
-    void combobox::restore_hit_depth()
+    void detail::combobox_list_base::restore_hit_depth()
     {
         widget::restore_hit_depth();
         if (_trigger) _trigger->restore_hit_depth();
-        if (_label) _label->restore_hit_depth();
+        if (_preview) _preview->restore_hit_depth();
         if (_popup) static_cast<class widget *>(_popup)->restore_hit_depth();
     }
 
-    void combobox::draw(draw_ctx &ctx)
+    void detail::combobox_list_base::draw(draw_ctx &ctx)
     {
         const bool transient = ctx.reason & draw_reason_flags::transient;
         const bool draw_transient_payload = transient || (ctx.reason & draw_reason_flags::record);
@@ -577,9 +861,9 @@ namespace auik
         {
             if (_trigger) _trigger->draw(ctx, can_emit_hit(ctx));
 
-            draw_ctx label_ctx = ctx;
-            label_ctx.hit_allowed = false;
-            _label->draw_local(label_ctx);
+            draw_ctx preview_ctx = ctx;
+            preview_ctx.hit_allowed = false;
+            _preview->draw_local(preview_ctx);
         }
 
         if (transient && draw_transient_payload && _trigger) _trigger->draw(ctx, false);
@@ -588,12 +872,12 @@ namespace auik
         if (_open && _popup) _popup->draw_local(ctx);
     }
 
-    void combobox::on_focus(bool focused)
+    void detail::combobox_list_base::on_focus(bool focused)
     {
         if (!focused)
         {
             add_render_command<detail::focus_event_traits>(this, [this]() {
-                if (!_open) return;
+                if (!_open || is_widget_focused(this, true)) return;
                 close();
                 redraw_all_commands();
             });
@@ -603,7 +887,7 @@ namespace auik
         if (_open) set_style_state(style_state::focus);
     }
 
-    void combobox::on_click(mouse_key key, key_press_state state, u32 click_count)
+    void detail::combobox_list_base::on_click(mouse_key key, key_press_state state, u32 click_count)
     {
         (void)click_count;
         if (key != mouse_key::left || state != key_press_state::press) return;
@@ -620,18 +904,7 @@ namespace auik
             {
                 add_render_command<detail::click_event_traits>(this, [this, index]() {
                     if (!_popup || index >= _popup->children.size()) return;
-                    close();
-                    if (_model_binding) request_model_selected_index(index);
-                    else set_selected_index(index);
-                    const bool prevented = mark_changed();
-                    if (prevented) return;
-                    // selection is already handled by the AUIK render queue. rebuild the invalidated label and its
-                    // layout owner before the immediate full redraw; deferring this through sync_widget() records
-                    // the previous glyph instances and only fixes them after an unrelated relayout.
-                    sync_combo_selection_layout(this);
-                    // closing the transient popup changes the set of draw records immediately. the layout request
-                    // above does not invalidate the popup records by itself.
-                    redraw_all_commands();
+                    choose(index);
                 });
                 mark_host_refresh_request();
             }
@@ -644,34 +917,34 @@ namespace auik
         mark_host_refresh_request();
     }
 
-    void combobox::invalidate_style()
+    void detail::combobox_list_base::invalidate_style()
     {
         widget::invalidate_style();
         if (_trigger) _trigger->invalidate_style();
-        if (_label) _label->invalidate_style();
+        if (_preview) _preview->invalidate_style();
         if (_popup) _popup->invalidate_style();
     }
 
-    bool combobox::update_locale()
+    bool detail::combobox_list_base::update_locale()
     {
         bool changed = widget::update_locale();
-        if (_label) changed |= _label->update_locale();
+        if (_preview) changed |= _preview->update_locale();
         if (_popup) changed |= _popup->update_locale();
         return changed;
     }
 
-    void combobox::on_drag(const amal::vec2 &delta, key_press_state state)
+    void detail::combobox_list_base::on_drag(const amal::vec2 &delta, key_press_state state)
     {
         if (_open && _popup && detail::is_scrollbar_tag(detail::get_context().io.drag_id.tag_id))
             _popup->dispatch_drag(delta, state);
     }
 
-    void combobox::on_scroll(const amal::vec2 &delta)
+    void detail::combobox_list_base::on_scroll(const amal::vec2 &delta)
     {
         if (_open && _popup) _popup->dispatch_scroll(delta);
     }
 
-    void combobox::open()
+    void detail::combobox_list_base::open()
     {
         if (_open) return;
         _open = true;
@@ -687,10 +960,12 @@ namespace auik
         if (_trigger) _trigger->start_icon_animation(true);
     }
 
-    void combobox::close()
+    void detail::combobox_list_base::close()
     {
         if (!_open) return;
         _open = false;
+        if (_outside_click_task) cancel_delayed_task(_outside_click_task);
+        _outside_click_task = 0;
         remove_event_flags(event_flags::drag | event_flags::scroll);
         sync_widget_flags();
         set_style_state(style_state::normal);
@@ -704,53 +979,34 @@ namespace auik
         if (_trigger) _trigger->start_icon_animation(false);
     }
 
-    void combobox::toggle()
+    void detail::combobox_list_base::toggle()
     {
         if (_open) close();
         else open();
     }
 
-    void combobox::rebuild_control_layout()
+    void detail::combobox_list_base::rebuild_control_layout()
     {
         const auto &style = get_theme()->get_style(_style.id);
         const amal::vec4 padding = style.padding();
         const f32 icon_slot_x = _trigger ? _trigger->icon_slot_left() : position().x + size().x - padding.z;
         const f32 spacing = amal::max(style.inline_spacing(), 8.0f);
-        const f32 label_w = amal::max(icon_slot_x - (position().x + padding.x) - spacing, 0.0f);
-        const f32 label_h = _label->required_size().y;
+        const f32 preview_x = position().x + padding.x;
+        const f32 preview_w = amal::max(icon_slot_x - preview_x - spacing, 0.0f);
+        const f32 preview_h = _preview->required_size().y;
         const f32 content_h = amal::max(size().y - padding.y - padding.w, 0.0f);
-        const amal::vec2 label_pos = {position().x + padding.x,
-                                      position().y + padding.y + amal::floor((content_h - label_h) * 0.5f)};
-        // the label is aligned by its typographic line box, but rasterized glyphs may overhang that box by a
-        // fraction of a pixel (descenders such as 'g' expose this after pixel snapping). keep horizontal clipping
-        // away from the trigger while allowing the glyphs to use the control's vertical padding.
-        _label_rect = {{label_pos.x, position().y}, {label_w, size().y}};
-        _label->set_position(label_pos);
-        if (_label->max_width() != label_w)
-        {
-            _label->set_max_width(label_w);
-            _label->invalidate_layout_measure();
-        }
-        _label->set_layout_size({label_w, label_h});
-        _label->update_layout(true);
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
+        const amal::vec2 preview_pos = {preview_x,
+                                        position().y + padding.y + amal::floor((content_h - preview_h) * 0.5f)};
+        // Allow vertical overhang while keeping preview content clear of the trigger.
+        _preview_rect = {{preview_pos.x, position().y}, {preview_w, size().y}};
+        _preview->set_position(preview_pos);
+        set_preview_width(preview_w);
+        _preview->set_layout_size({preview_w, preview_h});
+        sync_preview_clip(_preview, _preview_rect, clip_id(), _preview_clip_id);
+        _preview->update_layout(true);
     }
 
-    void combobox::sync_label_text()
-    {
-        if (!_popup || _selected_index >= _popup->children.size())
-        {
-            _label->set_text(acul::string{});
-            _label->invalidate_layout_measure();
-            return;
-        }
-        auto *item = static_cast<detail::selectable *>(_popup->children[_selected_index]);
-        if (!item) _label->set_text(acul::string{});
-        else _label->set_text(*item);
-        _label->invalidate_layout_measure();
-    }
-
-    void combobox::update_popup_layout()
+    void detail::combobox_list_base::update_popup_layout()
     {
         prepare_overlay_window(_popup);
         _popup->set_window_style_tag(AUIK_STYLE_TAG_COMBO_BOX_POPUP);
@@ -761,31 +1017,20 @@ namespace auik
         const amal::vec4 popup_padding = popup_style.padding();
         const f32 min_popup_h = amal::max(popup_style.min_height(), AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT);
         const amal::vec4 viewport = get_widget_viewport_rect(this);
-        const f32 content_width = amal::max(size().x - popup_padding.x - popup_padding.z, 0.0f);
-        const amal::vec2 measure_popup_pos = {position().x, position().y + size().y - 1.0f};
+        const f32 popup_width = this->popup_width(popup_padding.x + popup_padding.z, viewport.z);
+        const f32 popup_x = amal::min(position().x, viewport.x + viewport.z - popup_width);
+        const amal::vec2 measure_popup_pos = {popup_x, position().y + size().y - 1.0f};
         _popup->set_position(measure_popup_pos);
-        _popup->set_size({size().x, AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT});
+        _popup->set_size({popup_width, AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT});
         _popup->attach_to_viewport(this->viewport());
         _popup->set_visible();
         _popup->sync_widget_flags();
         add_overlay_window(_popup, _popup->focus_parent());
         static_cast<class widget *>(_popup)->update_layout(false);
 
-        const amal::vec2 content_origin = measure_popup_pos + amal::vec2{popup_padding.x, popup_padding.y};
-        amal::vec2 cursor = content_origin;
-        for (u32 i = 0; i < _popup->children.size(); ++i)
-        {
-            auto *child = static_cast<detail::selectable *>(_popup->children[i]);
-            if (!child || !child->visible()) continue;
-            child->update_layout_min_size();
-            child->set_layout_size({content_width, child->required_size().y});
-            child->set_position(cursor);
-            child->update_layout(true);
-            cursor = {content_origin.x, cursor.y + child->required_size().y};
-        }
-
-        const f32 measured_h =
-            (cursor.y > content_origin.y) ? (cursor.y - measure_popup_pos.y + popup_padding.w) : 0.0f;
+        // Use the arranged content extent, including per-row pixel snapping.
+        const auto *body = static_cast<detail::scrollable_block *>(_popup->content_block());
+        const f32 measured_h = amal::ceil(body->get_scroll_data()->content_size.y + popup_padding.y + popup_padding.w);
         const f32 desired_h = amal::max(measured_h, AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT);
         const f32 max_popup_h = popup_style.max_height() > 0.0f ? amal::max(popup_style.max_height(), min_popup_h)
                                                                 : amal::max(desired_h, min_popup_h);
@@ -795,8 +1040,8 @@ namespace auik
         _popup->update_style_invalidated();
         _popup->window_flags = window_flags::none;
 
-        _popup->set_position({position().x, placement.y});
-        _popup->set_size({size().x, placement.height});
+        _popup->set_position({popup_x, placement.y});
+        _popup->set_size({popup_width, placement.height});
         _popup->attach_to_viewport(this->viewport());
         _popup->set_visible();
         _popup->sync_widget_flags();
@@ -804,26 +1049,27 @@ namespace auik
         static_cast<class widget *>(_popup)->update_layout(false);
         if (_center_selection_on_open)
         {
-            center_popup_item(_popup, _selected_index);
+            center_popup_item(_popup, first_selected());
             _center_selection_on_open = false;
         }
     }
 
-    void combobox::schedule_outside_click_tick()
+    void detail::combobox_list_base::schedule_outside_click_tick()
     {
         if (!detail::g_context) return;
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 delay = get_max_animation_delay() > 0.0 ? get_max_animation_delay() : (1.0 / 60.0);
-        schedule_delayed_host_task(id(), detail::get_context().window_ctx->time + delay,
-                                   [this]() { tick_outside_click(); });
+        _outside_click_task = schedule_delayed_host_task(id(), detail::get_context().window_ctx->time + delay,
+                                                         [this]() { tick_outside_click(); });
     }
 
-    void combobox::tick_outside_click()
+    void detail::combobox_list_base::tick_outside_click()
     {
         if (!_open || !detail::g_context) return;
 
-        add_render_command<detail::click_event_traits>(this, [this]() {
-            if (!_open || !detail::g_context) return;
+        add_render_command<detail::click_event_traits>(this, [this, task = _outside_click_task]() {
+            if (task != _outside_click_task || !_open || !detail::g_context) return;
+            _outside_click_task = 0;
 
             auto &ctx = detail::get_context();
             if (style_state() != style_state::focus)
@@ -860,615 +1106,7 @@ namespace auik
         mark_host_refresh_request();
     }
 
-    bool combobox::has_draw_record() const { return _trigger && _trigger->has_draw_record(); }
-
-    multiple_combobox::multiple_combobox(u32 id, const acul::vector<string_view> &items, string_view placeholder,
-                                         amal::vec2 inline_size, struct widget_flags widget_flags)
-        : widget(id, widget_flags, event_flags::click | event_flags::focus, {{0.0f, 0.0f}, inline_size},
-                 AUIK_TAG_COMBO_BOX)
-    {
-        _trigger = acul::alloc<detail::popup_trigger>(AUIK_STYLE_TAG_COMBO_BOX, AUIK_TAG_COMBO_BOX,
-                                                      AUIK_ICON_CHEVRON_DOWN, AUIK_ICON_CHEVRON_UP, true);
-        _trigger->set_update_target(this);
-        _trigger->set_hit_id(make_element_id(id, AUIK_TAG_COMBO_BOX, 0u));
-        _label = acul::alloc<text>(AUIK_TAG_TEXT, "", amal::vec2{0.0f, 0.0f}, widget_flags::visible);
-        _label->set_style_mask(detail::style_property_flags::text_color | detail::style_property_flags::text_size |
-                               detail::style_property_flags::font);
-        _label->set_width_mode(text_layout_width_mode::bounds);
-        _label->set_overflow_mode(text_overflow_mode::ellipsis);
-        _label->set_parent(this);
-
-        _popup = acul::alloc<window>(AUIK_TAG_COMBO_BOX_POPUP, "", amal::rect{{0.0f, 0.0f}, {0.0f, 0.0f}},
-                                     window_flags::none, widget_flags::hittable);
-        _popup->rect().id.widget_id = this->id();
-        _popup->set_window_style_tag(AUIK_STYLE_TAG_COMBO_BOX_POPUP);
-        _popup->set_dock_style_tag(0u);
-        _popup->set_auto_size(false, false);
-        _popup->set_focus_parent(this);
-        set_items(items);
-        set_placeholder(placeholder);
-    }
-
-    multiple_combobox::~multiple_combobox()
-    {
-        _open = false;
-        if (_popup)
-        {
-            _popup->unset_visible();
-            _popup->sync_widget_flags();
-        }
-        erase_widget_from_transient_cache(this);
-        cancel_delayed_tasks(id());
-        if (_popup) acul::release(_popup);
-        if (_label) acul::release(_label);
-        if (_trigger) acul::release(_trigger);
-    }
-
-    acul::vector<acul::string> multiple_combobox::items() const
-    {
-        acul::vector<acul::string> out{};
-        if (!_popup) return out;
-        out.resize(_popup->children.size());
-        for (u32 i = 0; i < _popup->children.size(); ++i)
-        {
-            auto *item = static_cast<detail::selectable *>(_popup->children[i]);
-            out[i] = item ? item->str() : acul::string{};
-        }
-        return out;
-    }
-
-    acul::vector<string_view> multiple_combobox::item_text_views() const
-    {
-        acul::vector<string_view> out{};
-        if (!_popup) return out;
-        out.reserve(_popup->children.size());
-        for (auto *child : _popup->children)
-        {
-            auto *item = static_cast<detail::selectable *>(child);
-            if (!item) out.push_back({});
-            else out.push_back(item->source_text());
-        }
-        return out;
-    }
-
-    void multiple_combobox::set_items(const acul::vector<string_view> &items)
-    {
-        _popup->unset_visible();
-        _popup->sync_widget_flags();
-        _popup->clear_children();
-        _selected_indices.clear();
-        for (u32 i = 0; i < items.size(); ++i)
-        {
-            auto *item = acul::alloc<detail::selectable>(make_element_id(id(), AUIK_TAG_COMBO_BOX_ITEM, i), items[i],
-                                                         false, amal::vec2{AUIK_SIZE_X_FILL, AUIK_SIZE_Y_FIT}, _popup,
-                                                         detail::get_selectable_item_flags());
-            item->set_style_tag(AUIK_STYLE_TAG_COMBO_BOX_ITEM);
-            item->set_selected_icon(AUIK_ICON_CHECKMARK);
-            item->set_focus_parent(_popup);
-            _popup->add_child(item);
-        }
-        sync_label_text();
-        detail::get_context().dirty_flags |= dirty_flags::redraw;
-        mark_host_refresh_request();
-    }
-
-    void multiple_combobox::set_placeholder(acul::string value) { set_placeholder(string_view{value}); }
-
-    void multiple_combobox::set_placeholder(string_view value)
-    {
-        _placeholder = value.str ? value.str : "";
-        _translated_placeholder = value.translated;
-        _placeholder_literal = value.translated ? _placeholder : acul::string{};
-        sync_label_text();
-    }
-
-    bool multiple_combobox::is_selected(u32 index) const
-    {
-        for (u32 selected : _selected_indices)
-            if (selected == index) return true;
-        return false;
-    }
-
-    void multiple_combobox::set_selected_indices(const acul::vector<u32> &indices)
-    {
-        const auto prev_selected = _selected_indices;
-        _selected_indices.clear();
-        const u32 count = _popup ? static_cast<u32>(_popup->children.size()) : 0u;
-        for (u32 index : indices)
-        {
-            if (index >= count || is_selected(index)) continue;
-            _selected_indices.push_back(index);
-        }
-        for (u32 i = 0; i < count; ++i)
-        {
-            auto *item = static_cast<detail::selectable *>(_popup->children[i]);
-            if (!item) continue;
-            item->set_style_state(style_state::normal);
-            item->set_selected(is_selected(i));
-            item->update_style_invalidated();
-        }
-        const bool changed = _selected_indices != prev_selected;
-        if (!changed) return;
-        const bool prevented = changed && mark_changed();
-        sync_label_text();
-        if (prevented) return;
-        detail::get_context().dirty_flags |= dirty_flags::redraw;
-        mark_host_refresh_request();
-    }
-
-    style_update_flags multiple_combobox::update_style()
-    {
-        const u32 parent_id = parent() ? parent()->id() : 0u;
-        const enum style_state control_state = get_combo_control_style_state(_open, style_state(), id());
-        style_update_flags flags = resolve_style_selector(_style, id(), parent_id, control_state);
-        apply_style_layout(get_theme()->get_style(_style.id));
-        if (_trigger)
-        {
-            _trigger->set_open(_open);
-            flags |= _trigger->update_style(id(), parent_id, control_state);
-        }
-        _label->set_style_tag(_style.tag_id);
-        _label->set_style_state(control_state);
-        flags |= _label->update_style_invalidated();
-        if (_popup)
-        {
-            const auto transition = detail::get_widget_style_selector_transition(id());
-            if (transition.current_id.tag_id == AUIK_TAG_WINDOW ||
-                detail::is_scrollbar_tag(transition.current_id.tag_id) ||
-                detail::is_scrollbar_tag(transition.prev_id.tag_id))
-                flags |= _popup->update_style_invalidated();
-            if (transition.prev_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
-                transition.prev_id.element_id < _popup->children.size())
-            {
-                auto *item = static_cast<detail::selectable *>(_popup->children[transition.prev_id.element_id]);
-                item->set_style_state(style_state::normal);
-                item->set_selected(is_selected(item->rect().id.element_id));
-                flags |= item->update_style_invalidated();
-            }
-            if (transition.current_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM &&
-                transition.current_id.element_id < _popup->children.size())
-            {
-                auto *item = static_cast<detail::selectable *>(_popup->children[transition.current_id.element_id]);
-                item->set_style_state(transition.current_state);
-                item->set_selected(is_selected(item->rect().id.element_id));
-                flags |= item->update_style_invalidated();
-            }
-        }
-        return flags;
-    }
-
-    void multiple_combobox::update_layout_min_size_force()
-    {
-        const auto &style = get_theme()->get_style(_style.id);
-        const style_id popup_style_id = get_theme()->get_resolved_style(
-            AUIK_STYLE_TAG_COMBO_BOX_POPUP, _popup ? _popup->id() : 0u, 0, style_state::normal);
-        const amal::vec4 popup_padding = get_theme()->get_style(popup_style_id).padding();
-        const amal::vec2 label_required = measure_combo_label_natural_size(_label);
-        amal::vec2 max_item_required = label_required;
-        if (_popup)
-        {
-            for (auto *child : _popup->children)
-            {
-                auto *item = static_cast<detail::selectable *>(child);
-                if (!item) continue;
-                item->update_layout_min_size();
-                const amal::vec2 item_required = item->required_size();
-                max_item_required.x = amal::max(max_item_required.x, item_required.x);
-                max_item_required.y = amal::max(max_item_required.y, item_required.y);
-            }
-        }
-        if (_trigger) _trigger->update_layout_min_size_force({0.0f, 0.0f}, true);
-        const f32 icon_height =
-            _trigger && _trigger->icon_size().y > 0.0f ? _trigger->icon_size().y : style.text_size();
-        const amal::vec4 margin = style.margin();
-        const amal::vec4 padding = style.padding();
-        const f32 trigger_width =
-            _trigger ? _trigger->required_size().x : (style.text_size() + style.padding().x + style.padding().z);
-        const f32 spacing = amal::max(style.inline_spacing(), 8.0f);
-        const f32 control_width = padding.x + max_item_required.x + spacing + trigger_width + padding.z;
-        const f32 popup_width = popup_padding.x + max_item_required.x + popup_padding.z;
-        const f32 compact_width = amal::max(control_width, popup_width);
-        amal::vec2 min_size = {width_fixed() ? style_size().x : 0.0f, height_fixed() ? style_size().y : 0.0f};
-        // A fill control can clip the label. Only the trigger and its insets must fit.
-        if (width_fill()) min_size.x = amal::max(style.min_width(), padding.x + spacing + trigger_width + padding.z);
-        if (height_fill()) min_size.y = 0.0f;
-        if (min_size.x <= 0.0f) min_size.x = width_fixed() ? 140.0f : compact_width;
-        const f32 label_height = amal::max(label_required.y, style.text_size());
-        const f32 content_min_height = amal::max(label_height, icon_height) + padding.y + padding.w;
-        min_size.y = amal::max(min_size.y, content_min_height);
-        set_required_size({min_size.x + margin.x + margin.z, min_size.y + margin.y + margin.w});
-    }
-
-    void multiple_combobox::update_layout(bool min_size_known)
-    {
-        if (layout_measure_required(min_size_known)) update_layout_min_size_force();
-        const auto &style = get_theme()->get_style(_style.id);
-        const amal::vec4 margin = style.margin();
-        const amal::vec2 layout_origin = position();
-        const amal::vec2 min_required = required_size();
-        const amal::vec2 min_combo = {amal::max(min_required.x - margin.x - margin.z, 0.0f),
-                                      amal::max(min_required.y - margin.y - margin.w, 0.0f)};
-        amal::vec2 widsize = {amal::max(size().x - margin.x - margin.z, 0.0f),
-                              amal::max(size().y - margin.y - margin.w, 0.0f)};
-        if (width_fill()) widsize.x = widsize.x > 0.0f ? widsize.x : min_combo.x;
-        else if (!width_fixed()) widsize.x = min_combo.x;
-        else widsize.x = amal::max(widsize.x, min_combo.x);
-        if (!height_fill() && !height_fixed()) widsize.y = min_combo.y;
-        else widsize.y = amal::max(widsize.y, min_combo.y);
-        set_position({layout_origin.x + margin.x, layout_origin.y + margin.y});
-        set_layout_size(widsize);
-        widget::update_layout(true);
-        set_clip_id(parent()->content_clip_id());
-        if (_trigger)
-        {
-            const amal::rect trigger_outer_bounds = {
-                layout_origin, {widsize.x + margin.x + margin.z, widsize.y + margin.y + margin.w}};
-            _trigger->update_layout(trigger_outer_bounds, clip_id());
-        }
-        rebuild_control_layout();
-        if (_open) update_popup_layout();
-        else if (_popup)
-        {
-            _popup->unset_visible();
-            _popup->sync_widget_flags();
-        }
-    }
-
-    void multiple_combobox::translate(const amal::vec2 &delta)
-    {
-        if (delta.x == 0.0f && delta.y == 0.0f) return;
-        widget::translate(delta);
-        _label_rect.offset += delta;
-        if (_trigger) _trigger->translate(delta);
-        if (_label) _label->translate(delta);
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
-        if (_open && _popup) static_cast<class widget *>(_popup)->translate(delta);
-    }
-
-    void multiple_combobox::reset_clip_rect_records()
-    {
-        widget::reset_clip_rect_records();
-        _label_clip_id = 0xFFFFu;
-        if (_label) _label->reset_clip_rect_records();
-        if (_popup) _popup->reset_clip_rect_records();
-    }
-
-    void multiple_combobox::reset_draw_records()
-    {
-        widget::reset_draw_records();
-        if (_trigger) _trigger->reset_draw_records();
-        if (_label) _label->reset_draw_records();
-        if (_popup) _popup->reset_draw_records();
-    }
-
-    void multiple_combobox::rebuild_clip_rects()
-    {
-        ACUL_ENSURE(parent() && "multiple_combobox must have parent");
-        set_clip_id(parent()->content_clip_id());
-        if (_trigger) _trigger->rebuild_clip_rects(clip_id());
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
-        if (_popup) _popup->rebuild_clip_rects();
-    }
-
-    void multiple_combobox::update_depth(const amal::vec2 &depth_range)
-    {
-        widget::update_depth(depth_range);
-        amal::vec2 trigger_range{};
-        detail::assign_next_depth(this->depth_range(), trigger_range);
-        if (_trigger) _trigger->update_depth(trigger_range);
-        detail::assign_next_depth(trigger_range, _content_depth_range);
-        if (_label) _label->update_depth(_content_depth_range);
-    }
-
-    void multiple_combobox::back_hit_depth()
-    {
-        widget::back_hit_depth();
-        if (_trigger) _trigger->back_hit_depth();
-        if (_label) _label->back_hit_depth();
-        if (_popup) static_cast<class widget *>(_popup)->back_hit_depth();
-    }
-
-    void multiple_combobox::restore_hit_depth()
-    {
-        widget::restore_hit_depth();
-        if (_trigger) _trigger->restore_hit_depth();
-        if (_label) _label->restore_hit_depth();
-        if (_popup) static_cast<class widget *>(_popup)->restore_hit_depth();
-    }
-
-    void multiple_combobox::draw(draw_ctx &ctx)
-    {
-        const bool transient = ctx.reason & draw_reason_flags::transient;
-        const bool draw_transient_payload = transient || (ctx.reason & draw_reason_flags::record);
-
-        if (!transient)
-        {
-            if (_trigger) _trigger->draw(ctx, can_emit_hit(ctx));
-            draw_ctx label_ctx = ctx;
-            label_ctx.hit_allowed = false;
-            _label->draw_local(label_ctx);
-        }
-        if (transient && draw_transient_payload && _trigger) _trigger->draw(ctx, false);
-        if (transient) return;
-        if (_open && _popup) _popup->draw_local(ctx);
-    }
-
-    void multiple_combobox::on_focus(bool focused)
-    {
-        if (!focused)
-        {
-            add_render_command<detail::focus_event_traits>(this, [this]() {
-                if (!_open) return;
-                close();
-                redraw_all_commands();
-            });
-            mark_host_refresh_request();
-            return;
-        }
-        if (_open) set_style_state(style_state::focus);
-    }
-
-    void multiple_combobox::on_click(mouse_key key, key_press_state state, u32 click_count)
-    {
-        (void)click_count;
-        if (key != mouse_key::left || state != key_press_state::press) return;
-        const auto hover_id = detail::get_context().hover_id;
-        if (_open && _popup && detail::is_scrollbar_tag(hover_id.tag_id))
-        {
-            _popup->dispatch_click(key, state, click_count);
-            return;
-        }
-        if (_open && hover_id.widget_id == id() && hover_id.tag_id == AUIK_TAG_COMBO_BOX_ITEM && _popup)
-        {
-            const u32 index = hover_id.element_id;
-            if (index < _popup->children.size() && _popup->children[index] && _popup->children[index]->visible())
-            {
-                add_render_command<detail::click_event_traits>(this, [this, index]() {
-                    if (is_selected(index))
-                    {
-                        for (u32 i = 0; i < _selected_indices.size(); ++i)
-                        {
-                            if (_selected_indices[i] != index) continue;
-                            _selected_indices.erase(_selected_indices.begin() + i);
-                            break;
-                        }
-                    }
-                    else _selected_indices.push_back(index);
-                    const bool prevented = mark_changed();
-                    for (u32 i = 0; i < _popup->children.size(); ++i)
-                    {
-                        auto *item = static_cast<detail::selectable *>(_popup->children[i]);
-                        if (!item) continue;
-                        item->set_style_state(style_state::normal);
-                        item->set_selected(is_selected(i));
-                        item->update_style_invalidated();
-                    }
-                    sync_label_text();
-                    if (!prevented)
-                    {
-                        sync_combo_selection_layout(this);
-                        redraw_all_commands();
-                    }
-                });
-                mark_host_refresh_request();
-            }
-            return;
-        }
-        add_render_command<detail::click_event_traits>(this, [this]() {
-            toggle();
-            redraw_all_commands();
-        });
-        mark_host_refresh_request();
-    }
-
-    void multiple_combobox::invalidate_style()
-    {
-        widget::invalidate_style();
-        if (_trigger) _trigger->invalidate_style();
-        if (_label) _label->invalidate_style();
-        if (_popup) _popup->invalidate_style();
-    }
-
-    bool multiple_combobox::update_locale()
-    {
-        bool changed = widget::update_locale();
-        if (_label) changed |= _label->update_locale();
-        if (_popup) changed |= _popup->update_locale();
-        return changed;
-    }
-
-    void multiple_combobox::on_drag(const amal::vec2 &delta, key_press_state state)
-    {
-        if (_open && _popup && detail::is_scrollbar_tag(detail::get_context().io.drag_id.tag_id))
-            _popup->dispatch_drag(delta, state);
-    }
-
-    void multiple_combobox::on_scroll(const amal::vec2 &delta)
-    {
-        if (_open && _popup) _popup->dispatch_scroll(delta);
-    }
-
-    void multiple_combobox::open()
-    {
-        if (_open) return;
-        _open = true;
-        _center_selection_on_open = true;
-        add_event_flags(event_flags::drag | event_flags::scroll);
-        sync_widget_flags();
-        set_style_state(style_state::focus);
-        if (_trigger) _trigger->set_open(true);
-        update_style();
-        update_popup_layout();
-        detail::get_context().dirty_flags |= dirty_flags::redraw;
-        schedule_outside_click_tick();
-        if (_trigger) _trigger->start_icon_animation(true);
-    }
-
-    void multiple_combobox::close()
-    {
-        if (!_open) return;
-        _open = false;
-        remove_event_flags(event_flags::drag | event_flags::scroll);
-        sync_widget_flags();
-        set_style_state(style_state::normal);
-        if (_trigger) _trigger->set_open(false);
-        update_style();
-        if (_popup)
-        {
-            _popup->unset_visible();
-            _popup->sync_widget_flags();
-        }
-        if (_trigger) _trigger->start_icon_animation(false);
-    }
-
-    void multiple_combobox::toggle()
-    {
-        if (_open) close();
-        else open();
-    }
-
-    void multiple_combobox::rebuild_control_layout()
-    {
-        const auto &style = get_theme()->get_style(_style.id);
-        const amal::vec4 padding = style.padding();
-        const f32 icon_slot_x = _trigger ? _trigger->icon_slot_left() : position().x + size().x - padding.z;
-        const f32 spacing = amal::max(style.inline_spacing(), 8.0f);
-        const f32 label_w = amal::max(icon_slot_x - (position().x + padding.x) - spacing, 0.0f);
-        const f32 label_h = _label->required_size().y;
-        const f32 content_h = amal::max(size().y - padding.y - padding.w, 0.0f);
-        const amal::vec2 label_pos = {position().x + padding.x,
-                                      position().y + padding.y + amal::floor((content_h - label_h) * 0.5f)};
-        _label_rect = {{label_pos.x, position().y}, {label_w, size().y}};
-        _label->set_position(label_pos);
-        if (_label->max_width() != label_w)
-        {
-            _label->set_max_width(label_w);
-            _label->invalidate_layout_measure();
-        }
-        _label->set_layout_size({label_w, label_h});
-        _label->update_layout(true);
-        sync_combo_label_clip(_label, _label_rect, clip_id(), _label_clip_id);
-    }
-
-    void multiple_combobox::sync_label_text()
-    {
-        if (_selected_indices.size() == 1u && _selected_indices[0] < _popup->children.size())
-        {
-            auto *item = static_cast<detail::selectable *>(_popup->children[_selected_indices[0]]);
-            if (!item) _label->set_text(_placeholder);
-            else _label->set_text(*item);
-            _label->invalidate_layout_measure();
-            return;
-        }
-
-        if (_translated_placeholder) _label->set_text(string_view{_placeholder_literal.c_str(), true});
-        else _label->set_text(_placeholder);
-        _label->invalidate_layout_measure();
-    }
-
-    void multiple_combobox::update_popup_layout()
-    {
-        prepare_overlay_window(_popup);
-        _popup->set_window_style_tag(AUIK_STYLE_TAG_COMBO_BOX_POPUP);
-        _popup->update_style_invalidated();
-        _popup->window_flags = window_flags::none;
-        const auto &popup_style = get_theme()->get_style(
-            get_theme()->get_resolved_style(AUIK_STYLE_TAG_COMBO_BOX_POPUP, _popup->id(), 0, style_state::normal));
-        const amal::vec4 popup_padding = popup_style.padding();
-        const f32 min_popup_h = amal::max(popup_style.min_height(), AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT);
-        const amal::vec4 viewport = get_widget_viewport_rect(this);
-        const f32 content_width = amal::max(size().x - popup_padding.x - popup_padding.z, 0.0f);
-        const amal::vec2 measure_popup_pos = {position().x, position().y + size().y - 1.0f};
-        _popup->set_position(measure_popup_pos);
-        _popup->set_size({size().x, AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT});
-        _popup->attach_to_viewport(this->viewport());
-        _popup->set_visible();
-        _popup->sync_widget_flags();
-        add_overlay_window(_popup, _popup->focus_parent());
-        static_cast<class widget *>(_popup)->update_layout(false);
-        const amal::vec2 content_origin = measure_popup_pos + amal::vec2{popup_padding.x, popup_padding.y};
-        amal::vec2 cursor = content_origin;
-        for (u32 i = 0; i < _popup->children.size(); ++i)
-        {
-            auto *child = static_cast<detail::selectable *>(_popup->children[i]);
-            if (!child || !child->visible()) continue;
-            child->update_layout_min_size();
-            child->set_layout_size({content_width, child->required_size().y});
-            child->set_position(cursor);
-            child->update_layout(true);
-            cursor = {content_origin.x, cursor.y + child->required_size().y};
-        }
-        const f32 measured_h =
-            (cursor.y > content_origin.y) ? (cursor.y - measure_popup_pos.y + popup_padding.w) : 0.0f;
-        const f32 desired_h = amal::max(measured_h, AUIK_COMBO_BOX_POPUP_ITEM_FALLBACK_HEIGHT);
-        const f32 max_popup_h = popup_style.max_height() > 0.0f ? amal::max(popup_style.max_height(), min_popup_h)
-                                                                : amal::max(desired_h, min_popup_h);
-        const auto placement =
-            resolve_dropdown_popup_placement(position().y, size().y, desired_h, min_popup_h, max_popup_h, viewport);
-        _popup->window_flags = window_flags::none;
-        _popup->set_position({position().x, placement.y});
-        _popup->set_size({size().x, placement.height});
-        _popup->attach_to_viewport(this->viewport());
-        _popup->set_visible();
-        _popup->sync_widget_flags();
-        if (_center_selection_on_open) _popup->reset_content_scroll_offset();
-        static_cast<class widget *>(_popup)->update_layout(false);
-        if (_center_selection_on_open)
-        {
-            if (!_selected_indices.empty()) center_popup_item(_popup, _selected_indices[0]);
-            _center_selection_on_open = false;
-        }
-    }
-
-    void multiple_combobox::schedule_outside_click_tick()
-    {
-        if (!detail::g_context) return;
-        detail::update_window_time(detail::get_context().window_ctx);
-        const f64 delay = get_max_animation_delay() > 0.0 ? get_max_animation_delay() : (1.0 / 60.0);
-        schedule_delayed_host_task(id(), detail::get_context().window_ctx->time + delay,
-                                   [this]() { tick_outside_click(); });
-    }
-
-    void multiple_combobox::tick_outside_click()
-    {
-        if (!_open || !detail::g_context) return;
-        add_render_command<detail::click_event_traits>(this, [this]() {
-            if (!_open || !detail::g_context) return;
-            auto &ctx = detail::get_context();
-            if (style_state() != style_state::focus)
-            {
-                set_style_state(style_state::focus);
-                update_style();
-                redraw_external(has_draw_record());
-            }
-            if (!ctx.io.mouse_down)
-            {
-                const amal::vec2 mouse_pos = get_mouse_pos();
-                const auto &combo_rect = bounds();
-                const bool in_combo = mouse_pos.x >= combo_rect.offset.x && mouse_pos.y >= combo_rect.offset.y &&
-                                      mouse_pos.x < (combo_rect.offset.x + combo_rect.size.x) &&
-                                      mouse_pos.y < (combo_rect.offset.y + combo_rect.size.y);
-                bool in_popup = false;
-                if (_popup)
-                {
-                    const auto &popup_rect = _popup->bounds();
-                    in_popup = mouse_pos.x >= popup_rect.offset.x && mouse_pos.y >= popup_rect.offset.y &&
-                               mouse_pos.x < (popup_rect.offset.x + popup_rect.size.x) &&
-                               mouse_pos.y < (popup_rect.offset.y + popup_rect.size.y);
-                }
-                if (!in_combo && !in_popup && ctx.focus_id != id())
-                {
-                    close();
-                    redraw_all_commands();
-                    return;
-                }
-            }
-            schedule_outside_click_tick();
-        });
-        mark_host_refresh_request();
-    }
-
-    bool multiple_combobox::has_draw_record() const { return _trigger && _trigger->has_draw_record(); }
+    bool detail::combobox_list_base::has_draw_record() const { return _trigger && _trigger->has_draw_record(); }
 
     namespace
     {
@@ -1521,9 +1159,9 @@ namespace auik
             stream.write(static_cast<u32>(items.size()));
             for (const auto &item : items)
                 detail::write_localized_string(stream, item.str ? item.str : "", item.translated);
-            detail::write_localized_string(
-                stream, widget->translated_placeholder() ? widget->placeholder_literal() : widget->placeholder(),
-                widget->translated_placeholder());
+            const auto *hint = widget->placeholder();
+            const auto source = hint ? hint->source_text() : string_view{};
+            detail::write_localized_string(stream, source.str, source.translated);
             const auto &selected_indices = widget->selected_indices();
             stream.write(static_cast<u32>(selected_indices.size()));
             if (!selected_indices.empty())

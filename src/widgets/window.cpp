@@ -267,6 +267,12 @@ namespace auik
         return header->required_size().y;
     }
 
+    bool window::accepts_shortcut_context(u32 context_id) const
+    {
+        return context_id == AUIK_TAG_GLOBAL || is_docked_window(*this) || is_root_viewport_managed(this) ||
+               (parent() && window_flags == window_flags::none);
+    }
+
     window::window(u32 id, string_view title, const amal::rect &bounds, struct window_flags in_window_flags,
                    struct widget_flags in_widget_flags, draw_block *header)
         : widget(id, in_widget_flags, event_flags::click | event_flags::drag | event_flags::focus, bounds,

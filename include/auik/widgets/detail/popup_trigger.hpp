@@ -39,6 +39,7 @@ namespace auik::detail
         AUIK_EXPORT void draw(draw_ctx &ctx, bool hit_allowed);
 
         AUIK_EXPORT void start_icon_animation(bool opening);
+        AUIK_EXPORT void cancel_icon_animation();
         const amal::vec2 &required_size() const { return _required_size; }
         const amal::vec2 &icon_size() const { return _icon_size; }
         const amal::rect &bounds() const { return _bounds; }

@@ -320,17 +320,6 @@ namespace auik
             record_viewport_draw_commands(viewport, reason);
         }
 
-        static void compact_delayed_tasks(detail::context &ctx)
-        {
-            for (size_t i = 0; i < ctx.delayed_tasks.size();)
-            {
-                if (ctx.delayed_tasks[i].fn) ++i;
-                else ctx.delayed_tasks.erase(ctx.delayed_tasks.begin() + i);
-            }
-            if (ctx.delayed_tasks.empty()) ctx.dirty_flags &= ~dirty_flags::delayed_tasks;
-            else ctx.dirty_flags |= dirty_flags::delayed_tasks;
-        }
-
         static void clear_all_streams(detail::context &ctx)
         {
             for (u32 stream_id = 0; stream_id < ctx.streams.stream_count; ++stream_id)
@@ -473,16 +462,9 @@ namespace auik
         AUIK_EXPORT u64 schedule_delayed_task_fn(u64 owner_id, f64 due_time, acul::unique_function<void()> fn)
         {
             auto &ctx = detail::get_context();
-            compact_delayed_tasks(ctx);
-            detail::delayed_host_task task{};
-            task.id = ctx.next_delayed_task_id++;
-            task.owner_id = owner_id;
-            task.due_time = due_time;
-            task.fn = acul::move(fn);
-            ctx.delayed_tasks.push_back(acul::move(task));
-            ctx.dirty_flags |= dirty_flags::delayed_tasks;
-            mark_host_refresh_request();
-            return ctx.delayed_tasks.back().id;
+            const u64 id = ctx.delayed_tasks.schedule(owner_id, due_time, acul::move(fn));
+            if (id) mark_host_refresh_request();
+            return id;
         }
     } // namespace detail
 
@@ -543,6 +525,7 @@ namespace auik
         detail::reset_style_selector();
         ctx.active_id = 0;
         ctx.focus_id = 0;
+        ctx.active_shortcut_context = 0;
         ctx.viewports.clear();
         ctx.main_viewport = nullptr;
         ctx.root_window_count = 0;
@@ -1047,82 +1030,21 @@ namespace auik
         return true;
     }
 
-    AUIK_EXPORT void cancel_delayed_tasks(u64 owner_id)
-    {
-        auto &ctx = detail::get_context();
-        for (auto &task : ctx.delayed_tasks)
-        {
-            if (task.owner_id != owner_id) continue;
-            task.fn = nullptr;
-        }
-        compact_delayed_tasks(ctx);
-    }
+    AUIK_EXPORT void cancel_delayed_task(u64 task_id) { detail::get_context().delayed_tasks.cancel(task_id); }
 
-    AUIK_EXPORT void cancel_all_delayed_tasks()
-    {
-        auto &ctx = detail::get_context();
-        for (auto &task : ctx.delayed_tasks) task.fn = nullptr;
-        compact_delayed_tasks(ctx);
-    }
+    AUIK_EXPORT void cancel_delayed_tasks(u64 owner_id) { detail::get_context().delayed_tasks.cancel_owner(owner_id); }
 
-    AUIK_EXPORT void pause_delayed_tasks(f64 now)
-    {
-        auto &ctx = detail::get_context();
-        if (ctx.delayed_tasks_pause_time >= 0.0) return;
-        ctx.delayed_tasks_pause_time = now;
-    }
+    AUIK_EXPORT void cancel_all_delayed_tasks() { detail::get_context().delayed_tasks.cancel_all(); }
+
+    AUIK_EXPORT void pause_delayed_tasks(f64 now) { detail::get_context().delayed_tasks.pause(now); }
 
     AUIK_EXPORT void resume_delayed_tasks(f64 now)
     {
-        auto &ctx = detail::get_context();
-        if (ctx.delayed_tasks_pause_time < 0.0) return;
-        const f64 paused_dt = now - ctx.delayed_tasks_pause_time;
-        ctx.delayed_tasks_pause_time = -1.0;
-        if (paused_dt <= 0.0) return;
-
-        bool has_live_tasks = false;
-        for (auto &task : ctx.delayed_tasks)
-        {
-            if (!task.fn) continue;
-            task.due_time += paused_dt;
-            has_live_tasks = true;
-        }
-        if (has_live_tasks) mark_host_refresh_request();
+        if (detail::get_context().delayed_tasks.resume(now)) mark_host_refresh_request();
     }
 
-    AUIK_EXPORT f64 next_delayed_task_in(f64 now)
-    {
-        auto &ctx = detail::get_context();
-        if (ctx.delayed_tasks_pause_time >= 0.0) return -1.0;
-        f64 next = -1.0;
-        for (const auto &task : ctx.delayed_tasks)
-        {
-            if (!task.fn) continue;
-            const f64 remaining = task.due_time - now;
-            if (next < 0.0 || remaining < next) next = remaining;
-        }
-        if (next < 0.0) return -1.0;
-        return next > 0.0 ? next : 0.0;
-    }
+    AUIK_EXPORT f64 next_delayed_task_in(f64 now) { return detail::get_context().delayed_tasks.next_in(now); }
 
-    AUIK_EXPORT bool dispatch_delayed_tasks(f64 now)
-    {
-        auto &ctx = detail::get_context();
-        if (ctx.delayed_tasks_pause_time >= 0.0) return false;
-        acul::vector<acul::unique_function<void()>> due_tasks;
-        for (auto &task : ctx.delayed_tasks)
-        {
-            if (!task.fn || task.due_time > now) continue;
-            due_tasks.push_back(acul::move(task.fn));
-            task.fn = nullptr;
-        }
-        compact_delayed_tasks(ctx);
-        for (auto &fn : due_tasks)
-        {
-            ACUL_ASSERT(fn && "fn is null");
-            fn();
-        }
-        return !due_tasks.empty();
-    }
+    AUIK_EXPORT bool dispatch_delayed_tasks(f64 now) { return detail::get_context().delayed_tasks.dispatch(now); }
 
 } // namespace auik

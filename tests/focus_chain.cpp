@@ -1,4 +1,6 @@
 #include <auik/auik.hpp>
+#include <auik/model.hpp>
+#include <auik/widgets/modal_window.hpp>
 #include "focus_helpers.hpp"
 
 namespace
@@ -7,6 +9,8 @@ namespace
     {
         int gains = 0, losses = 0;
         bool accepts_press = true;
+        bool editing = false;
+        bool editing_text() const override { return editing; }
         explicit focus_node(u32 id)
             : widget(id, auik::widget_flags::visible | auik::widget_flags::hittable, auik::event_flags::focus)
         {
@@ -93,6 +97,66 @@ void test_focus_chain()
         focus_widget(&combo);
         press(nullptr);
         ACUL_ASSERT(ctx.focus_id == 0 && !test::is_in_focus_chain(&combo));
+        model_db shortcuts;
+        ACUL_ASSERT(setup_shortcut_model(&shortcuts));
+        const shortcut stroke{.keys = make_shortcut_keys(key::s)};
+        int handled = 0;
+        auto check_shortcut = [&](int expected) {
+            handled = 0;
+            detail::on_key_event(key::s, key_press_state::press, {});
+            detail::on_key_event(key::s, key_press_state::release, {});
+            ACUL_ASSERT(handled == expected);
+        };
+        register_shortcut(stroke, [&] { handled += 1; });
+        register_shortcut(&outside, stroke, [&] { handled += 2; });
+        register_shortcut(&combo, stroke, [&] { handled += 4; });
+        set_active_shortcut_context(outside.id());
+
+        // Clicking an application toolbar keeps keyboard shortcuts in the active editor.
+        auto *bar = make_viewport_window(9910);
+        bar->window_flags = window_flags::none;
+        outside_scroll.set_focus_parent(bar);
+        focus_widget(&outside_scroll);
+        check_shortcut(2);
+        focus_widget(nullptr);
+        outside_scroll.set_focus_parent(&root);
+        acul::release(bar);
+
+        focus_widget(&item);
+        check_shortcut(4);
+        focus_widget(&textbox);
+        check_shortcut(2);
+        textbox.add_event_flags(event_flags::key_input);
+        textbox.editing = true;
+        check_shortcut(0);
+        textbox.editing = false;
+        check_shortcut(2);
+        auto *floating = acul::alloc<auik::window>(9911, "", amal::rect{}, get_popup_window_flags(),
+                                                  widget_flags::visible);
+        textbox.set_focus_parent(floating);
+        check_shortcut(1);
+        focus_widget(nullptr);
+        textbox.set_focus_parent(&root);
+        acul::release(floating);
+
+        modal_queue modal(9912, widget_flags::visible);
+        textbox.set_focus_parent(&modal);
+        focus_widget(&textbox);
+        check_shortcut(0);
+        set_active_shortcut_context(0);
+        check_shortcut(0);
+        focus_widget(nullptr);
+        textbox.set_focus_parent(&root);
+        set_active_shortcut_context(outside.id());
+        focus_widget(&outside);
+        check_shortcut(2);
+        focus_widget(&root);
+        set_active_shortcut_context(9999);
+        check_shortcut(1);
+        set_active_shortcut_context(0);
+        check_shortcut(1);
+        focus_widget(nullptr);
+        ctx.io.shortcut_model_db = nullptr;
         ctx.id_map.clear();
         ctx.disposal_queue.discard();
     }

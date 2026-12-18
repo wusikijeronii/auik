@@ -129,6 +129,8 @@ namespace auik
             else remove_state_flags_inherit(widget_state_flags::visible);
             if (_parent && !visible()) set_position(AUIK_POS_UNDEFINED);
         }
+        virtual bool editing_text() const { return false; }
+
         inline widget *focus_parent() const { return _focus_parent; }
         inline void set_focus_parent(widget *parent) { _focus_parent = parent; }
         inline detail::rect_data &rect() { return _rect; }
@@ -398,6 +400,8 @@ namespace auik
         // controls whether a mouse press on this hit target replaces ctx.focus_id.
         // return false for technical targets that should preserve the current focus leaf.
         virtual bool accepts_focus_on_mouse_press(element_id) const { return true; }
+        // Local bindings take precedence. The fallback is the active widget ID or AUIK_TAG_GLOBAL.
+        virtual bool accepts_shortcut_context(u32) const { return true; }
         virtual bool accepts_event(struct event_flags type, const event_base &event) const
         {
             return type != event_flags::click || !static_cast<const click_event &>(event).context_request;

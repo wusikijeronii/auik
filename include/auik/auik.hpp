@@ -170,6 +170,7 @@ namespace auik
 
     // delayed host tasks used by animations, tooltips and other timed UI work.
     AUIK_EXPORT void cancel_all_delayed_tasks();
+    AUIK_EXPORT void cancel_delayed_task(u64 task_id);
     AUIK_EXPORT void cancel_delayed_tasks(u64 owner_id);
     AUIK_EXPORT void pause_delayed_tasks(f64 now);
     AUIK_EXPORT void resume_delayed_tasks(f64 now);
@@ -283,7 +284,7 @@ namespace auik
 
     inline bool is_dirty_clip_rect() { return detail::get_context().dirty_flags & dirty_flags::clip_rect; }
 
-    inline bool has_delayed_tasks() { return detail::get_context().dirty_flags & dirty_flags::delayed_tasks; }
+    inline bool has_delayed_tasks() { return !detail::get_context().delayed_tasks.empty(); }
 
     inline bool is_host_update_pending() { return detail::get_context().dirty_flags & dirty_flags::host_update; }
 
@@ -319,7 +320,10 @@ namespace auik
     // registers the shortcut model in the user-owned model database.
     AUIK_EXPORT bool setup_shortcut_model(model_db *db);
 
-    // global shortcuts are checked after the focused/hovered widget chain.
+    // A keyboard shortcut can fall back to this widget after local lookup. Zero clears the context.
+    AUIK_EXPORT void set_active_shortcut_context(u32 id);
+
+    // Global shortcuts are checked after the focus chain and the active context.
     template <class F> inline void register_shortcut(const shortcut &shortcut, F &&fn, u32 tag = 0u)
     {
         detail::register_shortcut_record(shortcut, AUIK_TAG_GLOBAL, tag,

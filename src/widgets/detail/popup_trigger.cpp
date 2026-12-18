@@ -383,6 +383,8 @@ namespace auik::detail
         draw_data_id *hit_ids[] = {&_bg_draw, &_icon_draw};
         invalidate_hit_rect_batch(hit_ids, 2);
         _hit_rect.clip_id = clip_id;
+        // A full redraw resets transient clips without running layout again.
+        if (_rotate_transient) _rotate_transient->set_clip_id(clip_id);
     }
 
     void popup_trigger::reset_draw_records()
@@ -471,9 +473,15 @@ namespace auik::detail
         }
     }
 
+    void popup_trigger::cancel_icon_animation()
+    {
+        if (_rotate_transient && _rotate_transient->is_animating())
+            _rotate_transient->animation().cancel(_update_target, _rotate_transient);
+    }
+
     void popup_trigger::start_icon_animation(bool opening)
     {
-        if (!_animated || !_rotate_transient || !detail::g_context || !_update_target) return;
+        if (!_animated || !_rotate_transient || !detail::g_context || !_update_target || !_update_target->visible()) return;
         _rotate_transient->configure(_update_target, _icon_texture, _icon_uv_rect, _icon_rect, _hit_rect.depth,
                                      _hit_rect.clip_id);
         if (!_rotate_transient->start(opening, _open_angle)) return;

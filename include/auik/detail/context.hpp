@@ -17,6 +17,7 @@
 #include "../pending_filter.hpp"
 #include "../viewport.hpp"
 #include "atlas.hpp"
+#include "delayed_task_queue.hpp"
 #include "events.hpp"
 #include "fwd.hpp"
 #include "gpu_context.hpp"
@@ -60,7 +61,6 @@ namespace auik
             hit_rect_draw = 0x40,
             hit_rect_update = 0x80,
             textures = 0x100,
-            delayed_tasks = 0x200,
             destroying = 0x400,
             fast_update = 0x1000,
             styles = 0x2000
@@ -144,14 +144,6 @@ namespace auik
             u32 char_repeat_count = 0;
         };
 
-        struct delayed_host_task
-        {
-            u64 id = 0;
-            u64 owner_id = 0;
-            f64 due_time = 0.0;
-            acul::unique_function<void()> fn = nullptr;
-        };
-
         struct widget_attach_bind
         {
             acul::unique_function<void(widget *)> on_attach = nullptr;
@@ -184,6 +176,7 @@ namespace auik
             style_selector_transition style_selector{};
             u32 active_id = 0;
             u32 focus_id = 0;
+            u32 active_shortcut_context = 0;
             gpu_context *gpu_ctx = nullptr;
             window_context *window_ctx = nullptr;
             sound_context *sound_ctx = nullptr;
@@ -204,9 +197,7 @@ namespace auik
             pending_filter *pending_filter = nullptr;
             dockspace_context *dockspace_context = nullptr;
             frame_cache frame_cache;
-            acul::vector<delayed_host_task> delayed_tasks;
-            u64 next_delayed_task_id = 1;
-            f64 delayed_tasks_pause_time = -1.0;
+            delayed_task_queue delayed_tasks;
             acul::vector<post_effect *> post_effects;
             bool raw_mouse_mode = false;
             struct

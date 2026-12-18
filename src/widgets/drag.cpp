@@ -428,14 +428,14 @@ namespace auik
             if (!has_drag_interaction_flag(_interaction_flags, drag_interaction_drag_active))
             {
                 set_drag_interaction_flag(_interaction_flags, drag_interaction_drag_active);
-                _drag_origin_value = static_cast<f64>(value());
+                _drag_origin_value = static_cast<f64>(clamp_value(value(), _drag_min, _drag_max));
                 _drag_delta_steps = 0.0;
                 _drag_value = _drag_origin_value;
             }
             _drag_delta_steps += static_cast<f64>(delta.x);
             const T next_value =
                 clamp_value(cast_relative_stepped_drag_value<T>(_drag_origin_value, _drag_delta_steps, _active_speed),
-                            _min_value, _max_value);
+                            _drag_min, _drag_max);
             _drag_value = static_cast<f64>(next_value);
             set_value_internal(next_value, false);
         }

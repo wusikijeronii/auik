@@ -103,8 +103,8 @@ namespace auik
             for (size_t i = 0; i < children.size(); ++i)
             {
                 auto *child = children[i];
-                if (!child) continue;
-                if (!child->visible()) continue;
+                // Inactive stack pages can be measured before they become visible.
+                if (!child || !child->logically_visible()) continue;
                 if (refresh_min_size) child->update_layout_min_size();
                 const child_layout_flags layout = i < layouts.size() ? layouts[i] : child_layout_flags::none;
                 const amal::vec2 req = child->required_size();
@@ -662,7 +662,7 @@ namespace auik
         for (size_t child_i = 0u; child_i < children.size(); ++child_i)
         {
             auto *child = children[child_i];
-            if (!child || !child->visible()) continue;
+            if (!child || !child->logically_visible()) continue;
             out |= child->update_style_invalidated();
             refresh_child_layout(child_i);
         }
@@ -1000,6 +1000,12 @@ namespace auik
     void draw_block::set_style_tag(u32 tag_id)
     {
         if (_style_tag_id == tag_id) return;
+        // State styles use the hit rectangle's tag. Preserve custom hit targets.
+        if (rect().id.tag_id == AUIK_TAG_DRAW_BLOCK || rect().id.tag_id == _style_tag_id)
+        {
+            set_rect_tag_id(tag_id);
+            _bg_rect.id = rect().id;
+        }
         _style_tag_id = tag_id;
         _style = {theme::STYLE_ID_INVALID, tag_id};
     }
@@ -1902,61 +1908,44 @@ namespace auik
         static_cast<widget_ref *>(child)->set_ref_active(active);
     }
 
-    void widget_stack::add_layer_child(widget *child, enum depth_zone layer)
+    void widget_stack::add_child(widget *child)
     {
         ACUL_ASSERT(child && "child is null");
         child->set_parent(this);
         child->set_focus_parent(parent() && id() == parent()->id() ? parent() : this);
         child->update_style_invalidated();
-        child->set_depth_zone(layer);
         _children.push_back(child);
-        if (layer == depth_zone::work && active_child() == child) set_child_ref_active(child, true);
+        if (is_active_child(child)) set_child_ref_active(child, true);
+        else child->remove_state_flags_inherit(widget_state_flags::visible);
         invalidate_layout_measure();
     }
 
-    void widget_stack::add_child(widget *child) { add_layer_child(child, depth_zone::work); }
-
-    void widget_stack::add_child_to_background(widget *child) { add_layer_child(child, depth_zone::background); }
-
-    void widget_stack::add_child_to_foreground(widget *child) { add_layer_child(child, depth_zone::foreground); }
-
     widget *widget_stack::active_child() const
     {
-        size_t work_index = 0u;
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child->depth_zone() != depth_zone::work) continue;
-            if (work_index == _active_index) return child;
-            ++work_index;
-        }
-        return nullptr;
+        return _children.empty() ? nullptr : _children[_active_index];
     }
 
     bool widget_stack::is_active_child(const widget *child) const { return child && active_child() == child; }
 
-    bool widget_stack::accepts_child_style_update(const widget *child) const
-    {
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            if (_children[i] != child) continue;
-            return child->depth_zone() != depth_zone::work || is_active_child(child);
-        }
-        return true;
-    }
+    bool widget_stack::accepts_child_style_update(const widget *child) const { return is_active_child(child); }
 
     void widget_stack::set_active_index(size_t index)
     {
-        size_t work_count = 0u;
-        for (size_t i = 0u; i < _children.size(); ++i)
+        if (index >= _children.size() || index == _active_index) return;
+        if (auto *previous = active_child())
         {
-            auto *child = _children[i];
-            if (child && child->depth_zone() == depth_zone::work) ++work_count;
+            // Fast layout reuses the draw streams and only visits the incoming child.
+            // Retire the outgoing subtree while its references and clips are still valid.
+            if (previous->clip_id() != 0xFFFFu)
+                previous->invalidate_draw_commands(draw_reason_flags::layout);
+            previous->remove_state_flags_inherit(widget_state_flags::visible);
+            set_child_ref_active(previous, false);
+            previous->reset_clip_rect_records();
         }
-        if (index >= work_count || index == _active_index) return;
-        set_child_ref_active(active_child(), false);
         _active_index = index;
-        set_child_ref_active(active_child(), true);
+        auto *current = active_child();
+        set_child_ref_active(current, true);
+        if (visible()) current->add_state_flags_inherit(widget_state_flags::visible);
         reset_clip_rect_records();
         detail::mark_layout_dirty();
         update_depth(depth_range());
@@ -1965,10 +1954,9 @@ namespace auik
 
     style_update_flags widget_stack::update_style()
     {
-        style_update_flags out = style_update_flags::none;
-        for (auto *child : _children)
-            if (child && child->visible()) out |= child->update_style_invalidated();
-        return out;
+        auto *child = active_child();
+        if (child && child->visible()) return child->update_style_invalidated();
+        return style_update_flags::none;
     }
 
     void widget_stack::update_layout_min_size_force()
@@ -1979,26 +1967,6 @@ namespace auik
             set_required_size(child->required_size());
         }
         else set_required_size({0.0f, 0.0f});
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || !child->visible()) continue;
-            if (child->depth_zone() == depth_zone::work) continue;
-            child->update_layout_min_size();
-        }
-    }
-
-    void widget_stack::update_layer_layout(enum depth_zone layer)
-    {
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || !child->visible()) continue;
-            if (child->depth_zone() != layer) continue;
-            child->set_position(position());
-            child->set_layout_size(size());
-            child->update_layout(true);
-        }
     }
 
     void widget_stack::update_layout(bool min_size_known)
@@ -2007,14 +1975,12 @@ namespace auik
         set_layout_size(resolve_layout_size_from_required());
         widget::update_layout(true);
         set_clip_id(content_clip_id());
-        update_layer_layout(depth_zone::background);
         if (auto *child = active_child())
         {
             child->set_position(position());
             child->set_layout_size(size());
             child->update_layout(true);
         }
-        update_layer_layout(depth_zone::foreground);
     }
 
     void widget_stack::translate(const amal::vec2 &delta)
@@ -2022,60 +1988,26 @@ namespace auik
         if (delta.x == 0.0f && delta.y == 0.0f) return;
         widget::translate(delta);
         if (auto *child = active_child()) child->translate(delta);
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child == active_child()) continue;
-            const auto zone = child->depth_zone();
-            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
-            child->translate(delta);
-        }
     }
 
     void widget_stack::reset_clip_rect_records()
     {
         widget::reset_clip_rect_records();
         if (auto *child = active_child()) child->reset_clip_rect_records();
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child == active_child()) continue;
-            const auto zone = child->depth_zone();
-            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
-            child->reset_clip_rect_records();
-        }
     }
 
     void widget_stack::rebuild_clip_rects()
     {
         set_clip_id(content_clip_id());
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || !child->visible()) continue;
-            if (child->depth_zone() == depth_zone::background) child->rebuild_clip_rects();
-        }
         if (auto *child = active_child()) child->rebuild_clip_rects();
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || !child->visible()) continue;
-            if (child->depth_zone() == depth_zone::foreground) child->rebuild_clip_rects();
-        }
     }
 
     void widget_stack::reset_draw_records()
     {
         widget::reset_draw_records();
-        if (auto *child = active_child()) child->reset_draw_records();
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child == active_child()) continue;
-            const auto zone = child->depth_zone();
-            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
-            child->reset_draw_records();
-        }
+        // A stream reset also invalidates cached hit IDs of inactive pages.
+        for (auto *child : _children)
+            if (child) child->reset_draw_records();
     }
 
     void widget_stack::invalidate_style()
@@ -2095,94 +2027,51 @@ namespace auik
 
     u32 widget_stack::depth_requirement() const
     {
-        u32 requirement = 1u;
-        auto add_layer = [&](enum depth_zone layer) {
-            for (size_t i = 0u; i < _children.size(); ++i)
-            {
-                auto *child = _children[i];
-                if (!child || child->depth_zone() != layer || !child->visible()) continue;
-                if (layer == depth_zone::work && child != active_child()) continue;
-                requirement += amal::max(child->depth_requirement(), 1u);
-            }
-        };
-        add_layer(depth_zone::background);
-        add_layer(depth_zone::work);
-        add_layer(depth_zone::foreground);
-        return requirement;
+        auto *child = active_child();
+        return child && child->visible() ? 1u + amal::max(child->depth_requirement(), 1u) : 1u;
     }
 
     void widget_stack::update_depth(const amal::vec2 &depth_range)
     {
         widget::update_depth(depth_range);
-        detail::depth_cursor cursor(this->depth_range(), depth_requirement());
+        auto *child = active_child();
+        if (!child || !child->visible()) return;
+        const u32 count = amal::max(child->depth_requirement(), 1u);
+        detail::depth_cursor cursor(this->depth_range(), count + 1u);
         cursor.next(1u);
-        auto update_layer = [&](enum depth_zone layer) {
-            for (size_t i = 0u; i < _children.size(); ++i)
-            {
-                auto *child = _children[i];
-                if (!child || !child->visible()) continue;
-                if (child->depth_zone() != layer) continue;
-                if (layer == depth_zone::work && child != active_child()) continue;
-                child->update_depth(cursor.next(amal::max(child->depth_requirement(), 1u)));
-            }
-        };
-        update_layer(depth_zone::background);
-        update_layer(depth_zone::work);
-        update_layer(depth_zone::foreground);
+        child->update_depth(cursor.next(count));
     }
 
     void widget_stack::back_hit_depth()
     {
         widget::back_hit_depth();
         if (auto *child = active_child()) child->back_hit_depth();
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child == active_child()) continue;
-            const auto zone = child->depth_zone();
-            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
-            child->back_hit_depth();
-        }
     }
 
     void widget_stack::restore_hit_depth()
     {
         widget::restore_hit_depth();
         if (auto *child = active_child()) child->restore_hit_depth();
-        for (size_t i = 0u; i < _children.size(); ++i)
-        {
-            auto *child = _children[i];
-            if (!child || child == active_child()) continue;
-            const auto zone = child->depth_zone();
-            if (zone != depth_zone::background && zone != depth_zone::foreground) continue;
-            child->restore_hit_depth();
-        }
     }
 
     void widget_stack::draw(draw_ctx &ctx)
     {
         if (!visible() && !(ctx.reason & draw_reason_flags::invalidate)) return;
-        const auto content_clip = detail::child_culling_rect(*this, ctx);
-        auto draw_layer = [&](enum depth_zone layer) {
-            for (size_t i = 0u; i < _children.size(); ++i)
-            {
-                auto *child = _children[i];
-                if (!child || (!child->visible() && !(ctx.reason & draw_reason_flags::invalidate))) continue;
-                if (child->depth_zone() != layer) continue;
-                if (layer == depth_zone::work && child != active_child()) continue;
-                detail::draw_child_in_clip(child, ctx, content_clip);
-            }
-        };
-        draw_layer(depth_zone::background);
-        if (auto *child = active_child()) detail::draw_child_in_clip(child, ctx, content_clip);
-        draw_layer(depth_zone::foreground);
+        if (auto *child = active_child())
+            detail::draw_child_in_clip(child, ctx, detail::child_culling_rect(*this, ctx));
     }
 
     void widget_stack::on_attach()
     {
         widget::on_attach();
+        auto *active = active_child();
         for (auto *child : _children)
-            if (child && (child->widget_flags & widget_flags::attachable)) child->on_attach();
+        {
+            if (!child || !(child->widget_flags & widget_flags::attachable)) continue;
+            child->on_attach();
+            if (child != active)
+                child->remove_state_flags_inherit(widget_state_flags::visible);
+        }
     }
 
     void widget_stack::on_detach()
@@ -2196,8 +2085,15 @@ namespace auik
     {
         widget::add_state_flags_inherit(flags);
         if ((flags & widget_state_flags::visible) && !visible()) flags &= ~widget_state_flags::visible;
+        auto *active = active_child();
         for (auto *child : _children)
-            if (child) child->add_state_flags_inherit(flags);
+        {
+            if (!child) continue;
+            auto inherited = flags;
+            if (child != active)
+                inherited &= ~widget_state_flags::visible;
+            child->add_state_flags_inherit(inherited);
+        }
     }
 
     void widget_stack::remove_state_flags_inherit(widget_state_flags flags)
@@ -2998,99 +2894,39 @@ namespace auik
             return widget;
         }
 
-        struct stack_child_data
-        {
-            widget *block = nullptr;
-            depth_zone layer = depth_zone::work;
-        };
-
-        acul::vector<stack_child_data> collect_stack_children(const widget_stack &stack)
-        {
-            acul::vector<stack_child_data> out;
-            const auto &children = stack.children();
-            for (size_t child_i = 0u; child_i < children.size(); ++child_i)
-            {
-                auto *child = children[child_i];
-                if (!child || !(child->widget_flags & widget_flags::cache_snapshot)) continue;
-                out.push_back({child, child->depth_zone()});
-            }
-            return out;
-        }
-
         void write_widget_stack(acul::bin_stream &stream, umbf::block *block)
         {
             auto *widget = static_cast<widget_stack *>(block);
             detail::write_widget_common_data(stream, *widget);
-            stream.write(static_cast<u32>(widget->active_index()));
-
-            auto children = collect_stack_children(*widget);
-            stream.write(static_cast<u32>(children.size()));
-
-            acul::vector<class widget *> blocks;
-            blocks.reserve(children.size());
-            for (const auto &child : children)
+            acul::vector<class widget *> pages;
+            pages.reserve(widget->child_count());
+            u32 active_index = 0;
+            for (auto *child : widget->children())
             {
-                stream.write(static_cast<u32>(child.layer));
-                blocks.push_back(child.block);
+                if (!(child->widget_flags & widget_flags::cache_snapshot)) continue;
+                if (widget->is_active_child(child)) active_index = static_cast<u32>(pages.size());
+                pages.push_back(child);
             }
-            stream.write(blocks);
+            stream.write(active_index).write(pages);
         }
 
         umbf::block *read_widget_stack(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
-            u32 active_index = 0u;
-            u32 child_count = 0u;
-            stream.read(active_index).read(child_count);
-
-            acul::vector<depth_zone> layers;
-            layers.reserve(child_count);
-            for (u32 child_i = 0u; child_i < child_count; ++child_i)
-            {
-                u32 layer = static_cast<u32>(depth_zone::work);
-                stream.read(layer);
-                layers.push_back(static_cast<depth_zone>(layer));
-            }
-
-            acul::vector<class widget *> children;
-            stream.read(children);
-
-            if (children.size() != layers.size())
-            {
-                for (auto *child : children)
-                    if (child) acul::release(child);
-                throw acul::runtime_error("invalid widget stack child count");
-            }
+            u32 active_index = 0;
+            acul::vector<class widget *> pages;
+            stream.read(active_index).read(pages);
 
             auto *widget = acul::alloc<widget_stack>(widget_flags(common.widget_flags));
             detail::apply_widget_common_data(widget, common);
-            size_t restored_active_index = 0u;
-            bool active_child_restored = false;
-            for (u32 child_i = 0u; child_i < child_count; ++child_i)
+            size_t restored_index = 0;
+            for (size_t i = 0; i < pages.size(); ++i)
             {
-                auto *child = children[child_i];
-                if (!child) continue;
-                const size_t restored_index = widget->child_count();
-                switch (child_i < layers.size() ? layers[child_i] : depth_zone::work)
-                {
-                    case depth_zone::background:
-                        widget->add_child_to_background(child);
-                        break;
-                    case depth_zone::foreground:
-                        widget->add_child_to_foreground(child);
-                        break;
-                    case depth_zone::work:
-                    default:
-                        widget->add_child(child);
-                        break;
-                }
-                if (child_i == active_index)
-                {
-                    restored_active_index = restored_index;
-                    active_child_restored = true;
-                }
+                if (!pages[i]) continue;
+                if (i == active_index) restored_index = widget->child_count();
+                widget->add_child(pages[i]);
             }
-            widget->set_active_index(active_child_restored ? restored_active_index : 0u);
+            widget->set_active_index(restored_index);
             return widget;
         }
 
