@@ -1,5 +1,6 @@
 #pragma once
 
+#include <auik/drag_drop.hpp>
 #include "../detail/text_edit.hpp"
 #include "detail/scrollbar.hpp"
 #include "text.hpp"
@@ -145,6 +146,8 @@ namespace auik
         }
 
         AUIK_EXPORT detail::text_edit_string make_text_edit_string();
+        void insert_transfer_text(const acul::string &text);
+        AUIK_EXPORT virtual void drop_text(const acul::string &text);
         AUIK_EXPORT int cursor_from_point(const amal::vec2 &point) const;
         AUIK_EXPORT amal::vec2 cursor_screen_pos(int cursor) const;
         AUIK_EXPORT int cursor_from_line_x(u32 line_index, f32 x) const;
@@ -179,9 +182,17 @@ namespace auik
         AUIK_EXPORT void select_text_range(int start, int end);
         AUIK_EXPORT void select_word_at_point(const amal::vec2 &point);
         AUIK_EXPORT void select_line_at_point(const amal::vec2 &point);
-        AUIK_EXPORT void copy_selection_to_clipboard();
+        AUIK_EXPORT bool copy_selection_to_clipboard();
         AUIK_EXPORT void cut_selection_to_clipboard();
         AUIK_EXPORT void paste_clipboard_at_cursor();
+        AUIK_EXPORT u64 preferred_drop_type(acul::span<const u64> types) const override;
+        AUIK_EXPORT void on_drop(element_id drag_id, element_id drop_id) override;
+        bool accepts_event(struct event_flags type, const event_base &event) const override
+        {
+            if (type == event_flags::drop)
+                return static_cast<const drop_event &>(event).drag_id == AUIK_DROP_ID_EXTERNAL;
+            return widget::accepts_event(type, event);
+        }
         AUIK_EXPORT void delete_selection();
         AUIK_EXPORT bool move_selection_to_cursor(int drop_cursor, bool copy);
         AUIK_EXPORT void end_selection_drag(bool commit);
@@ -250,7 +261,8 @@ namespace auik
     };
 
     inline textbox *make_textbox(u32 id, const acul::string &value, const acul::string &placeholder = {},
-                                 struct text_flags text_flags = text_flags::none, amal::vec2 inline_size = AUIK_SIZE_INHERIT)
+                                 struct text_flags text_flags = text_flags::none,
+                                 amal::vec2 inline_size = AUIK_SIZE_INHERIT)
     {
         return acul::alloc<textbox>(id, value, inline_size,
                                     widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot |
@@ -258,8 +270,8 @@ namespace auik
                                     AUIK_STYLE_TAG_TEXTBOX, text_flags, placeholder);
     }
 
-    inline textbox *make_textbox(u32 id, const acul::string &value, f32 width, struct text_flags text_flags = text_flags::none,
-                                 const acul::string &placeholder = {})
+    inline textbox *make_textbox(u32 id, const acul::string &value, f32 width,
+                                 struct text_flags text_flags = text_flags::none, const acul::string &placeholder = {})
     {
         return make_textbox(id, value, placeholder, text_flags, {width, AUIK_SIZE_Y_INHERIT});
     }

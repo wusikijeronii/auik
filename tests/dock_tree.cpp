@@ -3,6 +3,7 @@
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/pipelines.hpp>
+#include <auik/drag_drop.hpp>
 #include <auik/widgets/detail/dock_tree.hpp>
 #include <auik/widgets/dock_layout.hpp>
 #include <auik/widgets/dockspace.hpp>
@@ -1076,6 +1077,7 @@ void test_dock_tree()
             {
                 if (type != auik::event_flags::drop) return widget::accepts_event(type, event);
                 const auto &drop = static_cast<const auik::drop_event &>(event);
+                if (drop.drag_id == auik::AUIK_DROP_ID_EXTERNAL) return accept;
                 ACUL_ASSERT(drop.drag_id.widget_id == 8102 && drop.drop_id.widget_id == id());
                 return accept;
             }
@@ -1127,6 +1129,24 @@ void test_dock_tree()
         ACUL_ASSERT(gesture() == source.id() && drops == 12);
         label.forward_to_parent &= ~auik::event_flags::drop;
         ACUL_ASSERT(gesture() == source.id() && drops == 12);
+        label.rect().bounds = target.bounds();
+        window.external_offer = {42};
+        ctx.hover_id = label.rect().id;
+        ctx.io.mouse_pos = {0.f, 0.f};
+        auto filter = [](acul::span<const u64> types) { return types.front(); };
+        label.bind().on_drop([&](auik::drop_event &) { drops += 10; }, filter);
+        target.bind().on_drop([&](auik::drop_event &) {
+            ACUL_ASSERT(auik::external_drop().type == 42);
+            ++drops;
+        }, filter);
+        ACUL_ASSERT(!auik::route_external_drop({}));
+        label.forward_to_parent |= auik::event_flags::drop;
+        ACUL_ASSERT(auik::route_external_drop({}) == 42 && drops == 12);
+        ACUL_ASSERT(!auik::route_external_drop({41, {}}));
+        ACUL_ASSERT(auik::route_external_drop({42, {}}) == 42 && drops == 13);
+        ACUL_ASSERT(!auik::external_drop().type);
+        label.accept = true;
+        ACUL_ASSERT(auik::route_external_drop({42, {}}) == 42 && drops == 23);
         target.bind().on_scroll([](auik::scroll_event &) {});
         ACUL_ASSERT(auik::resolve_event_target(&label, auik::scroll_event{}) == &target);
         label.forward_to_parent &= ~auik::event_flags::scroll;

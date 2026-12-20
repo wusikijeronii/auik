@@ -3,6 +3,7 @@
 #include <acul/enum.hpp>
 #include <acul/pair.hpp>
 #include <acul/scalars.hpp>
+#include <acul/span.hpp>
 #include <acul/type_traits.hpp>
 #include <amal/rect.hpp>
 #include <auik/symbol_export.h>
@@ -66,8 +67,14 @@ namespace auik::detail
     using PFN_get_window_handle = void *(*)(struct window_context *);
     using PFN_set_window_cursor = void (*)(cursor, struct window_context *);
     using PFN_set_unbounded_mouse_drag = amal::vec2 (*)(bool, struct window_context *);
-    using PFN_get_clipboard_string = acul::string (*)(struct window_context *);
-    using PFN_set_clipboard_string = void (*)(struct window_context *, const acul::string &);
+    struct transfer_data
+    {
+        u64 type;
+        acul::span<const char> bytes;
+    };
+    using PFN_clipboard_offer = acul::vector<u64> (*)(window_context *);
+    using PFN_read_clipboard = bool (*)(window_context *, u64, acul::string &);
+    using PFN_write_clipboard = bool (*)(window_context *, acul::span<const transfer_data>);
     using PFN_destroy_window_backend = void (*)(struct window_context *);
     using PFN_update_window_time = void (*)(struct window_context *);
     using PFN_window_new_frame = void (*)(struct window_context *);
@@ -82,8 +89,12 @@ namespace auik::detail
         PFN_get_window_handle get_window_handle = nullptr;
         PFN_set_window_cursor set_cursor = nullptr;
         PFN_set_unbounded_mouse_drag set_unbounded_mouse_drag = nullptr;
-        PFN_get_clipboard_string get_clipboard_string = nullptr;
-        PFN_set_clipboard_string set_clipboard_string = nullptr;
+        PFN_clipboard_offer clipboard_offer = nullptr;
+        PFN_read_clipboard read_clipboard = nullptr;
+        PFN_write_clipboard write_clipboard = nullptr;
+        u64 text_type = 0;
+        acul::vector<u64> external_offer;
+        transfer_data external_drop{};
         PFN_construct_window_backend construct_backend = nullptr;
         PFN_destroy_window_backend destroy_backend = nullptr;
         PFN_update_window_time update_time = nullptr;
@@ -129,13 +140,16 @@ namespace auik::detail
     inline acul::string get_clipboard_string(window_context *window_ctx)
     {
         ACUL_ASSERT(window_ctx && "auik window context is not initialized");
-        return window_ctx->get_clipboard_string ? window_ctx->get_clipboard_string(window_ctx) : acul::string();
+        acul::string bytes;
+        if (window_ctx->read_clipboard) window_ctx->read_clipboard(window_ctx, window_ctx->text_type, bytes);
+        return bytes;
     }
 
-    inline void set_clipboard_string(window_context *window_ctx, const acul::string &text)
+    inline bool set_clipboard_string(window_context *window_ctx, const acul::string &text)
     {
         ACUL_ASSERT(window_ctx && "auik window context is not initialized");
-        if (window_ctx->set_clipboard_string) window_ctx->set_clipboard_string(window_ctx, text);
+        transfer_data item{window_ctx->text_type, {text.data(), text.size()}};
+        return window_ctx->write_clipboard && window_ctx->write_clipboard(window_ctx, {&item, 1});
     }
 
     inline void construct_window_backend(window_context *window_ctx) { window_ctx->construct_backend(window_ctx); }

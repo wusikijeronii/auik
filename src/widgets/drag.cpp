@@ -501,7 +501,7 @@ namespace auik
         bool draggable<T>::commit_text_value()
         {
             T parsed{};
-            if (!parse_text_value(parsed)) return false;
+            if (!parse_text_value(textbox::value(), parsed)) return false;
             set_value_internal(parsed, true);
             return true;
         }
@@ -525,9 +525,24 @@ namespace auik
         }
 
         template <typename T>
-        bool draggable<T>::parse_text_value(T &out) const
+        void draggable<T>::drop_text(const acul::string &text)
         {
-            const acul::string text = acul::trim(textbox::value());
+            if (editing_text())
+            {
+                _pending_text_commit = true;
+                textbox::drop_text(text);
+                return;
+            }
+            T parsed{};
+            if (!parse_text_value(text, parsed)) return;
+            _pending_text_commit = false;
+            set_value_internal(parsed, true);
+        }
+
+        template <typename T>
+        bool draggable<T>::parse_text_value(const acul::string &input, T &out) const
+        {
+            const acul::string text = acul::trim(input);
             if (text.empty()) return false;
 
             f64 parsed = 0.0;

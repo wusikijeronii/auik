@@ -1,4 +1,5 @@
 #include <auik/auik.hpp>
+#include <auik/drag_drop.hpp>
 #include <auik/widgets/drag.hpp>
 
 namespace
@@ -6,6 +7,8 @@ namespace
     template <typename T>
     struct formatting_drag : auik::detail::draggable<T>
     {
+        using auik::textbox::select_text_range;
+
         formatting_drag()
             : auik::detail::draggable<T>(9800, AUIK_TAG_DRAG_FLOAT, T(0), T(-1000), T(1000), 1.0f, {},
                                          auik::widget_flags::visible)
@@ -18,8 +21,7 @@ namespace
         }
         bool parse(const char *text, T &value)
         {
-            this->textbox::set_value(text);
-            return this->parse_text_value(value);
+            return this->parse_text_value(text, value);
         }
     };
 
@@ -87,6 +89,41 @@ void test_drag_precision()
         ACUL_ASSERT(!drag.parse("10 mm", value));
         ACUL_ASSERT(!drag.parse("(10*2", value));
         ACUL_ASSERT(!drag.parse("10*2 mm", value));
+        window.text_type = 1;
+        const u64 offer[] = {2, window.text_type};
+        auto drop = [&](const acul::string &text) {
+            window.external_drop = {window.text_type, {text.data(), text.size()}};
+            drag.dispatch_drop(auik::AUIK_DROP_ID_EXTERNAL, {});
+            window.external_drop = {};
+        };
+        auik::widget &target = drag;
+        ACUL_ASSERT(target.preferred_drop_type({offer, 2}) == window.text_type);
+        drag.set_drag_limits(0, 1);
+        drop(" 10 * 2 ");
+        ACUL_ASSERT(drag.value() == 20);
+        drop("3 / 0");
+        ACUL_ASSERT(drag.value() == 20);
+        drop("2000");
+        ACUL_ASSERT(drag.value() == 1000);
+        drag.set_read_only();
+        ACUL_ASSERT(!target.preferred_drop_type({offer, 2}));
+        drop("4");
+        ACUL_ASSERT(drag.value() == 1000);
+        drag.set_mutable();
+        ctx.focus_id = drag.id();
+        drag.on_focus(true);
+        drag.on_click(auik::mouse_key::left, auik::key_press_state::release, 1);
+        drop("1234");
+        ACUL_ASSERT(drag.textbox::value() == "1234" && drag.value() == 1000);
+        drag.select_text_range(1, 3);
+        drop("5");
+        ACUL_ASSERT(drag.textbox::value() == "154" && drag.value() == 1000);
+        ctx.io.mouse_pos = {-1.f, 0.f};
+        drop("-");
+        ACUL_ASSERT(drag.textbox::value() == "-154");
+        drag.on_focus(false);
+        ctx.focus_id = 0;
+        ACUL_ASSERT(drag.value() == -154);
     }
     ctx.io.shortcut_model_db = nullptr;
     auik::detail::g_context = nullptr;

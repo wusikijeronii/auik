@@ -56,7 +56,8 @@ namespace auik
             AUIK_EXPORT void step_value(f64 delta);
             AUIK_EXPORT acul::string format_value(T value) const;
             AUIK_EXPORT void sync_text_presentation_from_value();
-            AUIK_EXPORT bool parse_text_value(T &out) const;
+            AUIK_EXPORT void drop_text(const acul::string &text) override;
+            AUIK_EXPORT bool parse_text_value(const acul::string &input, T &out) const;
             AUIK_EXPORT bool should_draw_caret() const override;
             AUIK_EXPORT bool assign_value(T value, bool manual_change);
             AUIK_EXPORT void set_value_internal(T value, bool manual_change, bool sync_model = true);

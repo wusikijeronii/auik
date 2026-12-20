@@ -18,6 +18,7 @@ namespace
             _content_pos = {10.f, 10.f};
             _content_size = {100.f, 30.f};
         }
+        using textbox::cut_selection_to_clipboard;
         u16 content_id() const { return _content_clip_id; }
         void move_content(float x) { _content_pos.x = x; }
     };
@@ -26,6 +27,9 @@ namespace
 void test_textbox_clip()
 {
     auik::detail::context ctx{};
+    auik::detail::window_context window{};
+    window.text_type = 1;
+    ctx.window_ctx = &window;
     auik::viewport viewport{};
     ctx.main_viewport = &viewport;
     auik::detail::gpu_context gpu{};
@@ -45,6 +49,41 @@ void test_textbox_clip()
     };
     gpu.update_clip_rect = [](auto *, u16 id, const amal::vec4 &r) { clips.at(id) = r; };
     gpu.get_clip_rect = [](auto *, u16 id) { return &clips.at(id); };
+    {
+        auto drop = [&](auik::textbox &field, const acul::string &text) {
+            window.external_drop = {window.text_type, {text.data(), text.size()}};
+            field.dispatch_drop(auik::AUIK_DROP_ID_EXTERNAL, {});
+            window.external_drop = {};
+        };
+        field single;
+        ctx.io.mouse_pos = {-1.f, 0.f};
+        drop(single, "path");
+        ACUL_ASSERT(single.value() == "path");
+        drop(single, "/");
+        ACUL_ASSERT(single.value() == "/path");
+        single.select_all();
+        drop(single, "other");
+        ACUL_ASSERT(single.value() == "other");
+        single.select_all();
+        single.cut_selection_to_clipboard();
+        ACUL_ASSERT(single.value() == "other");
+        window.write_clipboard = [](auto *, acul::span<const auik::detail::transfer_data>) { return false; };
+        single.cut_selection_to_clipboard();
+        ACUL_ASSERT(single.value() == "other");
+        window.write_clipboard = [](auto *ctx, acul::span<const auik::detail::transfer_data> items) {
+            return items.size() == 1 && items[0].type == ctx->text_type && items[0].bytes.size() == 5;
+        };
+        single.cut_selection_to_clipboard();
+        ACUL_ASSERT(single.value().empty());
+        window.write_clipboard = nullptr;
+        auik::multiline_textbox multi(9002, "line", {100.f, 60.f}, false, auik::widget_flags::visible);
+        drop(multi, "first\n");
+        ACUL_ASSERT(multi.value() == "first\nline");
+        multi.select_all();
+        drop(multi, "prefix ");
+        ACUL_ASSERT(multi.value() == "prefix first\nline");
+        ctx.focus_id = 0;
+    }
     {
         parent parent;
         field field;

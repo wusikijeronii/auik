@@ -3,6 +3,7 @@
 #include <acul/enum.hpp>
 #include <acul/functional/unique_function.hpp>
 #include <acul/memory/shared_ptr.hpp>
+#include <acul/span.hpp>
 #include <acul/string/string.hpp>
 #include <acul/type_traits.hpp>
 #include <acul/utility.hpp>
@@ -453,6 +454,8 @@ namespace auik
         virtual void on_hover(hover_state state) {}
         virtual void on_click(mouse_key key, key_press_state state, u32 click_count) {}
         virtual void on_drag(const amal::vec2 &delta, key_press_state state) {}
+        // Zero declines an external offer and lets the parent choose.
+        virtual u64 preferred_drop_type(acul::span<const u64> types) const;
         virtual void on_drop(element_id drag_id, element_id drop_id) {}
         virtual void on_key(key key, key_press_state state, key_mode mods) {}
         virtual void on_char_input(u32 char_code, u32 count) {}
@@ -629,9 +632,12 @@ namespace auik
             return *this;
         }
 
-        user_bind &on_drop(acul::unique_function<void(drop_event &)> fn)
+        using drop_filter = u64 (*)(acul::span<const u64>);
+
+        user_bind &on_drop(acul::unique_function<void(drop_event &)> fn, drop_filter filter = nullptr)
         {
             on_drop_fn = acul::move(fn);
+            preferred_drop_type_fn = filter;
             if (_owner && on_drop_fn) _owner->add_event_flags(event_flags::drop);
             return *this;
         }
@@ -680,6 +686,7 @@ namespace auik
         acul::unique_function<void(drag_event &)> on_drag_fn = nullptr;
         acul::unique_function<bool(element_id)> on_drag_cancel_fn = nullptr;
         acul::unique_function<void(drop_event &)> on_drop_fn = nullptr;
+        drop_filter preferred_drop_type_fn = nullptr;
         acul::unique_function<void(scroll_event &)> on_scroll_fn = nullptr;
         acul::unique_function<void(focus_event &)> on_focus_fn = nullptr;
         acul::unique_function<void(key_event &)> on_key_fn = nullptr;
@@ -727,6 +734,11 @@ namespace auik
         return value;
     }
 
+    inline u64 widget::preferred_drop_type(acul::span<const u64> types) const
+    {
+        return _user_bind && _user_bind->preferred_drop_type_fn ? _user_bind->preferred_drop_type_fn(types) : 0;
+    }
+
     inline widget::user_bind &widget::bind()
     {
         if (!_user_bind) _user_bind = acul::alloc<struct user_bind>(this);
@@ -759,14 +771,21 @@ namespace auik
         on_hover(state);
     }
 
-    template <typename Event> widget *resolve_event_target(widget *target, const Event &event)
+    template <typename Event, typename Filter>
+    widget *resolve_event_target(widget *target, const Event &event, Filter filter)
     {
         for (; target; target = target->parent())
         {
-            if (target->has_event_handler(Event::type) && target->accepts_event(Event::type, event)) return target;
+            if (target->has_event_handler(Event::type) && target->accepts_event(Event::type, event) && filter(target))
+                return target;
             if (!(target->forward_to_parent & Event::type)) break;
         }
         return nullptr;
+    }
+
+    template <typename Event> widget *resolve_event_target(widget *target, const Event &event)
+    {
+        return resolve_event_target(target, event, [](widget *) { return true; });
     }
 
     inline click_event make_click_event(mouse_key key, key_press_state state, u32 click_count)

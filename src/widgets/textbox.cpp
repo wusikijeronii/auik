@@ -2,6 +2,7 @@
 #include <acul/utility.hpp>
 #include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
+#include <auik/drag_drop.hpp>
 #include <auik/pipelines.hpp>
 #include <auik/widgets/textbox.hpp>
 #include "../core/session_stream_utils.hpp"
@@ -28,7 +29,7 @@ namespace auik
     static event_flags resolve_textbox_event_flags()
     {
         return event_flags::hover | event_flags::click | event_flags::drag | event_flags::focus |
-               event_flags::key_input | event_flags::char_input;
+               event_flags::key_input | event_flags::char_input | event_flags::drop;
     }
 
     static acul::string make_password_presentation(const acul::string &value)
@@ -715,19 +716,25 @@ namespace auik
 
         const bool transient = ctx.reason & draw_reason_flags::transient;
         const auto &style = get_theme()->get_style(_style.id);
-        bool show_drag_icon = transient && (_edit->flags & AUIK_TEXTBOX_SELECTION_DRAG_ACTIVE_BIT);
+        const auto &ui = detail::get_context();
+        const bool external =
+            transient && ui.hover_id.widget_id == id() && !external_offer().empty() &&
+            !detail::is_scrollbar_tag(ui.hover_id.tag_id) &&
+            (accepts_newline() || (ui.focus_id == id() && editing_text() && !_edit_state.has_selection())) &&
+            preferred_drop_type(external_offer());
+        bool show_drag_icon = external || (transient && (_edit->flags & AUIK_TEXTBOX_SELECTION_DRAG_ACTIVE_BIT));
         const auto &drag_icon_style = get_theme()->get_style(_edit->drag_icon_style.id);
         amal::vec2 icon_pos = _content_pos;
         f32 icon_line_h = style.text_size();
         if (show_drag_icon)
         {
-            const auto &cursor = _edit_state.primary_cursor();
-            const int start = cursor.select_start < cursor.select_end ? cursor.select_start : cursor.select_end;
-            const int end = cursor.select_start < cursor.select_end ? cursor.select_end : cursor.select_start;
             const int drop_cursor = cursor_from_point(get_mouse_pos());
-            show_drag_icon = drop_cursor != start && drop_cursor != end;
-            const amal::vec2 drop_pos = cursor_screen_pos(drop_cursor);
-            icon_pos = drop_pos;
+            if (!external)
+            {
+                const auto &cursor = _edit_state.primary_cursor();
+                show_drag_icon = drop_cursor != cursor.select_start && drop_cursor != cursor.select_end;
+            }
+            icon_pos = cursor_screen_pos(drop_cursor);
         }
         draw_text_drag_icon(ctx, _edit->selection_drag_dots, icon_pos, icon_line_h,
                             (selection_z + _text.z_order()) * 0.5f, text_content_clip_id(), drag_icon_style,
@@ -771,6 +778,15 @@ namespace auik
     void textbox::on_hover(hover_state state)
     {
         auto &ctx = detail::get_context();
+        if (accepts_newline() && ctx.focus_id != id())
+        {
+            if (state == hover_state::leave)
+            {
+                if (erase_widget_from_transient_cache(this))
+                    redraw_external(_bg.render_id != AUIK_INVALID_DRAW_DATA_ID, draw_reason_flags::external);
+            }
+            else if (preferred_drop_type(external_offer())) push_widget_to_transient_cache(this);
+        }
         const bool scrollbar_hover = state != hover_state::leave && detail::is_scrollbar_tag(ctx.hover_id.tag_id);
         detail::set_window_cursor(state == hover_state::leave || scrollbar_hover ? detail::cursor::arrow
                                                                                  : detail::cursor::ibeam,
@@ -989,30 +1005,29 @@ namespace auik
         add_render_command<detail::key_event_traits>(this, [this]() { apply_render_update(false); });
     }
 
-    void textbox::copy_selection_to_clipboard()
+    bool textbox::copy_selection_to_clipboard()
     {
-        if (is_password()) return;
-        if (_edit_state.cursors.empty()) return;
+        if (is_password()) return false;
+        if (_edit_state.cursors.empty()) return false;
         const auto &cursor = _edit_state.primary_cursor();
-        if (!cursor.has_selection()) return;
+        if (!cursor.has_selection()) return false;
 
         int start = cursor.select_start < cursor.select_end ? cursor.select_start : cursor.select_end;
         int end = cursor.select_start < cursor.select_end ? cursor.select_end : cursor.select_start;
         const auto &text = value();
         start = amal::clamp(start, 0, static_cast<int>(text.size()));
         end = amal::clamp(end, 0, static_cast<int>(text.size()));
-        if (end <= start) return;
+        if (end <= start) return false;
 
-        detail::set_clipboard_string(detail::get_context().window_ctx,
-                                     text.substr(static_cast<size_t>(start), static_cast<size_t>(end - start)));
+        return detail::set_clipboard_string(detail::get_context().window_ctx,
+                                            text.substr(static_cast<size_t>(start), static_cast<size_t>(end - start)));
     }
 
     void textbox::cut_selection_to_clipboard()
     {
         if (is_password()) return;
         if (read_only()) return;
-        copy_selection_to_clipboard();
-        delete_selection();
+        if (copy_selection_to_clipboard()) delete_selection();
     }
 
     void textbox::delete_selection()
@@ -1047,8 +1062,39 @@ namespace auik
     void textbox::paste_clipboard_at_cursor()
     {
         if (read_only()) return;
-        acul::string clip = detail::filter_text_input(detail::get_clipboard_string(detail::get_context().window_ctx),
-                                                      text_flags, accepts_newline());
+        insert_transfer_text(detail::get_clipboard_string(detail::get_context().window_ctx));
+    }
+
+    u64 textbox::preferred_drop_type(acul::span<const u64> types) const
+    {
+        if (disabled() || read_only()) return 0;
+        const auto text = detail::get_context().window_ctx->text_type;
+        for (auto type : types)
+            if (type == text) return type;
+        return 0;
+    }
+
+    void textbox::on_drop(element_id drag_id, element_id)
+    {
+        if (drag_id != AUIK_DROP_ID_EXTERNAL || disabled() || read_only()) return;
+        auto *window = detail::get_context().window_ctx;
+        auto data = external_drop();
+        if (data.type != window->text_type || data.bytes.empty()) return;
+        drop_text(acul::string(data.bytes.data(), data.bytes.size()));
+    }
+
+    void textbox::drop_text(const acul::string &text)
+    {
+        const bool replace_value = !accepts_newline() && detail::get_context().focus_id != id();
+        focus_widget(this);
+        if (replace_value) select_text_range(0, static_cast<int>(value().size()));
+        else if (accepts_newline() || !_edit_state.has_selection()) collapse_cursor_at_point(get_mouse_pos());
+        insert_transfer_text(text);
+    }
+
+    void textbox::insert_transfer_text(const acul::string &text)
+    {
+        acul::string clip = detail::filter_text_input(text, text_flags, accepts_newline());
         if (clip.empty()) return;
 
         auto edit_string = make_text_edit_string();
