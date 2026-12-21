@@ -13,7 +13,7 @@ namespace auik
 {
     struct textbox_edit_data;
 
-    class textbox : public widget, public umbf::block
+    class AUIK_CLASS_EXPORT textbox : public widget, public umbf::block
     {
     public:
         struct text_flags text_flags = text_flags::none;
@@ -145,46 +145,46 @@ namespace auik
             schedule_caret_blink();
         }
 
-        AUIK_EXPORT detail::text_edit_string make_text_edit_string();
-        void insert_transfer_text(const acul::string &text);
+        AUIK_NO_EXPORT detail::text_edit_string make_text_edit_string();
+        AUIK_NO_EXPORT void insert_transfer_text(const acul::string &text);
         AUIK_EXPORT virtual void drop_text(const acul::string &text);
-        AUIK_EXPORT int cursor_from_point(const amal::vec2 &point) const;
-        AUIK_EXPORT amal::vec2 cursor_screen_pos(int cursor) const;
-        AUIK_EXPORT int cursor_from_line_x(u32 line_index, f32 x) const;
-        AUIK_EXPORT f32 cursor_x_on_line(u32 line_index, int cursor) const;
-        AUIK_EXPORT f32 line_screen_y(u32 line_index) const;
-        AUIK_EXPORT amal::rect caret_rect(u32 line_index, f32 x, f32 width) const;
-        AUIK_EXPORT amal::rect line_selection_rect(u32 line_index, f32 x0, f32 x1) const;
+        AUIK_NO_EXPORT int cursor_from_point(const amal::vec2 &point) const;
+        AUIK_NO_EXPORT amal::vec2 cursor_screen_pos(int cursor) const;
+        AUIK_NO_EXPORT int cursor_from_line_x(u32 line_index, f32 x) const;
+        AUIK_NO_EXPORT f32 cursor_x_on_line(u32 line_index, int cursor) const;
+        AUIK_NO_EXPORT f32 line_screen_y(u32 line_index) const;
+        AUIK_NO_EXPORT amal::rect caret_rect(u32 line_index, f32 x, f32 width) const;
+        AUIK_NO_EXPORT amal::rect line_selection_rect(u32 line_index, f32 x0, f32 x1) const;
         AUIK_EXPORT bool update_content_scroll_x_for_cursor();
         AUIK_EXPORT bool update_content_scroll_y_for_cursor();
         u16 text_content_clip_id() const { return _content_clip_id != 0xFFFFu ? _content_clip_id : clip_id(); }
-        AUIK_EXPORT void update_text_content_clip_rect();
+        AUIK_NO_EXPORT void update_text_content_clip_rect();
         AUIK_EXPORT void rebuild_selection_rect_cache();
-        AUIK_EXPORT void draw_background(draw_ctx &ctx, draw_stream *quads_stream);
-        AUIK_EXPORT void draw_selection(draw_ctx &ctx, draw_stream *quads_stream, f32 selection_z);
+        AUIK_NO_EXPORT void draw_background(draw_ctx &ctx, draw_stream *quads_stream);
+        AUIK_NO_EXPORT void draw_selection(draw_ctx &ctx, draw_stream *quads_stream, f32 selection_z);
         AUIK_EXPORT virtual void draw_text_content(draw_ctx &ctx);
         virtual amal::vec2 text_horizontal_insets() { return {}; }
-        AUIK_EXPORT f32 text_baseline() const;
-        AUIK_EXPORT void draw_password_content(draw_ctx &ctx);
-        AUIK_EXPORT void draw_scrollbar(draw_ctx &ctx);
-        AUIK_EXPORT void draw_caret(draw_ctx &ctx);
-        AUIK_EXPORT void draw_selection_drag_icon(draw_ctx &ctx, f32 selection_z);
-        AUIK_EXPORT u32 line_index_from_cursor(int cursor) const;
-        AUIK_EXPORT u32 line_index_from_cursor(int cursor, bool cursor_at_end_of_line) const;
-        AUIK_EXPORT void refresh_text_layout_for_editing();
+        AUIK_NO_EXPORT f32 text_baseline() const;
+        AUIK_NO_EXPORT void draw_password_content(draw_ctx &ctx);
+        AUIK_NO_EXPORT void draw_scrollbar(draw_ctx &ctx);
+        AUIK_NO_EXPORT void draw_caret(draw_ctx &ctx);
+        AUIK_NO_EXPORT void draw_selection_drag_icon(draw_ctx &ctx, f32 selection_z);
+        AUIK_NO_EXPORT u32 line_index_from_cursor(int cursor) const;
+        AUIK_NO_EXPORT u32 line_index_from_cursor(int cursor, bool cursor_at_end_of_line) const;
+        AUIK_NO_EXPORT void refresh_text_layout_for_editing();
         AUIK_EXPORT void refresh_placeholder_layout();
-        AUIK_EXPORT u32 required_selection_draw_slots() const;
-        AUIK_EXPORT bool edit_draw_slots_need_record() const;
-        AUIK_EXPORT void move_cursor_vertical(int dir, bool select);
-        AUIK_EXPORT bool selection_contains_point(const amal::vec2 &point) const;
-        AUIK_EXPORT bool begin_selection_drag_press();
-        AUIK_EXPORT void collapse_cursor_at_point(const amal::vec2 &point);
+        AUIK_NO_EXPORT u32 required_selection_draw_slots() const;
+        AUIK_NO_EXPORT bool edit_draw_slots_need_record() const;
+        AUIK_NO_EXPORT void move_cursor_vertical(int dir, bool select);
+        AUIK_NO_EXPORT bool selection_contains_point(const amal::vec2 &point) const;
+        AUIK_NO_EXPORT bool begin_selection_drag_press();
+        AUIK_NO_EXPORT void collapse_cursor_at_point(const amal::vec2 &point);
         AUIK_EXPORT void select_text_range(int start, int end);
-        AUIK_EXPORT void select_word_at_point(const amal::vec2 &point);
-        AUIK_EXPORT void select_line_at_point(const amal::vec2 &point);
-        AUIK_EXPORT bool copy_selection_to_clipboard();
+        AUIK_NO_EXPORT void select_word_at_point(const amal::vec2 &point);
+        AUIK_NO_EXPORT void select_line_at_point(const amal::vec2 &point);
+        AUIK_NO_EXPORT bool copy_selection_to_clipboard();
         AUIK_EXPORT void cut_selection_to_clipboard();
-        AUIK_EXPORT void paste_clipboard_at_cursor();
+        AUIK_NO_EXPORT void paste_clipboard_at_cursor();
         AUIK_EXPORT u64 preferred_drop_type(acul::span<const u64> types) const override;
         AUIK_EXPORT void on_drop(element_id drag_id, element_id drop_id) override;
         bool accepts_event(struct event_flags type, const event_base &event) const override
@@ -193,22 +193,22 @@ namespace auik
                 return static_cast<const drop_event &>(event).drag_id == AUIK_DROP_ID_EXTERNAL;
             return widget::accepts_event(type, event);
         }
-        AUIK_EXPORT void delete_selection();
-        AUIK_EXPORT bool move_selection_to_cursor(int drop_cursor, bool copy);
-        AUIK_EXPORT void end_selection_drag(bool commit);
+        AUIK_NO_EXPORT void delete_selection();
+        AUIK_NO_EXPORT bool move_selection_to_cursor(int drop_cursor, bool copy);
+        AUIK_NO_EXPORT void end_selection_drag(bool commit);
         virtual bool accepts_newline() const { return false; }
         virtual bool should_resize_to_content() const { return false; }
         virtual bool has_internal_scrollbar() const { return false; }
         bool editing_text() const override { return !read_only() && should_draw_caret(); }
         virtual bool should_draw_caret() const { return true; }
         bool is_password() const { return text_flags & text_flags::password; }
-        AUIK_EXPORT void sync_text_presentation();
+        AUIK_NO_EXPORT void sync_text_presentation();
         AUIK_EXPORT void reset_caret_blink();
         AUIK_EXPORT void schedule_caret_blink();
-        AUIK_EXPORT void tick_caret_blink();
-        AUIK_EXPORT void apply_content_scroll_delta(const amal::vec2 &old_scroll);
-        AUIK_EXPORT void redraw_after_scroll();
-        AUIK_EXPORT void redraw_after_edit_layout();
+        AUIK_NO_EXPORT void tick_caret_blink();
+        AUIK_NO_EXPORT void apply_content_scroll_delta(const amal::vec2 &old_scroll);
+        AUIK_NO_EXPORT void redraw_after_scroll();
+        AUIK_NO_EXPORT void redraw_after_edit_layout();
         AUIK_EXPORT void update_transient_draw_commands();
         AUIK_EXPORT void update_layout_from_current_bounds(bool min_size_known);
         AUIK_EXPORT void on_disabled_changed(bool disabled) override;
@@ -229,13 +229,13 @@ namespace auik
         scroll_data _scroll{};
 
     private:
-        static int edit_string_len(void *user_data);
-        static int edit_get_char(void *user_data, int char_idx);
-        static bool edit_insert_chars(void *user_data, int pos, const int *text, int text_len);
-        static void edit_delete_chars(void *user_data, int pos, int count);
-        static bool edit_replace_chars(void *user_data, int pos, int delete_count, const int *text, int text_len);
-        static int edit_next_char_index(void *user_data, int idx);
-        static int edit_prev_char_index(void *user_data, int idx);
+        AUIK_NO_EXPORT static int edit_string_len(void *user_data);
+        AUIK_NO_EXPORT static int edit_get_char(void *user_data, int char_idx);
+        AUIK_NO_EXPORT static bool edit_insert_chars(void *user_data, int pos, const int *text, int text_len);
+        AUIK_NO_EXPORT static void edit_delete_chars(void *user_data, int pos, int count);
+        AUIK_NO_EXPORT static bool edit_replace_chars(void *user_data, int pos, int delete_count, const int *text, int text_len);
+        AUIK_NO_EXPORT static int edit_next_char_index(void *user_data, int idx);
+        AUIK_NO_EXPORT static int edit_prev_char_index(void *user_data, int idx);
     };
 
     class multiline_textbox final : public textbox

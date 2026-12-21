@@ -5,7 +5,6 @@
 #include <acul/type_traits.hpp>
 #include "detail/context.hpp"
 
-
 namespace auik
 {
     using PFN_post_effect_record = draw_data_id (*)(void *effect_data, draw_stream *, const void *draw_data,
@@ -53,7 +52,7 @@ namespace auik
 
     struct post_fx_chain
     {
-        post_effect *post_effect = nullptr;
+        struct post_effect *post_effect = nullptr;
         const void *post_data = nullptr;
         u32 id = 0xFFFFFFFFu;
         post_fx_chain *next = nullptr;
@@ -168,7 +167,7 @@ namespace auik
     {
         draw_reason_flags reason = draw_reason_flags::none;
         bool hit_allowed = true;
-        post_fx_chain *post_fx_chain = nullptr;
+        struct post_fx_chain *post_fx_chain = nullptr;
     };
 
     AUIK_EXPORT draw_data_id emit_context_draw(draw_ctx &ctx, draw_stream *stream, draw_data_id &draw_id,

@@ -91,7 +91,7 @@ namespace auik
         AUIK_EXPORT void add_child(widget *child, child_layout_flags layout = default_child_layout_flags());
         AUIK_EXPORT void add_children(const acul::vector<class widget *> &new_children);
         AUIK_EXPORT void set_menu_bar(menu_bar *menu);
-        menu_bar *menu_bar() const { return _menu_bar; }
+        class menu_bar *menu_bar() const { return _menu_bar; }
         AUIK_EXPORT void override_content_clip_rect(const amal::vec4 &rect);
         const amal::vec2 &min_size() const { return _min_size; }
         void set_auto_size(bool width = true, bool height = true)

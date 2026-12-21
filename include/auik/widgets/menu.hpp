@@ -207,7 +207,7 @@ namespace auik
         return make_main_menu_bar(id, values);
     }
 
-    class popup_menu final : public widget, public umbf::block
+    class AUIK_CLASS_EXPORT popup_menu final : public widget, public umbf::block
     {
     public:
         using menu_group = menu_bar::menu_group;
@@ -224,22 +224,8 @@ namespace auik
         menu_bar::menu_item *operator[](size_t index) { return _menu ? (*_menu)[index] : nullptr; }
         acul::vector<u32> element_ids() const { return _menu ? _menu->element_ids() : acul::vector<u32>{}; }
 
-        void set_popup_anchor_override(const amal::rect &anchor)
-        {
-            if (_popup_anchor_overridden && _popup_anchor_override.offset.x == anchor.offset.x &&
-                _popup_anchor_override.offset.y == anchor.offset.y && _popup_anchor_override.size.x == anchor.size.x &&
-                _popup_anchor_override.size.y == anchor.size.y)
-                return;
-            _popup_anchor_override = anchor;
-            _popup_anchor_overridden = true;
-            if (_open) open_menu();
-        }
-
-        void clear_popup_anchor_override()
-        {
-            _popup_anchor_overridden = false;
-            if (_open) open_menu();
-        }
+        AUIK_EXPORT void set_popup_anchor_override(const amal::rect &anchor);
+        AUIK_EXPORT void clear_popup_anchor_override();
 
         void set_button_update_target(widget *target) { _button.set_update_target(target ? target : this); }
         void set_button_hit_id(element_id id)
@@ -294,37 +280,6 @@ namespace auik
         umbf::block *as_snapshot_block() noexcept override { return this; }
 
     private:
-        bool menu_attached() const
-        {
-            if (!_menu) return false;
-            const auto &map = detail::get_context().id_map;
-            const auto it = map.find(_menu->id());
-            return it != map.end() && it->second == _menu;
-        }
-
-        void attach_menu_for_popup()
-        {
-            if (!_menu || !(_menu->widget_flags & widget_flags::attachable) || menu_attached()) return;
-            _menu->on_attach();
-        }
-
-        void detach_menu_from_popup()
-        {
-            if (!_menu || !(_menu->widget_flags & widget_flags::attachable) || !menu_attached()) return;
-            _menu->on_detach();
-        }
-
-        void open_menu();
-        bool is_button_hit(element_id id) const { return id == _button_hit_id; }
-        menu_bar::menu_group_layer *root_items();
-        enum style_state resolve_button_state() const
-        {
-            const auto &ctx = detail::get_context();
-            if (ctx.io.drag_id == _button_hit_id) return style_state::active;
-            if (ctx.hover_id == _button_hit_id) return style_state::hover;
-            return style_state::normal;
-        }
-
         detail::popup_trigger _button;
         menu_bar *_menu = nullptr;
         element_id _button_hit_id{};
@@ -333,6 +288,37 @@ namespace auik
         amal::rect _popup_anchor_override{};
         bool _popup_anchor_overridden = false;
         bool _open = false;
+
+        AUIK_NO_EXPORT bool menu_attached() const
+        {
+            if (!_menu) return false;
+            const auto &map = detail::get_context().id_map;
+            const auto it = map.find(_menu->id());
+            return it != map.end() && it->second == _menu;
+        }
+
+        AUIK_NO_EXPORT void attach_menu_for_popup()
+        {
+            if (!_menu || !(_menu->widget_flags & widget_flags::attachable) || menu_attached()) return;
+            _menu->on_attach();
+        }
+
+        AUIK_NO_EXPORT void detach_menu_from_popup()
+        {
+            if (!_menu || !(_menu->widget_flags & widget_flags::attachable) || !menu_attached()) return;
+            _menu->on_detach();
+        }
+
+        AUIK_NO_EXPORT void open_menu();
+        AUIK_NO_EXPORT bool is_button_hit(element_id id) const { return id == _button_hit_id; }
+        AUIK_NO_EXPORT menu_bar::menu_group_layer *root_items();
+        AUIK_NO_EXPORT enum style_state resolve_button_state() const
+        {
+            const auto &ctx = detail::get_context();
+            if (ctx.io.drag_id == _button_hit_id) return style_state::active;
+            if (ctx.hover_id == _button_hit_id) return style_state::hover;
+            return style_state::normal;
+        }
     };
 
     inline popup_menu *make_popup_menu(u32 id, const acul::vector<string_view> &items = {},

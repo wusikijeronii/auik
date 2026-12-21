@@ -74,10 +74,10 @@ namespace auik
         struct user_data;
         struct user_bind;
 
-        widget_flags widget_flags;
-        event_flags requested_event_flags = event_flags::none;
-        event_flags forward_to_parent = event_flags::scroll | event_flags::click;
-        event_flags event_flags = event_flags::none;
+        struct widget_flags widget_flags;
+        struct event_flags requested_event_flags = event_flags::none;
+        struct event_flags forward_to_parent = event_flags::scroll | event_flags::click;
+        struct event_flags event_flags = event_flags::none;
 
         widget(u32 id, struct widget_flags flags, struct event_flags event_flags = event_flags::none,
                amal::rect bounds = {{0.0f, 0.0f}, AUIK_SIZE_INHERIT}, u32 tag_id = 0)

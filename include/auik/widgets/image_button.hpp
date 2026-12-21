@@ -27,10 +27,10 @@ namespace auik
         AUIK_EXPORT void restore_hit_depth() override;
         AUIK_EXPORT void draw(draw_ctx &ctx) override;
 
-        const texture_id &texture_id() const { return _texture_id; }
+        const struct texture_id &texture_id() const { return _texture_id; }
         void set_texture_id(auik::texture_id texture_id) { _texture_id = texture_id; }
 
-        image *image() const { return _image; }
+        class image *image() const { return _image; }
         void set_image(auik::image *image) { _image = image; }
 
         bool is_selected() const { return _selected; }
@@ -81,8 +81,8 @@ namespace auik
                                            amal::vec2 size = {0.0f, 0.0f},
                                            amal::rect uv_rect = {{0.0f, 0.0f}, {1.0f, 1.0f}})
     {
-        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
-                                              widget_flags::cache_snapshot | widget_flags::hittable;
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
         return acul::alloc<image_button>(id, texture_id, image_size, size, uv_rect, widget_flags,
                                          AUIK_STYLE_TAG_IMAGE_BUTTON);
     }
@@ -90,8 +90,8 @@ namespace auik
     inline image_button *make_image_button(u32 id, image *image, amal::vec2 image_size = {0.0f, 0.0f},
                                            amal::vec2 size = AUIK_SIZE_INHERIT)
     {
-        constexpr widget_flags widget_flags = widget_flags::visible | widget_flags::attachable |
-                                              widget_flags::cache_snapshot | widget_flags::hittable;
+        constexpr widget_flags widget_flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
         return acul::alloc<image_button>(id, image, image_size, size, widget_flags, AUIK_STYLE_TAG_IMAGE_BUTTON);
     }
 

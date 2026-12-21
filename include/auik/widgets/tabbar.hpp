@@ -55,7 +55,7 @@ namespace auik
         }
     } // namespace detail
 
-    class tabbar : public widget, public umbf::block
+    class AUIK_CLASS_EXPORT tabbar : public widget, public umbf::block
     {
     public:
         AUIK_EXPORT tabbar(u32 id, struct tabbar_flags tabbar_flags, struct widget_flags widget_flags,
@@ -117,6 +117,7 @@ namespace auik
         private:
             item *_ptr = nullptr;
         };
+        
         class const_iterator
         {
         public:
@@ -183,10 +184,7 @@ namespace auik
 
         auik::tabbar_flags tabbar_flags() const { return _tabbar_flags; }
         bool content_width_fit() const { return size_fit(style_size().x); }
-        bool clipped() const
-        {
-            return !(_tabbar_flags & detail::get_tabbar_visual_mask()) && !content_width_fit();
-        }
+        bool clipped() const { return !(_tabbar_flags & detail::get_tabbar_visual_mask()) && !content_width_fit(); }
         bool popup() const { return _tabbar_flags & tabbar_flags::popup; }
         bool scrollable() const { return _tabbar_flags & tabbar_flags::scroll; }
         bool multiple() const { return _tabbar_flags & tabbar_flags::multiple; }
@@ -237,11 +235,11 @@ namespace auik
             if (_drag_bounds.size.x > 0.0f) return {position() + _drag_bounds.offset, _drag_bounds.size};
             return parent() ? parent()->bounds() : amal::rect{};
         }
-        amal::vec2 resolve_drag_visual_position(const amal::vec2 &base, const amal::vec2 &candidate,
+        AUIK_NO_EXPORT amal::vec2 resolve_drag_visual_position(const amal::vec2 &base, const amal::vec2 &candidate,
                                                 const amal::vec2 &size) const;
-        AUIK_EXPORT bool draw_transition_targets(draw_ctx &ctx);
-        AUIK_EXPORT void rebuild_items();
-        AUIK_EXPORT void update_popup_layout();
+        AUIK_NO_EXPORT bool draw_transition_targets(draw_ctx &ctx);
+        AUIK_NO_EXPORT void rebuild_items();
+        AUIK_NO_EXPORT void update_popup_layout();
         AUIK_EXPORT void open_popup();
         AUIK_EXPORT void close_popup(bool refresh_style = true);
         void toggle_popup()
@@ -249,44 +247,44 @@ namespace auik
             if (_open) close_popup();
             else open_popup();
         }
-        AUIK_EXPORT void update_overflow_button_style();
-        AUIK_EXPORT void clamp_scroll_offset();
-        AUIK_EXPORT static void scroll_to_callback(scroll_data &data, amal::axis axis);
-        AUIK_EXPORT void handle_item_click(u32 element_id);
+        AUIK_NO_EXPORT void update_overflow_button_style();
+        AUIK_NO_EXPORT void clamp_scroll_offset();
+        AUIK_NO_EXPORT static void scroll_to_callback(scroll_data &data, amal::axis axis);
+        AUIK_NO_EXPORT void handle_item_click(u32 element_id);
         AUIK_EXPORT u32 find_index_by_element_id(u32 element_id) const;
-        AUIK_EXPORT void reorder_item(u32 from, u32 to);
-        AUIK_EXPORT void begin_drag();
+        AUIK_NO_EXPORT void reorder_item(u32 from, u32 to);
+        AUIK_NO_EXPORT void begin_drag();
         AUIK_EXPORT void end_drag();
         AUIK_EXPORT virtual u16 get_layout_parent_clip_id() const;
         AUIK_EXPORT virtual amal::vec4 get_layout_parent_clip_rect() const;
-        AUIK_EXPORT bool update_drag_realtime_order(f32 delta_x);
-        AUIK_EXPORT bool swap_drag_with_neighbor(u32 drag_index, u32 neighbor_index);
-        AUIK_EXPORT void update_drag_depth();
+        AUIK_NO_EXPORT bool update_drag_realtime_order(f32 delta_x);
+        AUIK_NO_EXPORT bool swap_drag_with_neighbor(u32 drag_index, u32 neighbor_index);
+        AUIK_NO_EXPORT void update_drag_depth();
         AUIK_EXPORT virtual auik::style_state
         resolve_tab_item_state(u32 index, const detail::widget_style_selector_transition &transition) const;
         virtual bool auto_select_first_item() const { return true; }
-        AUIK_EXPORT style_update_flags update_item_state(u32 index,
+        AUIK_NO_EXPORT style_update_flags update_item_state(u32 index,
                                                          const detail::widget_style_selector_transition &transition);
-        AUIK_EXPORT style_update_flags
+        AUIK_NO_EXPORT style_update_flags
         update_tab_item_style(u32 index, const detail::widget_style_selector_transition &transition);
-        AUIK_EXPORT style_update_flags
+        AUIK_NO_EXPORT style_update_flags
         update_close_button_style(u32 index, const detail::widget_style_selector_transition &transition);
-        AUIK_EXPORT style_update_flags
+        AUIK_NO_EXPORT style_update_flags
         update_change_icon_style(u32 index, const detail::widget_style_selector_transition &transition);
-        AUIK_EXPORT style_update_flags
+        AUIK_NO_EXPORT style_update_flags
         update_popup_item_style(u32 index, const detail::widget_style_selector_transition &transition);
-        AUIK_EXPORT void update_layout_from_current_bounds(bool min_size_known);
-        AUIK_EXPORT amal::vec2 resolve_tab_required_size(u32 index);
-        AUIK_EXPORT void ensure_overflow_icon_resources();
-        AUIK_EXPORT amal::vec2 measure_overflow_size();
-        AUIK_EXPORT void rebuild_from_model_binding();
-        AUIK_EXPORT void handle_model_records(const model_records_event &event);
-        AUIK_EXPORT void update_item_text(u32 index, string_view text);
-        AUIK_EXPORT void sync_selection_from_model_binding();
-        AUIK_EXPORT void sync_changed_from_model_binding();
+        AUIK_NO_EXPORT void update_layout_from_current_bounds(bool min_size_known);
+        AUIK_NO_EXPORT amal::vec2 resolve_tab_required_size(u32 index);
+        AUIK_NO_EXPORT void ensure_overflow_icon_resources();
+        AUIK_NO_EXPORT amal::vec2 measure_overflow_size();
+        AUIK_NO_EXPORT void rebuild_from_model_binding();
+        AUIK_NO_EXPORT void handle_model_records(const model_records_event &event);
+        AUIK_NO_EXPORT void update_item_text(u32 index, string_view text);
+        AUIK_NO_EXPORT void sync_selection_from_model_binding();
+        AUIK_NO_EXPORT void sync_changed_from_model_binding();
         AUIK_EXPORT virtual item create_tab_item(u32 element_id, string_view text);
-        AUIK_EXPORT void release_item(item &item);
-        AUIK_EXPORT void sync_items();
+        AUIK_NO_EXPORT void release_item(item &item);
+        AUIK_NO_EXPORT void sync_items();
 
         acul::vector<item> _items;
         mutable acul::vector<value_type> _item_data_cache;

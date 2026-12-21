@@ -9,7 +9,7 @@ namespace auik::detail
     struct atlas_allocation
     {
         u32 atlas_id = AUIK_INVALID_DRAW_DATA_ID;
-        texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
+        struct texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
         amal::irect pixel_rect{};
         amal::rect uv_rect{};
 

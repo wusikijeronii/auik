@@ -9,7 +9,6 @@
 #include "../draw.hpp"
 #include "window.hpp"
 
-
 #define AUIK_TAG_MODAL_QUEUE    0xFBEE6E6Cu
 #define AUIK_TAG_MODAL_WINDOW   0x7A0F97D2u
 #define AUIK_TAG_MODAL_BACKDROP 0xE3F8B526u
@@ -37,14 +36,13 @@ namespace auik
 
     struct modal_widget
     {
-        widget *widget = nullptr;
+        class widget *widget = nullptr;
         acul::unique_function<void()> on_close = nullptr;
         bool prevent_close = false;
         u32 group_id = 0u;
     };
 
-    template <typename... Args>
-    acul::vector<modal_button> make_modal_button_list(Args &&...args)
+    template <typename... Args> acul::vector<modal_button> make_modal_button_list(Args &&...args)
     {
         acul::vector<modal_button> v;
         (v.emplace_back(acul::forward<Args>(args)), ...);
@@ -117,7 +115,7 @@ namespace auik
 
         struct modal_icon
         {
-            texture_id texture_id{};
+            struct texture_id texture_id{};
             amal::vec2 size{0.0f, 0.0f};
             amal::rect uv_rect{{0.0f, 0.0f}, {1.0f, 1.0f}};
             bool valid = false;
@@ -126,7 +124,7 @@ namespace auik
         struct modal_entry
         {
             modal_message message{};
-            widget *widget = nullptr;
+            class widget *widget = nullptr;
             acul::unique_function<void()> on_close = nullptr;
             bool custom = false;
             bool prevent_close = false;

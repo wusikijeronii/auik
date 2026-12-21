@@ -51,15 +51,15 @@ namespace auik
             AUIK_EXPORT bool allows_unbounded_drag() const override;
 
         protected:
-            AUIK_EXPORT void sync_text_from_value();
-            AUIK_EXPORT bool commit_text_value();
-            AUIK_EXPORT void step_value(f64 delta);
+            AUIK_NO_EXPORT void sync_text_from_value();
+            AUIK_NO_EXPORT bool commit_text_value();
+            AUIK_NO_EXPORT void step_value(f64 delta);
             AUIK_EXPORT acul::string format_value(T value) const;
-            AUIK_EXPORT void sync_text_presentation_from_value();
+            AUIK_NO_EXPORT void sync_text_presentation_from_value();
             AUIK_EXPORT void drop_text(const acul::string &text) override;
             AUIK_EXPORT bool parse_text_value(const acul::string &input, T &out) const;
             AUIK_EXPORT bool should_draw_caret() const override;
-            AUIK_EXPORT bool assign_value(T value, bool manual_change);
+            AUIK_NO_EXPORT bool assign_value(T value, bool manual_change);
             AUIK_EXPORT void set_value_internal(T value, bool manual_change, bool sync_model = true);
 
             T _value = T(0);
@@ -82,7 +82,7 @@ namespace auik
         };
     } // namespace detail
 
-    class drag_int : public detail::draggable<int>
+    class AUIK_CLASS_EXPORT drag_int : public detail::draggable<int>
     {
     public:
         AUIK_EXPORT drag_int(u32 id, int value, int min_value, int max_value, f32 speed, amal::vec2 inline_size,
@@ -93,7 +93,7 @@ namespace auik
         virtual u32 signature() const noexcept override { return AUIK_TAG_DRAG_INT; }
     };
 
-    class drag_float : public detail::draggable<f32>
+    class AUIK_CLASS_EXPORT drag_float : public detail::draggable<f32>
     {
     public:
         AUIK_EXPORT drag_float(u32 id, f32 value, f32 min_value, f32 max_value, f32 speed, amal::vec2 inline_size,
@@ -104,7 +104,7 @@ namespace auik
         virtual u32 signature() const noexcept override { return AUIK_TAG_DRAG_FLOAT; }
     };
 
-    class drag_double : public detail::draggable<f64>
+    class AUIK_CLASS_EXPORT drag_double : public detail::draggable<f64>
     {
     public:
         AUIK_EXPORT drag_double(u32 id, f64 value, f64 min_value, f64 max_value, f32 speed, amal::vec2 inline_size,

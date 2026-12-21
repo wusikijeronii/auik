@@ -23,14 +23,14 @@ namespace auik::detail
     struct atlas_texture_resource
     {
         void *handle = nullptr;
-        texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
+        struct texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
         u32 width = 0;
         u32 height = 0;
     };
     struct image_texture_resource
     {
         void *handle = nullptr;
-        texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
+        struct texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
         u32 width = 0;
         u32 height = 0;
     };

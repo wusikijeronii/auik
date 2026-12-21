@@ -12,7 +12,7 @@ namespace auik
 
     struct resolved_style_desc
     {
-        const style *style = nullptr;
+        const class style *style = nullptr;
         style_property_flags take = style_property_flags::none;
     };
 

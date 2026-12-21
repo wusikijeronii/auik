@@ -84,7 +84,7 @@ namespace auik
         return settings;
     }
 
-    class dockspace final : public widget, public umbf::block
+    class AUIK_CLASS_EXPORT dockspace final : public widget, public umbf::block
     {
         friend struct dockspace_stream_access;
 
@@ -170,7 +170,7 @@ namespace auik
             acul::vector<dock_node_id> children;
             acul::vector<window *> windows;
             acul::vector<amal::rect> undocked_bounds;
-            tabbar *tabbar = nullptr;
+            auik::tabbar *tabbar = nullptr;
             auik::block *header = nullptr;
             detail::rect_data tab_panel_rect{};
             draw_data_id tab_panel_draw{};
@@ -202,54 +202,56 @@ namespace auik
             bool draw_in_overlay = false;
         };
 
-        struct node *node(dock_node_id node);
-        const struct node *node(dock_node_id node) const;
-        dock_node_id create_node(dock_node_id parent, bool split, dock_node_settings settings,
-                                 size_t position = static_cast<size_t>(-1));
-        void clear_node_windows(struct node &node, window *retained = nullptr);
-        void clear_node_chrome(struct node &node);
-        void attach_window(window *window);
-        void detach_window(window *window, const amal::rect *undocked_bounds = nullptr);
-        window *active_window(struct node &node);
-        f32 preserved_node_size(const struct node &node, amal::axis axis) const;
-        window *extract_window(struct node &node, window *window, amal::rect *out_undocked_bounds = nullptr);
-        void remove_empty_node(dock_node_id node);
-        void notify_tab_switched(dock_node_id id, struct node &node, window *previous);
-        bool needs_node_tab_panel(const struct node &node) const;
-        amal::vec2 measure_node(dock_node_id node);
-        void layout_node(dock_node_id node, const amal::rect &bounds);
-        void layout_leaf_window(struct node &node, window *window);
-        void layout_leaf_window_fast(struct node &node, window *window);
-        void sync_node_window_visibility(struct node &node);
-        bool prepare_active_window(struct node &node, bool force_record, bool record_pass);
-        bool sync_active_windows(dock_node_id node, bool record_pass);
-        void sync_node_tabbar(dock_node_id node_id, struct node &node);
-        bool initialize_node_width(dock_node_id node);
-        bool tabbar_drag_escaped(tabbar *tabbar, u32 element_id) const;
-        void handle_tabbar_changed(dock_node_id node_id, tabbar_change_reason reason);
-        void handle_tabbar_click(dock_node_id node_id, click_event &event);
-        bool handle_tabbar_drag_escape(dock_node_id node_id, u32 element_id);
-        size_t selected_window_index(const struct node &node) const;
-        bool resize_helper_accepts_drop(const resize_helper_visual &helper) const;
-        bool docking_enabled() const { return _policy_flags & dockspace_flags::docking; }
-        bool tabpanel_enabled() const { return _policy_flags & dockspace_flags::tabpanel; }
-        size_t begin_resize_helpers();
-        amal::rect add_resize_helper(dock_node_id parent, size_t before_child, size_t after_child, amal::axis axis,
-                                     const amal::rect &bounds, bool visible, bool interactive, bool drop_zone = false,
-                                     const amal::rect *hit_bounds = nullptr);
-        void sync_drag_zone_helpers(bool enabled, bool dirty);
-        void add_root_drop_helpers();
-        void add_vertical_drop_helpers(dock_node_id node);
-        void draw_resize_helpers(draw_ctx &ctx);
-        void draw_node_tab_panel(draw_ctx &ctx, dock_node_id node_id, struct node &node);
-        void draw_node(draw_ctx &ctx, dock_node_id node);
-        void draw_surfaces(draw_ctx &ctx);
-        void draw_node_mask(draw_ctx &ctx, struct node &node);
-        void clear_node_mask(struct node &node);
-        resize_helper_visual *resize_helper_from_element(u32 element_id);
-        const resize_helper_visual *resize_helper_from_element(u32 element_id) const;
-        void update_layout_sync(bool force_record = false, bool min_size_known = false);
-        void restore_node_height(struct node &node);
+        AUIK_NO_EXPORT struct node *node(dock_node_id node);
+        AUIK_NO_EXPORT const struct node *node(dock_node_id node) const;
+        AUIK_NO_EXPORT dock_node_id create_node(dock_node_id parent, bool split, dock_node_settings settings,
+                                                size_t position = static_cast<size_t>(-1));
+        AUIK_NO_EXPORT void clear_node_windows(struct node &node, window *retained = nullptr);
+        AUIK_NO_EXPORT void clear_node_chrome(struct node &node);
+        AUIK_NO_EXPORT void attach_window(window *window);
+        AUIK_NO_EXPORT void detach_window(window *window, const amal::rect *undocked_bounds = nullptr);
+        AUIK_NO_EXPORT window *active_window(struct node &node);
+        AUIK_NO_EXPORT f32 preserved_node_size(const struct node &node, amal::axis axis) const;
+        AUIK_NO_EXPORT window *extract_window(struct node &node, window *window,
+                                              amal::rect *out_undocked_bounds = nullptr);
+        AUIK_NO_EXPORT void remove_empty_node(dock_node_id node);
+        AUIK_NO_EXPORT void notify_tab_switched(dock_node_id id, struct node &node, window *previous);
+        AUIK_NO_EXPORT bool needs_node_tab_panel(const struct node &node) const;
+        AUIK_NO_EXPORT amal::vec2 measure_node(dock_node_id node);
+        AUIK_NO_EXPORT void layout_node(dock_node_id node, const amal::rect &bounds);
+        AUIK_NO_EXPORT void layout_leaf_window(struct node &node, window *window);
+        AUIK_NO_EXPORT void layout_leaf_window_fast(struct node &node, window *window);
+        AUIK_NO_EXPORT void sync_node_window_visibility(struct node &node);
+        AUIK_NO_EXPORT bool prepare_active_window(struct node &node, bool force_record, bool record_pass);
+        AUIK_NO_EXPORT bool sync_active_windows(dock_node_id node, bool record_pass);
+        AUIK_NO_EXPORT void sync_node_tabbar(dock_node_id node_id, struct node &node);
+        AUIK_NO_EXPORT bool initialize_node_width(dock_node_id node);
+        AUIK_NO_EXPORT bool tabbar_drag_escaped(tabbar *tabbar, u32 element_id) const;
+        AUIK_NO_EXPORT void handle_tabbar_changed(dock_node_id node_id, tabbar_change_reason reason);
+        AUIK_NO_EXPORT void handle_tabbar_click(dock_node_id node_id, click_event &event);
+        AUIK_NO_EXPORT bool handle_tabbar_drag_escape(dock_node_id node_id, u32 element_id);
+        AUIK_NO_EXPORT size_t selected_window_index(const struct node &node) const;
+        AUIK_NO_EXPORT bool resize_helper_accepts_drop(const resize_helper_visual &helper) const;
+        AUIK_NO_EXPORT bool docking_enabled() const { return _policy_flags & dockspace_flags::docking; }
+        AUIK_NO_EXPORT bool tabpanel_enabled() const { return _policy_flags & dockspace_flags::tabpanel; }
+        AUIK_NO_EXPORT size_t begin_resize_helpers();
+        AUIK_NO_EXPORT amal::rect add_resize_helper(dock_node_id parent, size_t before_child, size_t after_child,
+                                                    amal::axis axis, const amal::rect &bounds, bool visible,
+                                                    bool interactive, bool drop_zone = false,
+                                                    const amal::rect *hit_bounds = nullptr);
+        AUIK_NO_EXPORT void sync_drag_zone_helpers(bool enabled, bool dirty);
+        AUIK_NO_EXPORT void add_root_drop_helpers();
+        AUIK_NO_EXPORT void add_vertical_drop_helpers(dock_node_id node);
+        AUIK_NO_EXPORT void draw_resize_helpers(draw_ctx &ctx);
+        AUIK_NO_EXPORT void draw_node_tab_panel(draw_ctx &ctx, dock_node_id node_id, struct node &node);
+        AUIK_NO_EXPORT void draw_node(draw_ctx &ctx, dock_node_id node);
+        AUIK_NO_EXPORT void draw_surfaces(draw_ctx &ctx);
+        AUIK_NO_EXPORT void draw_node_mask(draw_ctx &ctx, struct node &node);
+        AUIK_NO_EXPORT void clear_node_mask(struct node &node);
+        AUIK_NO_EXPORT resize_helper_visual *resize_helper_from_element(u32 element_id);
+        AUIK_NO_EXPORT const resize_helper_visual *resize_helper_from_element(u32 element_id) const;
+        AUIK_NO_EXPORT void update_layout_sync(bool force_record = false, bool min_size_known = false);
+        AUIK_NO_EXPORT void restore_node_height(struct node &node);
 
         detail::dock_tree<struct node> _tree;
         acul::vector<resize_helper_visual> _resize_helpers;

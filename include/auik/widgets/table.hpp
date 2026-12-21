@@ -50,7 +50,7 @@ namespace auik
 
         struct cell_reference
         {
-            table *table = nullptr;
+            class table *table = nullptr;
             size_t row_index = 0;
             size_t column_index = 0;
 
@@ -62,7 +62,7 @@ namespace auik
 
         struct const_cell_reference
         {
-            const table *table = nullptr;
+            const class table *table = nullptr;
             size_t row_index = 0;
             size_t column_index = 0;
 
@@ -74,7 +74,7 @@ namespace auik
 
         struct cell_iterator
         {
-            table *table = nullptr;
+            class table *table = nullptr;
             size_t row_index = 0;
             size_t column_index = 0;
 
@@ -93,7 +93,7 @@ namespace auik
 
         struct const_cell_iterator
         {
-            const table *table = nullptr;
+            const class table *table = nullptr;
             size_t row_index = 0;
             size_t column_index = 0;
 
@@ -132,7 +132,7 @@ namespace auik
 
         struct const_column
         {
-            const table *table = nullptr;
+            const class table *table = nullptr;
             size_t column_index = 0;
 
             size_t column() const { return column_index; }
@@ -147,7 +147,7 @@ namespace auik
 
         struct column_iterator
         {
-            table *table = nullptr;
+            class table *table = nullptr;
             size_t column_index = 0;
 
             column operator*() const { return {table, column_index}; }
@@ -165,7 +165,7 @@ namespace auik
 
         struct const_column_iterator
         {
-            const table *table = nullptr;
+            const class table *table = nullptr;
             size_t column_index = 0;
 
             const_column operator*() const { return {table, column_index}; }
@@ -183,7 +183,7 @@ namespace auik
 
         struct column_list
         {
-            table *table = nullptr;
+            class table *table = nullptr;
 
             column_iterator begin() const { return {table, 0u}; }
             AUIK_EXPORT column_iterator end() const;
@@ -191,7 +191,7 @@ namespace auik
 
         struct const_column_list
         {
-            const table *table = nullptr;
+            const class table *table = nullptr;
 
             const_column_iterator begin() const { return {table, 0u}; }
             AUIK_EXPORT const_column_iterator end() const;

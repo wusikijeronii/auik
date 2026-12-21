@@ -12,7 +12,7 @@ namespace auik
     {
         using PFN_scroll_to = void (*)(scroll_data &, amal::axis);
 
-        widget *widget = nullptr;
+        class widget *widget = nullptr;
         amal::vec2 content_offset{0.0f};
         amal::vec2 content_size{0.0f};
         amal::vec2 view_size{0.0f};

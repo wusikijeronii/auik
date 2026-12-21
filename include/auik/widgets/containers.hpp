@@ -144,7 +144,6 @@ namespace auik
             clip_ignores_padding_x = 0x1,
             clip_ignores_padding_y = 0x2
         };
-
     };
     ACUL_ENUM_FLAGS(draw_block_flags);
 
@@ -152,7 +151,7 @@ namespace auik
     {
         struct block_scroll_data : scroll_data
         {
-            style_id style_id = theme::STYLE_ID_INVALID;
+            auik::style_id style_id = theme::STYLE_ID_INVALID;
             scrollbar *scrollbar_x = nullptr;
             scrollbar *scrollbar_y = nullptr;
             amal::vec4 content_padding{0.0f};
@@ -194,7 +193,7 @@ namespace auik
             void set_content_padding(const amal::vec4 &value) { _scroll.content_padding = value; }
             amal::vec4 content_padding() const { return _scroll.content_padding; }
             void set_draw_block_flags(draw_block_flags flags) { _scroll.flags = flags; }
-            draw_block_flags draw_block_flags() const { return _scroll.flags; }
+            struct draw_block_flags draw_block_flags() const { return _scroll.flags; }
             u32 scrollbar_track_style_tag() const { return _scroll.scrollbar_track_style_tag; }
             u32 scrollbar_thumb_style_tag() const { return _scroll.scrollbar_thumb_style_tag; }
             AUIK_EXPORT void override_content_clip_rect(const amal::vec4 &rect);

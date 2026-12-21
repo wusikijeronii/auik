@@ -26,7 +26,7 @@ namespace auik
         AUIK_EXPORT void draw(draw_ctx &ctx) override;
         AUIK_EXPORT void on_detach() override;
 
-        const texture_id &texture_id() const { return _texture_id; }
+        const struct texture_id &texture_id() const { return _texture_id; }
         void set_texture_id(auik::texture_id texture_id) { _texture_id = texture_id; }
 
         const amal::vec2 &uv_size() const { return _uv_rect.size; }

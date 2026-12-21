@@ -16,8 +16,8 @@ namespace auik
     {
         struct popup_tip_info
         {
-            widget *widget = nullptr;
-            window *window = nullptr;
+            class widget *widget = nullptr;
+            class window *window = nullptr;
             acul::unique_function<void(hover_event &)> previous_hover;
             u64 task_owner = 0u;
             bool tracking = false;

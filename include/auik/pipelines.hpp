@@ -7,15 +7,15 @@
 #define AUIK_HAS_BORDER_BIT            0x1
 #define AUIK_HAS_RADIUS_BIT            0x2
 #define AUIK_HAS_CHECKER_BIT           0x4
-#define AUIK_INVERT_RADIUS_BIT          0x8
+#define AUIK_INVERT_RADIUS_BIT         0x8
 #define AUIK_TEXTURE_INSTANCE_TINT_BIT 0x1
 
-#define AUIK_BORDER_LEFT_BIT   0x1u
-#define AUIK_BORDER_TOP_BIT    0x2u
-#define AUIK_BORDER_RIGHT_BIT  0x4u
-#define AUIK_BORDER_BOTTOM_BIT 0x8u
-#define AUIK_BORDER_ALL_BITS   0xFu
-#define AUIK_BORDER_MASK_SHIFT 24u
+#define AUIK_BORDER_LEFT_BIT     0x1u
+#define AUIK_BORDER_TOP_BIT      0x2u
+#define AUIK_BORDER_RIGHT_BIT    0x4u
+#define AUIK_BORDER_BOTTOM_BIT   0x8u
+#define AUIK_BORDER_ALL_BITS     0xFu
+#define AUIK_BORDER_MASK_SHIFT   24u
 #define AUIK_BORDER_MASK_SET_BIT (1u << 28u)
 
 namespace auik
@@ -183,7 +183,8 @@ namespace auik
         update_data_in_stream(stream, draw_data_id, const_cast<vertex_stream_batch_data *>(&data));
     }
 
-    inline void update_vertex_stream_batch_offset(draw_stream *stream, draw_data_id draw_data_id, const amal::vec2 &offset)
+    inline void update_vertex_stream_batch_offset(draw_stream *stream, draw_data_id draw_data_id,
+                                                  const amal::vec2 &offset)
     {
         vertex_stream_batch_data data{};
         data.offset = offset;
@@ -191,8 +192,8 @@ namespace auik
     }
 
     inline draw_data_id emit_vertex_stream_batch(draw_ctx &ctx, draw_stream *stream, draw_data_id &draw_id,
-                                               const vertex_stream_batch_data &batch, const detail::rect_data &rect,
-                                               bool emit_hit_rect, bool offset_only)
+                                                 const vertex_stream_batch_data &batch, const detail::rect_data &rect,
+                                                 bool emit_hit_rect, bool offset_only)
     {
         if (offset_only && !(ctx.reason & (draw_reason_flags::record | draw_reason_flags::invalidate)) &&
             draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)
@@ -224,10 +225,12 @@ namespace auik
                   "textured_vertex_stream_vertex::position offset mismatch");
     static_assert(offsetof(textured_vertex_stream_vertex, z_order) == 8,
                   "textured_vertex_stream_vertex::z_order offset mismatch");
-    static_assert(offsetof(textured_vertex_stream_vertex, uv) == 16, "textured_vertex_stream_vertex::uv offset mismatch");
+    static_assert(offsetof(textured_vertex_stream_vertex, uv) == 16,
+                  "textured_vertex_stream_vertex::uv offset mismatch");
     static_assert(offsetof(textured_vertex_stream_vertex, clip_id) == 24,
                   "textured_vertex_stream_vertex::clip_id offset mismatch");
-    static_assert(sizeof(textured_vertex_stream_vertex) == 32, "textured_vertex_stream_vertex must be exactly 32 bytes");
+    static_assert(sizeof(textured_vertex_stream_vertex) == 32,
+                  "textured_vertex_stream_vertex must be exactly 32 bytes");
 
     using textured_vertex_stream_index = u32;
 
@@ -237,20 +240,22 @@ namespace auik
         const textured_vertex_stream_index *indices = nullptr;
         u32 vertex_count = 0;
         u32 index_count = 0;
-        texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
+        struct texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
         u32 flags = 0u;
         amal::vec2 offset{0.0f, 0.0f};
     };
 
     AUIK_EXPORT void create_textured_vertex_stream(draw_stream &stream);
 
-    inline draw_data_id push_textured_vertex_stream_batch(draw_stream *stream, const textured_vertex_stream_batch_data &data)
+    inline draw_data_id push_textured_vertex_stream_batch(draw_stream *stream,
+                                                          const textured_vertex_stream_batch_data &data)
     {
         return push_data_to_stream(stream, const_cast<textured_vertex_stream_batch_data *>(&data));
     }
 
-    inline void push_textured_vertex_stream_batch_list(draw_stream *stream, const textured_vertex_stream_batch_data *data,
-                                                       u32 count, draw_data_id *out_draw_ids = nullptr)
+    inline void push_textured_vertex_stream_batch_list(draw_stream *stream,
+                                                       const textured_vertex_stream_batch_data *data, u32 count,
+                                                       draw_data_id *out_draw_ids = nullptr)
     {
         push_data_batch_to_stream(stream, data, count, out_draw_ids);
     }
@@ -270,9 +275,9 @@ namespace auik
     }
 
     inline draw_data_id emit_textured_vertex_stream_batch(draw_ctx &ctx, draw_stream *stream, draw_data_id &draw_id,
-                                                        const textured_vertex_stream_batch_data &batch,
-                                                        const detail::rect_data &rect, bool emit_hit_rect,
-                                                        bool offset_only)
+                                                          const textured_vertex_stream_batch_data &batch,
+                                                          const detail::rect_data &rect, bool emit_hit_rect,
+                                                          bool offset_only)
     {
         if (offset_only && !(ctx.reason & (draw_reason_flags::record | draw_reason_flags::invalidate)) &&
             draw_id.render_id != AUIK_INVALID_DRAW_DATA_ID)

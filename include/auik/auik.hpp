@@ -76,7 +76,7 @@ namespace auik
         sound_context *sound_ctx = nullptr;
         u32 frames_in_flight = 0;
         u32 max_textures_size = 32;
-        sync_options sync_options{};
+        struct sync_options sync_options{};
         PFN_translate_string string_locale = nullptr;
 
         create_info &set_gpu_backend(detail::gpu_context *gpu_backend)
@@ -456,7 +456,7 @@ namespace auik
     struct glyph
     {
         u32 atlas_id = AUIK_INVALID_DRAW_DATA_ID;
-        texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
+        struct texture_id texture_id = AUIK_INVALID_TEXTURE_ID;
         amal::ivec2 size{0, 0};
         amal::ivec2 offset{0, 0};
         amal::irect pixel_rect{};

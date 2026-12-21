@@ -47,7 +47,7 @@ namespace auik
 
     struct titlebar_state
     {
-        titlebar *titlebar = nullptr;
+        class titlebar *titlebar = nullptr;
         titlebar_create_flags flags;
         f32 height = 0.0f;
         i32 padding = 0;
@@ -92,12 +92,12 @@ namespace auik
         AUIK_EXPORT void translate(const amal::vec2 &delta) override;
         AUIK_EXPORT void on_attach() override;
         AUIK_EXPORT void on_detach() override;
-        void set_titlebar_state(titlebar_state *state)
+        void set_titlebar_state(struct titlebar_state *state)
         {
             _state = state;
             if (_state) _state->titlebar = this;
         }
-        titlebar_state *titlebar_state() const { return _state; }
+        struct titlebar_state *titlebar_state() const { return _state; }
         AUIK_EXPORT bool reload_caption_button_icons(f32 dpi, const font_registry &fonts);
         AUIK_EXPORT void set_caption_hover_button(i32 index);
         AUIK_EXPORT void set_caption_active_button(i32 index);

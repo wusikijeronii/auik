@@ -323,7 +323,7 @@ namespace auik
 
     struct key_event : event_base
     {
-        key key = key::unknown;
+        auik::key key = key::unknown;
         key_press_state state = key_press_state::release;
         key_mode mods = key_mode::none;
     };

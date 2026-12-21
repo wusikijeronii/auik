@@ -15,7 +15,7 @@ namespace auik
     public:
         struct cell
         {
-            widget *widget = nullptr;
+            class widget *widget = nullptr;
             child_layout_flags layout = default_child_layout_flags();
         };
 

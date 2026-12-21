@@ -160,7 +160,7 @@ namespace auik
         {
             u32 size_px = 0;
             u32 glyph_index = 0;
-            glyph glyph{};
+            struct glyph glyph{};
             umbf::image2d image{};
         };
 
