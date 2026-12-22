@@ -2,27 +2,11 @@
 
 namespace auik
 {
-    widget *resolve_parent_layout_update_target(class widget *widget, bool visibility_change)
+    widget *resolve_parent_layout_update_target(widget *source, bool visibility_change)
     {
-        if (!widget) return nullptr;
-        auto *parent = widget->parent();
-        if (!parent) return widget;
-
-        const auto source_zone = widget->depth_zone();
-        if (parent->depth_zone() != source_zone)
-        {
-            if (visibility_change && position_undefined(widget->position())) return parent;
-            return widget;
-        }
-
-        class widget *target = parent;
-        while (target->parent() && !target->fixed())
-        {
-            auto *next = target->parent();
-            if (next->depth_zone() != source_zone) break;
-            target = next;
-        }
-        return target;
+        if (!source) return nullptr;
+        return source->layout_update_target(visibility_change ? widget::layout_request::visibility_change
+                                                              : widget::layout_request::resolve);
     }
 
     static constexpr detail::style_property_flags g_style_layout_mask =

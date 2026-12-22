@@ -202,6 +202,51 @@ void test_dock_tree()
     ctx.shared_sync_state[0].buffer_versions = &versions[0];
     ctx.shared_sync_state[1].buffer_versions = &versions[1];
     {
+        counted_widget root(8680);
+        auto *panel = auik::make_block(8681);
+        panel->set_parent(&root);
+        panel->set_size({300.f, 200.f});
+        counted_widget leaf(8682);
+        leaf.set_parent(panel);
+        panel->update_layout_min_size();
+        root.update_layout_min_size();
+
+        // Committing a measurement only updates the widget's own cache.
+        leaf.set_required_size({-1.f, 24.f});
+        ACUL_ASSERT(leaf.required_size().x == 0.f && leaf.required_size().y == 24.f);
+        ACUL_ASSERT(!leaf.update_layout_min_size());
+        ACUL_ASSERT(!panel->update_layout_min_size());
+
+        // A descendant only invalidates the fixed panel. Changing the panel
+        // itself must still reach its parent.
+        ACUL_ASSERT(auik::resolve_parent_layout_update_target(&leaf) == panel);
+        auto *target = leaf.invalidate_layout_measure();
+        ACUL_ASSERT(target == panel);
+        ACUL_ASSERT(panel->update_layout_min_size());
+        ACUL_ASSERT(!root.update_layout_min_size());
+        target = panel->invalidate_layout_measure();
+        ACUL_ASSERT(target == &root);
+        ACUL_ASSERT(root.update_layout_min_size());
+
+        panel->set_size({300.f, AUIK_SIZE_Y_FIT});
+        target = leaf.invalidate_layout_measure();
+        ACUL_ASSERT(target == &root);
+        ACUL_ASSERT(root.update_layout_min_size());
+
+        // Overlay placement is local even when a parent still needs measuring.
+        leaf.set_depth_zone(auik::depth_zone::foreground);
+        target = leaf.invalidate_layout_measure();
+        ACUL_ASSERT(target == &leaf);
+        ACUL_ASSERT(auik::resolve_parent_layout_update_target(&leaf) == target);
+        ACUL_ASSERT(root.update_layout_min_size());
+        leaf.set_position(AUIK_POS_UNDEFINED);
+        ACUL_ASSERT(auik::resolve_parent_layout_update_target(&leaf, true) == panel);
+        ACUL_ASSERT(auik::resolve_parent_layout_update_target(&leaf) == &leaf);
+        ACUL_ASSERT(!root.update_layout_min_size());
+        leaf.set_parent(nullptr);
+        acul::release(panel);
+    }
+    {
         // restored preference panels can drop their children before the first clip layout.
         auik::draw_stream invalidation_stream{};
         for (auto *&stream : streams) stream = &invalidation_stream;
@@ -243,7 +288,13 @@ void test_dock_tree()
                 if (id != 8692u) page->set_cache_snapshot();
                 stack->add_child(page);
             }
+            stack->children()[0]->set_size({120.f, 40.f});
+            stack->children()[2]->set_size({160.f, 60.f});
+            stack->update_layout_min_size();
+            ACUL_ASSERT(stack->required_size().x == 120.f);
             stack->set_active_index(2);
+            stack->update_layout_min_size();
+            ACUL_ASSERT(stack->required_size().x == 160.f);
             acul::bin_stream pages;
             auik::streams::widget_stack.write(pages, stack);
             acul::release(stack);
@@ -619,6 +670,26 @@ void test_dock_tree()
         space->update_layout(false);
         space->close_window(node, active);
         ACUL_ASSERT(remaining->size().x >= 320.f);
+
+        // A fixed window absorbs content changes even when the child becomes
+        // wider than its dock node. A window resize still reaches the dock.
+        remaining->set_size({340.f, 180.f});
+        remaining->invalidate_layout_measure();
+        space->update_layout(false);
+        const auto bounds = remaining->size();
+        const auto required = remaining->required_size();
+        ACUL_ASSERT(required == remaining->requested_size());
+        content->set_size({800.f, 40.f});
+        content->invalidate_layout_measure();
+        const bool measured = remaining->update_layout_min_size();
+        ACUL_ASSERT(measured && remaining->required_size() == required);
+        ACUL_ASSERT(!space->update_layout_min_size());
+        space->update_layout(true);
+        ACUL_ASSERT(remaining->size() == bounds);
+        remaining->set_size({360.f, 200.f});
+        remaining->invalidate_layout_measure();
+        ACUL_ASSERT(space->update_layout_min_size());
+        ACUL_ASSERT(remaining->required_size() == remaining->requested_size());
         acul::release(space);
     }
     {

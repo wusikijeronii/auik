@@ -379,7 +379,6 @@ namespace auik
         refresh_preview(preview_index());
         _preview->update_depth(_content_depth_range);
         _preview->invalidate_layout_measure();
-        invalidate_layout_measure();
         get_context().dirty_flags |= dirty_flags::redraw;
     }
 

@@ -1943,6 +1943,7 @@ namespace auik
             previous->reset_clip_rect_records();
         }
         _active_index = index;
+        invalidate_layout_measure();
         auto *current = active_child();
         set_child_ref_active(current, true);
         if (visible()) current->add_state_flags_inherit(widget_state_flags::visible);
@@ -2235,10 +2236,10 @@ namespace auik
     void collapse_header::set_label(string_view value)
     {
         if (!_label) return;
-        const acul::string next = value.str ? value.str : "";
-        if (_label->str() == next && (!value.translated || _label->translated_text())) return;
+        const auto current = _label->source_text();
+        if (current.translated == value.translated && acul::strcmp(current.str, value.str) == 0) return;
         _label->set_text(value);
-        if (!mark_changed()) invalidate_layout();
+        _changes |= detail::collapse_header_changes::label;
     }
 
     const acul::string &collapse_header::label() const
@@ -2251,7 +2252,7 @@ namespace auik
     {
         if (_expanded == value) return;
         _expanded = value;
-        invalidate_layout_measure();
+        _changes |= detail::collapse_header_changes::expanded;
     }
 
     void collapse_header::sync_expanded_state()
@@ -2267,46 +2268,28 @@ namespace auik
     {
         if (_style.tag_id == tag_id) return;
         _style = {theme::STYLE_ID_INVALID, tag_id};
-        set_rect_tag_id(current_header_style_tag());
-        _header_rect.id.tag_id = current_header_style_tag();
-        invalidate_layout();
+        _changes |= detail::collapse_header_changes::style;
     }
 
     void collapse_header::set_closed_style_tag(u32 tag_id)
     {
         if (_closed_style_tag == tag_id) return;
         _closed_style_tag = tag_id;
-        if (!_expanded)
-        {
-            set_rect_tag_id(current_header_style_tag());
-            _header_rect.id.tag_id = current_header_style_tag();
-        }
-        invalidate_layout();
+        _changes |= detail::collapse_header_changes::style;
     }
 
     void collapse_header::set_content_style_tag(u32 tag_id)
     {
         if (_content_style.tag_id == tag_id) return;
         _content_style = {theme::STYLE_ID_INVALID, tag_id};
-        _content_rect.id.tag_id = tag_id;
-        invalidate_layout();
+        _changes |= detail::collapse_header_changes::style;
     }
 
     void collapse_header::set_trigger_style_tag(u32 tag_id)
     {
         if (_trigger_style_tag == tag_id) return;
         _trigger_style_tag = tag_id;
-        if (_trigger)
-        {
-            acul::release(_trigger);
-            _trigger = acul::alloc<detail::popup_trigger>(_trigger_style_tag, AUIK_TAG_COLLAPSE_HEADER_TRIGGER,
-                                                          AUIK_ICON_CHEVRON_RIGHT, AUIK_ICON_CHEVRON_DOWN, true,
-                                                          amal::half_pi<f32>());
-            _trigger->set_update_target(this);
-            _trigger->set_hit_id(make_element_id(id(), AUIK_TAG_COLLAPSE_HEADER_TRIGGER, 0u));
-            _trigger->set_open(_expanded);
-        }
-        invalidate_layout();
+        _changes |= detail::collapse_header_changes::style;
     }
 
     style_update_flags collapse_header::update_style()
@@ -2379,7 +2362,8 @@ namespace auik
         // stretch controls the arranged width, but the intrinsic width must still describe
         // the content. fit-content ancestors and horizontal overflow detection both rely on it.
         const f32 resolved_w = amal::max(header_w, content_outer.x);
-        set_required_size({margin.x + margin.z + resolved_w, margin.y + margin.w + header_h + content_outer.y});
+        const auto required = fixed() ? style_size() : amal::vec2{resolved_w, header_h + content_outer.y};
+        set_required_size({margin.x + margin.z + required.x, margin.y + margin.w + required.y});
     }
 
     void collapse_header::update_layout(bool min_size_known)
@@ -2619,7 +2603,20 @@ namespace auik
 
     void collapse_header::on_change(change_event &event)
     {
-        if (event.target != id() || !attached()) return;
+        if (event.target != id() || !attached() || !_changes) return;
+        const auto changes = _changes;
+        _changes = {};
+        if (changes & detail::collapse_header_changes::label) _label->invalidate_layout_measure();
+        if (changes & detail::collapse_header_changes::style) _trigger->set_style_tag(_trigger_style_tag);
+        if (changes & detail::collapse_header_changes::expanded) apply_expansion_change();
+        else if (changes & detail::collapse_header_changes::style) update_style();
+
+        if (parent() && clip_id() != 0xFFFFu && parent()->clip_id() != 0xFFFFu)
+            sync_widget(style_update_flags::parent_layout | style_update_flags::redraw);
+    }
+
+    void collapse_header::apply_expansion_change()
+    {
         sync_expanded_state();
         if (!_expanded)
         {
@@ -2635,7 +2632,6 @@ namespace auik
         // An animation tick can redraw the header before the queued parent layout runs.
         update_style();
         if (_trigger) _trigger->start_icon_animation(_expanded);
-        invalidate_layout();
 
         if (!(widget_flags & widget_flags::cache_global)) return;
         const auto state = detail::find_widget_global_cache(id());
@@ -2659,21 +2655,15 @@ namespace auik
                 detail::set_widget_global_cache(id(), value);
             }
         }
+        if (_changes & detail::collapse_header_changes::label) _label->invalidate_layout_measure();
+        else if (_changes) invalidate_layout_measure();
+        if (_changes & detail::collapse_header_changes::style) _trigger->set_style_tag(_trigger_style_tag);
+        _changes = {};
         sync_expanded_state();
         block::on_attach();
     }
 
     void collapse_header::on_detach() { block::on_detach(); }
-
-    void collapse_header::invalidate_layout()
-    {
-        invalidate_layout_measure();
-        auto *layout_parent = parent();
-        if (!layout_parent || clip_id() == 0xFFFFu || layout_parent->clip_id() == 0xFFFFu) return;
-
-        // arrange from the owning window so margins start from the parent's allocated bounds.
-        sync_widget(style_update_flags::layout | style_update_flags::parent_layout | style_update_flags::redraw);
-    }
 
     style_update_flags dummy::update_style()
     {

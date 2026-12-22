@@ -648,6 +648,7 @@ namespace auik
     {
         if (index >= _items.size() || !_items[index].tab) return;
         _items[index].tab->set_text(text);
+        _items[index].tab->invalidate_layout_measure();
         rebuild_items();
         refresh_layout_owner(*this);
     }

@@ -427,8 +427,12 @@ namespace auik
         _title_storage = title.str ? title.str : "";
         _title.str = _title_storage.empty() ? nullptr : _title_storage.c_str();
         _title.translated = _title.str && title.translated;
-        if (_header_title) _header_title->set_text(_title);
-        invalidate_layout_measure();
+        if (_header_title)
+        {
+            _header_title->set_text(_title);
+            _header_title->invalidate_layout_measure();
+        }
+        else invalidate_layout_measure();
         if (attached()) detail::mark_layout_dirty();
     }
 
@@ -865,6 +869,14 @@ namespace auik
         return changed;
     }
 
+    void window::set_window_required_size(const amal::vec4 &border, const amal::vec2 &content, f32 chrome_height)
+    {
+        const auto required = fixed() ? requested_size()
+                                      : amal::vec2{border.x + content.x + border.z,
+                                                   border.y + chrome_height + content.y + border.w};
+        set_required_size(amal::max(_min_size, required));
+    }
+
     void window::update_layout_min_size_force()
     {
         const amal::vec4 border = window_border_insets(resolved_window_style());
@@ -883,9 +895,7 @@ namespace auik
         const amal::vec2 children_min_size = _content_block ? _content_block->required_size() : amal::vec2{0.0f, 0.0f};
 
         const f32 header_height = get_window_header_height(_header, *this);
-        set_required_size(
-            amal::max(_min_size, amal::vec2{border.x + children_min_size.x + border.z,
-                                            border.y + header_height + menu_height + children_min_size.y + border.w}));
+        set_window_required_size(border, children_min_size, header_height + menu_height);
     }
 
     void window::update_layout(bool min_size_known)
@@ -956,9 +966,7 @@ namespace auik
             const amal::vec2 children_min_size =
                 _content_block ? _content_block->required_size() : amal::vec2{0.0f, 0.0f};
             const f32 header_height = get_window_header_height(_header, *this);
-            set_required_size(amal::max(
-                _min_size, amal::vec2{border.x + children_min_size.x + border.z,
-                                      border.y + header_height + menu_height + children_min_size.y + border.w}));
+            set_window_required_size(border, children_min_size, header_height + menu_height);
 
             const f32 header_top_y = position().y + border.y;
             const f32 header_bottom_y =
@@ -1032,9 +1040,7 @@ namespace auik
 
         const amal::vec2 children_min_size = _content_block ? _content_block->required_size() : amal::vec2{0.0f, 0.0f};
         const f32 header_height = get_window_header_height(_header, *this);
-        set_required_size(
-            amal::max(_min_size, amal::vec2{border.x + children_min_size.x + border.z,
-                                            border.y + header_height + menu_height + children_min_size.y + border.w}));
+        set_window_required_size(border, children_min_size, header_height + menu_height);
 
         const f32 header_top_y = position().y + border.y;
         const f32 header_bottom_y =

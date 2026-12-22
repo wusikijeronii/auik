@@ -510,7 +510,8 @@ namespace auik
     void textbox::draw(draw_ctx &ctx)
     {
         const bool transient = ctx.reason & draw_reason_flags::transient;
-        const bool draw_transient_payload = transient || (ctx.reason & draw_reason_flags::record);
+        // Cached widgets record their overlay separately after the regular widget tree.
+        const bool draw_transient_payload = transient || (!this->transient() && (ctx.reason & draw_reason_flags::record));
         const f32 selection_z = detail::next_depth(depth_range());
         if (!transient)
         {

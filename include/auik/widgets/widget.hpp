@@ -224,7 +224,11 @@ namespace auik
         }
         inline bool width_fixed() const { return size_static_layout(requested_size().x); }
         inline bool height_fixed() const { return size_static_layout(requested_size().y); }
-        inline bool fixed() const { return width_fixed() && height_fixed(); }
+        inline bool fixed() const
+        {
+            const auto requested = requested_size();
+            return size_static_layout(requested.x) && size_static_layout(requested.y);
+        }
         inline bool hittable() const { return widget_flags & widget_flags::hittable; }
         inline bool can_emit_hit(const draw_ctx &ctx) const { return hittable() && ctx.hit_allowed; }
         inline bool read_only() const { return widget_flags & widget_flags::read_only; }
@@ -353,14 +357,8 @@ namespace auik
         }
 
         virtual void update_layout_min_size_force() { set_required_size(size()); }
-        void invalidate_layout_measure()
-        {
-            for (class widget *widget = this; widget; widget = widget->_parent)
-            {
-                widget->_layout_dirty_flags |= layout_dirty_measure;
-                widget->_layout_dirty_flags &= ~layout_measure_updated;
-            }
-        }
+        // Returns the arrange target for callers that also request a parent layout.
+        widget *invalidate_layout_measure() { return layout_update_target(layout_request::invalidate_measure); }
 
         inline bool update_layout_min_size()
         {
@@ -382,7 +380,7 @@ namespace auik
         AUIK_EXPORT virtual void back_hit_depth();
         AUIK_EXPORT virtual void restore_hit_depth();
         AUIK_NO_EXPORT virtual style_update_flags update_style() = 0;
-        style_update_flags update_style_invalidated()
+        style_update_flags update_style_invalidated(widget **layout_target = nullptr)
         {
             auto &ctx = detail::get_context();
             const bool force_resolution = style_invalidated();
@@ -391,7 +389,11 @@ namespace auik
             const style_update_flags flags = update_style();
             if (restore_styles_flag) ctx.dirty_flags &= ~dirty_flags::styles;
             _widget_state_flags &= ~widget_state_flags::style_invalidated;
-            if (flags & (style_update_flags::layout | style_update_flags::parent_layout)) invalidate_layout_measure();
+            if (flags & (style_update_flags::layout | style_update_flags::parent_layout))
+            {
+                auto *target = invalidate_layout_measure();
+                if (layout_target) *layout_target = target;
+            }
             return flags;
         }
         // A container may suppress event-driven style updates for a child that it does not currently draw.
@@ -556,6 +558,41 @@ namespace auik
 
     private:
         friend struct detail::widget_state_access;
+        friend AUIK_EXPORT widget *resolve_parent_layout_update_target(widget *, bool);
+
+        enum class layout_request : u8
+        {
+            resolve,
+            visibility_change,
+            invalidate_measure
+        };
+
+        widget *layout_update_target(layout_request request)
+        {
+            const bool invalidate = request == layout_request::invalidate_measure;
+            // A depth zone limits arrange. Measure dependencies can cross it
+            // (e.g. a window measures its content block).
+            auto *target = this;
+            for (auto *node = this; node; node = node->_parent)
+            {
+                if (invalidate)
+                {
+                    node->_layout_dirty_flags |= layout_dirty_measure;
+                    node->_layout_dirty_flags &= ~layout_measure_updated;
+                }
+                // A change to the boundary itself can still resize its parent.
+                if (node != this && node->fixed()) break;
+                if (target != node || !node->_parent) continue;
+                if (node->_parent->_depth_zone == _depth_zone) target = node->_parent;
+                else if (!invalidate)
+                {
+                    if (request == layout_request::visibility_change && node == this && position_undefined(position()))
+                        return node->_parent;
+                    break;
+                }
+            }
+            return target;
+        }
         friend void detail::defer_widget_update(widget *, acul::unique_function<void()>);
 
         acul::shared_ptr<bool> _deferred_update_live;

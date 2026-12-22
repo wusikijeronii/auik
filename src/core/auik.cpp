@@ -494,11 +494,12 @@ namespace auik
                 if (it == ctx.id_map.end() || it->second != expected_widget) return;
                 class widget *widget = it->second;
                 if (!accepts_style_update(widget)) return;
-                const auto style_flags = widget->update_style_invalidated();
+                class widget *target = nullptr;
+                const auto style_flags = widget->update_style_invalidated(&target);
                 if (style_flags == style_update_flags::none) return;
                 if (style_flags & style_update_flags::parent_layout)
                 {
-                    if (class widget *target = resolve_parent_layout_update_target(widget))
+                    if (target)
                     {
                         target->update_layout(false);
                         target->update_draw_commands(get_draw_reason_from_style_update(style_flags));
@@ -1343,6 +1344,17 @@ namespace auik
         ctx.io.last_drag_pos = cursor_position;
     }
 
+    static widget *registered_layout_owner(widget *owner)
+    {
+        const auto &map = detail::get_context().id_map;
+        for (; owner; owner = owner->parent())
+        {
+            const auto it = map.find(owner->id());
+            if (it != map.end() && it->second == owner) return owner;
+        }
+        return nullptr;
+    }
+
     AUIK_EXPORT void detail::request_style_refresh(class widget *widget)
     {
         if (!widget || !detail::g_context) return;
@@ -1361,22 +1373,12 @@ namespace auik
             widget->invalidate_layout_measure();
             return;
         }
-        const auto style_flags = widget->update_style_invalidated();
+        class widget *target = nullptr;
+        const auto style_flags = widget->update_style_invalidated(&target);
         if (style_flags == style_update_flags::none) return;
 
-        class widget *owner = nullptr;
-        if (style_flags & style_update_flags::parent_layout) owner = resolve_parent_layout_update_target(widget);
-        else owner = widget;
-
-        for (auto *candidate = owner; candidate; candidate = candidate->parent())
-        {
-            auto it = ctx.id_map.find(candidate->id());
-            if (it == ctx.id_map.end() || it->second != candidate) continue;
-            owner = candidate;
-            break;
-        }
-        auto owner_it = ctx.id_map.find(owner->id());
-        if (owner_it == ctx.id_map.end() || owner_it->second != owner) return;
+        auto *owner = (style_flags & style_update_flags::parent_layout) ? registered_layout_owner(target) : widget;
+        if (!owner) return;
 
         const u32 owner_id = owner->id();
         class widget *expected_owner = owner;
@@ -1407,11 +1409,11 @@ namespace auik
         const auto attached = ctx.id_map.find(widget->id());
         if (attached == ctx.id_map.end() || attached->second != widget) return;
 
-        class widget *owner =
-            flags & style_update_flags::parent_layout ? resolve_parent_layout_update_target(widget) : widget;
+        auto *owner = widget;
+        if (flags & style_update_flags::parent_layout)
+            owner = registered_layout_owner(widget->invalidate_layout_measure());
+        else if (flags & style_update_flags::layout) widget->invalidate_layout_measure();
         if (!owner) return;
-        if (flags & (style_update_flags::layout | style_update_flags::parent_layout))
-            widget->invalidate_layout_measure();
         const u32 owner_id = owner->id();
         class widget *expected_owner = owner;
         add_render_command([owner_id, expected_owner, flags]() {

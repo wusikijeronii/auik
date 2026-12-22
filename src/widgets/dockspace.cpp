@@ -555,6 +555,26 @@ namespace auik
         if (current != previous && _on_tab_switched && attached()) _on_tab_switched(id, previous, current);
     }
 
+    bool dockspace::activate_window(window *window)
+    {
+        for (dock_node_id id = 0; id < _tree.nodes().size(); ++id)
+        {
+            auto &node = _tree.nodes()[id];
+            for (u32 index = 0; index < node.windows.size(); ++index)
+            {
+                if (node.windows[index] != window) continue;
+                set_node_collapsed(id, false);
+                if (node.tabbar && node.active_window_index != index)
+                {
+                    node.tabbar->set_selected(node.tabbar->item_element_id(index));
+                    handle_tabbar_changed(id, tabbar_change_reason::selection);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     void dockspace::add_window(dock_node_id node, window *window)
     {
         auto *n = this->node(node);

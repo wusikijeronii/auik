@@ -114,6 +114,7 @@ namespace auik
         AUIK_EXPORT void set_docking_enabled(bool enabled);
         AUIK_EXPORT void set_tabpanel_enabled(bool enabled);
         AUIK_EXPORT void update_drag_zones();
+        AUIK_EXPORT bool activate_window(window *window);
         AUIK_EXPORT void add_window(dock_node_id node, window *window);
         AUIK_EXPORT bool dock_drag_window_to_tab_panel(window *window, dock_node_id node);
         AUIK_EXPORT void undock_window(dock_node_id node, window *window);

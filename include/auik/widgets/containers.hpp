@@ -371,6 +371,20 @@ namespace auik
         size_t _active_index = 0u;
     };
 
+    namespace detail
+    {
+        struct collapse_header_changes_scope
+        {
+            enum enum_type : u8
+            {
+                label = 0x01,
+                expanded = 0x02,
+                style = 0x04
+            };
+        };
+        ACUL_ENUM_FLAGS(collapse_header_changes);
+    } // namespace detail
+
     class collapse_header final : public block
     {
     public:
@@ -378,6 +392,7 @@ namespace auik
                                              u32 style_tag_id);
         AUIK_EXPORT ~collapse_header() override;
 
+        // Batch property changes, then call mark_changed() once on the header.
         AUIK_EXPORT void set_label(string_view value);
         AUIK_EXPORT const acul::string &label() const;
         bool translated_label() const { return _label && _label->translated_text(); }
@@ -418,8 +433,8 @@ namespace auik
 
     private:
         void sync_expanded_state();
+        void apply_expansion_change();
         u32 current_header_style_tag() const;
-        void invalidate_layout();
 
         text *_label = nullptr;
         detail::popup_trigger *_trigger = nullptr;
@@ -432,6 +447,7 @@ namespace auik
         u32 _closed_style_tag = AUIK_STYLE_TAG_COLLAPSE_HEADER_CLOSED;
         u32 _trigger_style_tag = AUIK_STYLE_TAG_COLLAPSE_HEADER_TRIGGER;
         bool _expanded = true;
+        detail::collapse_header_changes _changes{};
     };
 
     class AUIK_CLASS_EXPORT dummy final : public widget, public umbf::block

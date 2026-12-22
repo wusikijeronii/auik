@@ -247,6 +247,8 @@ namespace auik
         AUIK_EXPORT virtual void on_focus(bool focused) override;
         AUIK_EXPORT virtual void on_hover(hover_state state) override;
         AUIK_EXPORT virtual void on_click(mouse_key key, key_press_state state, u32 click_count) override;
+        AUIK_NO_EXPORT void set_window_required_size(const amal::vec4 &border, const amal::vec2 &content,
+                                                     f32 chrome_height);
         AUIK_NO_EXPORT const style &resolved_window_style() const;
     };
 

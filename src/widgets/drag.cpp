@@ -60,7 +60,7 @@ namespace auik
         // as the original decimal value, without imposing a fixed number of displayed decimal places.
         constexpr f64 max_accumulated_error_ulps = 4.0;
         const f64 tolerance = max_accumulated_error_ulps * static_cast<f64>(acul::numeric_limits<T>::epsilon()) *
-                              amal::max(amal::abs(value), 1.0);
+                              amal::abs(value);
         f64 scale = 1.0;
         for (int digits = 0; digits < acul::numeric_limits<T>::max_digits10; ++digits)
         {
@@ -774,7 +774,7 @@ namespace auik
                 affix->update_depth(this->_text.depth_range());
             }
             else affix->set_text(text.str ? text : string_view{""});
-            this->invalidate_layout_measure();
+            affix->invalidate_layout_measure();
         }
 
         template <class drag>

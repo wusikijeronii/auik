@@ -30,15 +30,15 @@ namespace auik
         return popup_range;
     }
 
-    static void sync_widget_after_style_update(class widget *widget, style_update_flags style_flags)
+    static void sync_menu_item_style(class widget *widget)
     {
-        if (!widget || style_flags == style_update_flags::none) return;
+        class widget *target = nullptr;
+        const auto style_flags = widget->update_style_invalidated(&target);
+        if (style_flags == style_update_flags::none) return;
 
         auto &ctx = detail::get_context();
         if (style_flags & style_update_flags::parent_layout)
         {
-            class widget *target = widget->parent() ? widget->parent() : widget;
-            while (target->parent() && !target->fixed()) target = target->parent();
             target->update_layout(false);
             target->update_draw_commands(get_draw_reason_from_style_update(style_flags));
             ctx.dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
@@ -571,8 +571,7 @@ namespace auik
                 if (!child || child->rect().id.tag_id != AUIK_TAG_COMBO_BOX_ITEM) continue;
                 auto *item = static_cast<popup_item *>(child);
                 item->sync_selection_state(_selected_enabled, is_item_selected(popup_child_item_id(child)));
-                const auto style_flags = item->update_style_invalidated();
-                sync_widget_after_style_update(item, style_flags);
+                sync_menu_item_style(item);
             }
         }
         mark_host_refresh_request();
@@ -649,7 +648,7 @@ namespace auik
         {
             auto *popup_item = static_cast<class popup_item *>(child);
             popup_item->sync_menu_item_flags(item);
-            sync_widget_after_style_update(popup_item, popup_item->update_style_invalidated());
+            sync_menu_item_style(popup_item);
         }
         request_redraw();
     }
@@ -1662,8 +1661,17 @@ namespace auik
             if (it == ctx.id_map.end() || it->second != this) return;
             auto *menu = static_cast<menu_bar *>(it->second);
             if (menu->parent() != owner_parent) return;
-            menu->close_all();
-            menu->update_draw_commands(draw_reason_flags::external);
+            auto *popup = dynamic_cast<popup_menu *>(menu->focus_parent());
+            if (popup && popup->menu_model() == menu)
+            {
+                popup->set_open(false);
+                popup->update_draw_commands(draw_reason_flags::external);
+            }
+            else
+            {
+                menu->close_all();
+                menu->update_draw_commands(draw_reason_flags::external);
+            }
             request_redraw();
         }
     }

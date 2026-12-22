@@ -12,7 +12,6 @@
 #define AUIK_TEXT_SHRINK_RECORD_MIN_REMOVED 64
 #define AUIK_ETEXT_CARET_ON_TIME            0.80
 #define AUIK_ETEXT_CARET_PERIOD             1.20
-#define AUIK_ETEXT_CARET_TASK_BIT           0x01u
 
 namespace auik
 {
@@ -206,7 +205,6 @@ namespace auik
             set_multiline(text->wrap == text_wrap_mode::word);
             set_overflow_mode(text->overflow);
         }
-        if (flags & (style_update_flags::layout | style_update_flags::parent_layout)) invalidate_layout_measure();
         return flags;
     }
 
@@ -381,7 +379,8 @@ namespace auik
         }
 
         auto measure_config = _layout_config;
-        if (width_mode() == text_layout_width_mode::bounds && size_concrete(size().x) && size().x > 0.0f &&
+        if (width_mode() == text_layout_width_mode::bounds && measure_config.max_width <= 0.0f &&
+            size_concrete(size().x) && size().x > 0.0f &&
             (width_fixed() || multiline()))
             measure_config.max_width = amal::max(size().x - margin.x - margin.z - padding.x - padding.z, 0.0f);
 
@@ -402,6 +401,8 @@ namespace auik
         amal::vec2 min_size = _layout_result.size;
         min_size.y = resolve_layout_height_for_widget(*this, _layout_result);
         if (width_fixed() && !width_fill()) min_size.x = style_size().x;
+        // Inherited fill still needs an intrinsic width for parents that size themselves to the label.
+        else if (size_fill(inline_size().x) && width_mode() == text_layout_width_mode::bounds) min_size.x = 0.0f;
         else if (size_concrete(size().x) && size().x > 0.0f && multiline())
             min_size.x = amal::max(min_size.x, size().x);
 
@@ -426,7 +427,7 @@ namespace auik
         const bool measure_matches_bounds = layout_measure_was_updated() &&
                                             width_mode() == text_layout_width_mode::bounds &&
                                             _layout_config.max_width <= 0.0f && size_concrete(measured_bounds.x) &&
-                                            measured_bounds.x > 0.0f && (width_fixed() || multiline());
+                                            measured_bounds.x > 0.0f && (width_fixed() || (multiline() && !width_fill()));
         const f32 min_width = text_style_min_width(*this, style);
         const f32 min_height = text_style_min_height(*this, style);
         const amal::vec2 required_outer = required_size();
@@ -452,8 +453,8 @@ namespace auik
             effective_max_width = inner_size.x;
         const bool single_line_measure_fits = !multiline() && !_layout_result.truncated && effective_max_width > 0.0f &&
                                               _layout_result.size.x <= effective_max_width;
-        const bool layout_fits_bounds =
-            !multiline() || effective_max_width <= 0.0f || _layout_result.size.x <= effective_max_width;
+        const bool layout_fits_bounds = width_mode != text_layout_width_mode::bounds ||
+                                        effective_max_width <= 0.0f || _layout_result.size.x <= effective_max_width;
         const bool reuse_layout =
             layout_fits_bounds &&
             (!width_changed || width_mode != text_layout_width_mode::bounds || _layout_config.max_width > 0.0f ||
@@ -468,7 +469,14 @@ namespace auik
             const f32 resolved_width = auto_width ? amal::max(_layout_result.size.x, min_width)
                                                   : amal::max(_layout_result.size.x, inner_size.x);
             if (auto_width) outer_size.x = resolved_width + padding.x + padding.z;
-            if (auto_height) outer_size.y = resolved_height + padding.y + padding.w;
+            if (multiline() && width_fill() && width_mode == text_layout_width_mode::bounds &&
+                !height_fixed() && !height_fill())
+            {
+                // Wrapping is resolved after the parent assigns a width. Reserve the resulting rows.
+                outer_size.y = resolved_height + padding.y + padding.w;
+                set_required_size({required_outer.x, outer_size.y + margin.y + margin.w});
+            }
+            else if (auto_height) outer_size.y = resolved_height + padding.y + padding.w;
             set_layout_size(outer_size);
         }
         widget::update_layout(true);
@@ -815,7 +823,7 @@ namespace auik
     struct etext_edit_data
     {
         f64 caret_anim_reset_time = 0.0;
-        u8 flags = 0;
+        u64 caret_task = 0;
     };
 
     etext::etext(u32 id, acul::string text_, amal::vec2 inline_size, struct widget_flags flags,
@@ -854,7 +862,7 @@ namespace auik
     {
         if (!disabled || !_edit) return;
         cancel_delayed_tasks(id());
-        _edit->flags &= ~AUIK_ETEXT_CARET_TASK_BIT;
+        _edit->caret_task = 0;
         erase_widget_from_transient_cache(this);
     }
 
@@ -932,11 +940,17 @@ namespace auik
         }
 
         add_render_command<detail::focus_event_traits>(this, [this, focused]() {
-            if (focused) push_widget_to_transient_cache(this);
-            else erase_widget_from_transient_cache(this);
+            if (!focused)
+            {
+                if (_edit->caret_task) cancel_delayed_task(_edit->caret_task);
+                _edit->caret_task = 0;
+                // Removing an attached transient also invalidates its primary text records.
+                if (erase_widget_from_transient_cache(this)) redraw_all_commands();
+                return;
+            }
+            push_widget_to_transient_cache(this);
             reset_caret_blink();
-            if (focused) schedule_caret_blink();
-            rebuild_selection_rect_cache();
+            schedule_caret_blink();
             update_draw_commands(draw_reason_flags::transient);
             detail::get_context().dirty_flags |= dirty_flags::redraw;
         });
@@ -946,7 +960,7 @@ namespace auik
     {
         if (key != mouse_key::left || state != key_press_state::press) return;
         set_style_state(style_state::focus);
-        if (click_count >= 3) select_all_text();
+        if (click_count >= 3) return select_all_text();
         else if (click_count == 2) select_word_at_point(get_mouse_pos());
         else collapse_cursor_at_point(get_mouse_pos());
         add_render_command<detail::click_event_traits>(this, [this]() { apply_edit_render_update(false); });
@@ -1020,14 +1034,16 @@ namespace auik
 
         if ((ctx.reason & draw_reason_flags::invalidate))
         {
+            if (auto *stream = get_primary_quads_stream())
+                for (auto &slot : _selection_draw_ids) invalidate_render_draw(stream, slot);
+            if (auto *stream = get_overlay_quads_stream()) invalidate_render_draw(stream, _caret);
             text::draw(ctx);
-            _selection_draw_ids.clear();
-            _caret = {};
             return;
         }
 
         if (!transient)
         {
+            rebuild_selection_rect_cache();
             auto *selection_stream = get_primary_quads_stream();
             const f32 selection_z = (depth_range().x + z_order()) * 0.5f;
             if (selection_stream)
@@ -1059,6 +1075,7 @@ namespace auik
             }
 
             text::draw(ctx);
+            if (this->transient() && (ctx.reason & draw_reason_flags::record)) return;
         }
 
         auto *quads_stream = get_overlay_quads_stream();
@@ -1095,15 +1112,16 @@ namespace auik
     {
         if (!_edit) return;
         detail::update_window_time(detail::get_context().window_ctx);
+        if (_edit->caret_task) cancel_delayed_task(_edit->caret_task);
         _edit->caret_anim_reset_time = detail::get_context().window_ctx->time;
-        _edit->flags &= ~AUIK_ETEXT_CARET_TASK_BIT;
+        _edit->caret_task = 0;
     }
 
     void etext::schedule_caret_blink()
     {
         if (!_edit) return;
         if (detail::get_context().focus_id != id()) return;
-        if (_edit->flags & AUIK_ETEXT_CARET_TASK_BIT) return;
+        if (_edit->caret_task) return;
 
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 now = detail::get_context().window_ctx->time;
@@ -1111,15 +1129,14 @@ namespace auik
         const f64 phase = amal::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD);
         const f64 remaining =
             phase < AUIK_ETEXT_CARET_ON_TIME ? (AUIK_ETEXT_CARET_ON_TIME - phase) : (AUIK_ETEXT_CARET_PERIOD - phase);
-        _edit->flags |= AUIK_ETEXT_CARET_TASK_BIT;
-        schedule_delayed_host_task(id(), now + (remaining > 0.001 ? remaining : 0.001),
-                                   [this]() { update_transient_draw_commands(); });
+        _edit->caret_task = schedule_delayed_host_task(
+            id(), now + (remaining > 0.001 ? remaining : 0.001), [this]() { update_transient_draw_commands(); });
     }
 
     void etext::update_transient_draw_commands()
     {
         if (!_edit) return;
-        _edit->flags &= ~AUIK_ETEXT_CARET_TASK_BIT;
+        _edit->caret_task = 0;
         if (detail::get_context().focus_id != id()) return;
         update_draw_commands(draw_reason_flags::transient);
         detail::get_context().dirty_flags |= dirty_flags::redraw;
@@ -1128,27 +1145,10 @@ namespace auik
 
     void etext::apply_edit_render_update(bool layout_dirty)
     {
-        if (layout_dirty)
-        {
-            update_layout(false);
-            rebuild_selection_rect_cache();
-            update_draw_commands(draw_reason_flags::layout);
-        }
-        else
-        {
-            rebuild_selection_rect_cache();
-            if (edit_draw_slots_need_record()) redraw_all_commands();
-            else update_draw_commands(draw_reason_flags::transient);
-        }
+        if (layout_dirty) update_layout(false);
+        update_draw_commands(layout_dirty ? draw_reason_flags::layout : draw_reason_flags::none);
         detail::get_context().dirty_flags |= dirty_flags::redraw | dirty_flags::hit_rect_update;
         schedule_caret_blink();
-    }
-
-    bool etext::edit_draw_slots_need_record() const
-    {
-        if (_selection_draw_ids.size() < _selection_rects.size()) return true;
-        if (!read_only() && _caret.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
-        return false;
     }
 
     int etext::cursor_from_point(const amal::vec2 &point) const

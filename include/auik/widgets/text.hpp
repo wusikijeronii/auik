@@ -235,7 +235,6 @@ namespace auik
         void schedule_caret_blink();
         void apply_edit_render_update(bool layout_dirty);
         void update_transient_draw_commands();
-        bool edit_draw_slots_need_record() const;
         void on_disabled_changed(bool disabled) override;
     };
 
