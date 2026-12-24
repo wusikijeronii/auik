@@ -2,6 +2,7 @@
 
 #include <acul/functional/unique_function.hpp>
 #include <acul/hash/hashmap.hpp>
+#include <acul/memory/unique_ptr.hpp>
 #include <acul/pair.hpp>
 #include <acul/string/string.hpp>
 #include <acul/utility.hpp>
@@ -39,7 +40,6 @@ namespace auik
         class widget *widget = nullptr;
         acul::unique_function<void()> on_close = nullptr;
         bool prevent_close = false;
-        u32 group_id = 0u;
     };
 
     template <typename... Args> acul::vector<modal_button> make_modal_button_list(Args &&...args)
@@ -80,6 +80,8 @@ namespace auik
         AUIK_EXPORT void set_icon(image *image);
         void set_icon(texture_id texture_id, const amal::vec2 &size,
                       const amal::rect &uv_rect = {{0.0f, 0.0f}, {1.0f, 1.0f}});
+        // Takes ownership. A null label disables batch actions for this queue.
+        AUIK_EXPORT void set_apply_all_label(class text *label);
         AUIK_EXPORT void set_modal_width(f32 value);
         f32 modal_width() const { return _modal_width; }
         AUIK_EXPORT void push(modal_message &&message);
@@ -128,7 +130,6 @@ namespace auik
             acul::unique_function<void()> on_close = nullptr;
             bool custom = false;
             bool prevent_close = false;
-            u32 group_id = 0u;
         };
 
         bool attached() const;
@@ -155,7 +156,8 @@ namespace auik
         acul::hashmap<u32, u32> _group_counts;
         modal_icon _icon{};
         f32 _modal_width = AUIK_MODAL_WINDOW_WIDTH;
-        bool _batch_apply = false;
+        acul::unique_ptr<class text> _apply_all_label;
+        class checkbox *_batch_checkbox = nullptr;
         bool _rebuild_pending = false;
         bool _close_all_pending = false;
         int _prevent_close_count = 0;

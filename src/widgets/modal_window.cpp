@@ -45,8 +45,15 @@ namespace auik
 
         ~modal_controls_row() override
         {
+            // The queue reuses its label across dialogs.
+            if (_label)
+            {
+                _label->reset_draw_records();
+                _label->set_focus_parent(nullptr);
+                _label->set_parent(nullptr);
+            }
             for (auto *child : _children)
-                if (child) acul::release(child);
+                if (child != _label) acul::release(child);
         }
 
         style_update_flags update_style() override
@@ -363,6 +370,7 @@ namespace auik
         if (_modal->signature() == AUIK_TAG_MODAL_WINDOW) static_cast<modal_window *>(_modal)->set_queue(nullptr);
         acul::release(_modal);
         _modal = nullptr;
+        _batch_checkbox = nullptr;
         if (invalidate_draw) request_redraw();
     }
 
@@ -378,7 +386,7 @@ namespace auik
         if (index >= _entries.size()) return;
         auto &entry = _entries[index];
         if (entry.prevent_close && _prevent_close_count > 0) --_prevent_close_count;
-        decrement_group_count(entry.group_id);
+        decrement_group_count(entry.message.group_id);
         if (entry.widget) acul::release(entry.widget);
         _entries.erase(_entries.begin() + index);
     }
@@ -393,6 +401,7 @@ namespace auik
         if (modal->attached()) modal->on_detach();
         if (modal->signature() == AUIK_TAG_MODAL_WINDOW) static_cast<modal_window *>(modal)->set_queue(nullptr);
         _modal = nullptr;
+        _batch_checkbox = nullptr;
         acul::release(modal);
         if (!_entries.empty()) erase_entry(0u);
         focus_widget(nullptr);
@@ -406,7 +415,6 @@ namespace auik
         clear_modal();
         release_pending_entries();
         _group_counts.clear();
-        _batch_apply = false;
         _rebuild_pending = false;
         _close_all_pending = false;
         _prevent_close_count = 0;
@@ -566,7 +574,8 @@ namespace auik
         if (hover_id.widget_id == id() && hover_id.tag_id == AUIK_MODAL_BATCH_ID && state == key_press_state::press)
         {
             add_render_command<detail::click_event_traits>(this, [this]() {
-                _batch_apply = !_batch_apply;
+                if (!_batch_checkbox) return;
+                _batch_checkbox->set_value(!_batch_checkbox->value());
                 update_modal_draw_commands(draw_reason_flags::external);
             });
             return;
@@ -591,6 +600,16 @@ namespace auik
         if (drag_id.widget_id != id() || drag_id.tag_id != AUIK_TAG_MODAL_WINDOW) return;
         modal->translate(delta);
         update_modal_draw_commands(draw_reason_flags::external);
+    }
+
+    void modal_queue::set_apply_all_label(text *label)
+    {
+        if (_apply_all_label.get() == label) return;
+        const bool rebuild = _modal && group_count(_entries.front().message.group_id) > 1u;
+        if (rebuild) clear_modal();
+        _apply_all_label.reset(label);
+        if (label) label->set_style_tag(AUIK_STYLE_TAG_MODAL_BATCH_LABEL);
+        if (rebuild) request_modal_rebuild();
     }
 
     void modal_queue::set_icon(image *image)
@@ -625,7 +644,6 @@ namespace auik
         if (message.group_id != 0u) ++_group_counts[message.group_id];
         modal_entry entry;
         entry.prevent_close = message.prevent_close;
-        entry.group_id = message.group_id;
         entry.message = acul::move(message);
         _entries.push_back(acul::move(entry));
         request_modal_rebuild();
@@ -640,6 +658,7 @@ namespace auik
     bool modal_queue::update_locale()
     {
         bool changed = widget::update_locale();
+        if (_apply_all_label) changed |= _apply_all_label->update_locale();
         if (_modal) changed |= _modal->update_locale();
         return changed;
     }
@@ -649,13 +668,11 @@ namespace auik
         if (!modal.widget) return;
         modal.widget->set_widget_flag(widget_flags::attachable);
         if (modal.prevent_close) ++_prevent_close_count;
-        if (modal.group_id != 0u) ++_group_counts[modal.group_id];
         modal_entry entry;
         entry.widget = modal.widget;
         entry.on_close = acul::move(modal.on_close);
         entry.custom = true;
         entry.prevent_close = modal.prevent_close;
-        entry.group_id = modal.group_id;
         _entries.push_back(acul::move(entry));
         request_modal_rebuild();
     }
@@ -768,16 +785,13 @@ namespace auik
         message_row->add_child(body, centered);
         modal->add_child(message_row);
 
-        checkbox *batch_checkbox = nullptr;
         text *batch_label = nullptr;
-        if (message.group_id != 0u && group_count(message.group_id) > 1u)
+        if (_apply_all_label && group_count(message.group_id) > 1u)
         {
-            batch_checkbox =
-                acul::alloc<checkbox>(AUIK_MODAL_BATCH_ID, _batch_apply, MODAL_INTERNAL_HITTABLE_WIDGET_FLAGS);
-            batch_label =
-                acul::alloc<text>(AUIK_MODAL_BATCH_ID, "apply to all", amal::vec2{90.0f, 0.0f},
-                                  MODAL_INTERNAL_WIDGET_FLAGS, make_text_layout_flags(text_overflow_mode::ellipsis));
-            batch_label->set_style_tag(AUIK_STYLE_TAG_MODAL_BATCH_LABEL);
+            _batch_checkbox =
+                acul::alloc<checkbox>(AUIK_MODAL_BATCH_ID, false, MODAL_INTERNAL_HITTABLE_WIDGET_FLAGS);
+            batch_label = _apply_all_label.get();
+            batch_label->invalidate_style();
         }
 
         acul::vector<text_button *> buttons;
@@ -791,7 +805,7 @@ namespace auik
                 MODAL_INTERNAL_HITTABLE_WIDGET_FLAGS, event_flags::none, button_style);
             buttons.push_back(button);
         }
-        modal->add_child(acul::alloc<modal_controls_row>(id(), batch_checkbox, batch_label, acul::move(buttons)));
+        modal->add_child(acul::alloc<modal_controls_row>(id(), _batch_checkbox, batch_label, acul::move(buttons)));
 
         modal->set_parent(this);
         modal->set_focus_parent(this);
@@ -809,8 +823,8 @@ namespace auik
         if (_entries.empty() || _entries.front().custom) return;
         if (button_index >= _entries.front().message.buttons.size()) return;
 
-        const u32 active_group_id = _entries.front().group_id;
-        const bool consume_all = _batch_apply && active_group_id != 0u && group_count(active_group_id) > 1u;
+        const u32 active_group_id = _entries.front().message.group_id;
+        const bool consume_all = _batch_checkbox && _batch_checkbox->value();
 
         bool first = true;
         for (size_t i = 0; i < _entries.size();)
@@ -822,7 +836,7 @@ namespace auik
                 continue;
             }
             auto &message = entry.message;
-            const bool consume_message = first || (consume_all && entry.group_id == active_group_id);
+            const bool consume_message = first || (consume_all && message.group_id == active_group_id);
             if (!consume_message)
             {
                 ++i;
@@ -851,7 +865,6 @@ namespace auik
 
             if (!consume_all) break;
         }
-        _batch_apply = false;
         rebuild_modal();
     }
 
