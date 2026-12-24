@@ -394,6 +394,12 @@ namespace auik
         window->sync_window_flags();
         window->reset_clip_rect_records();
         window->update_style_invalidated();
+        if (window->preserves_dock_size())
+        {
+            // Keep the floating request in inline_size, including across UI snapshots.
+            window->set_requested_size(AUIK_SIZE_FIT);
+            window->invalidate_layout_measure();
+        }
         auto &map = detail::get_context().id_map;
         const bool dockspace_attached = map.find(id()) != map.end();
         if (dockspace_attached && (window->widget_flags & widget_flags::attachable))
@@ -403,7 +409,6 @@ namespace auik
     void dockspace::detach_window(window *window, const amal::rect *undocked_bounds)
     {
         if (!window) return;
-        const bool fit_height = window->preserves_dock_size();
         auto &map = detail::get_context().id_map;
         const bool window_attached = map.find(window->id()) != map.end();
         if (window_attached && (window->widget_flags & widget_flags::attachable))
@@ -413,7 +418,10 @@ namespace auik
         window->set_parent(nullptr);
         window->set_focus_parent(nullptr);
         window->update_style_invalidated();
-        window->set_auto_size(false, fit_height);
+        const auto request = window->resolve_style_size_from_inline(window->inline_size(), window->size());
+        window->set_requested_size(request);
+        window->_auto_size = {size_fit(request.x), size_fit(request.y)};
+        window->invalidate_layout_measure();
     }
 
     window *dockspace::active_window(struct node &node)

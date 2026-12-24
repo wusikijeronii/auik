@@ -89,6 +89,7 @@ namespace auik
 
         inline void apply_render_update(bool layout_dirty, draw_reason_flags reason = draw_reason_flags::external)
         {
+            if (!visible() || clip_id() == 0xFFFFu) return;
             if (layout_dirty)
             {
                 if (should_resize_to_content() && parent())
@@ -120,7 +121,6 @@ namespace auik
                 _text.translate(-_scroll.content_offset);
                 _text.set_clip_id(text_content_clip_id());
                 refresh_placeholder_layout();
-                detail::unmark_layout_dirty();
                 rebuild_selection_rect_cache();
                 reason |= draw_reason_flags::layout;
             }

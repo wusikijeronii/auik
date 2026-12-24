@@ -66,6 +66,7 @@ namespace auik
             AUIK_EXPORT bool apply_window_style(style_id style_id, const class style &style);
         };
 
+        friend class dockspace;
         content_block *_content_block = nullptr;
 
     public:

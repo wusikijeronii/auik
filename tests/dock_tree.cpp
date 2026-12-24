@@ -738,6 +738,33 @@ void test_dock_tree()
         theme.add_style(7012,
                         auik::make_style(auik::style::extra_storage_size(sizeof(auik::style_extra_aspect_ratio)))
                             .aspect_ratio_extra(auik::style_extra_aspect_ratio{auik::aspect_ratio_mode::preserve}));
+        {
+            auto *dock = auik::make_dockspace(112);
+            dock->set_layout_size({600.f, 600.f});
+            dock->set_split_axis(dock->root_node(), amal::axis::y);
+            auik::dock_node_settings leaf{};
+            leaf.tabpanel = false;
+            leaf.flags = {};
+            dock->create_leaf(dock->root_node(), leaf);
+            const auto node = dock->create_leaf(dock->root_node(), leaf);
+            auto *panel = acul::alloc<layout_window>(113);
+            panel->set_size({280.f, 220.f});
+            panel->set_dock_style_tag(7012);
+            auto *content = acul::alloc<counted_widget>(114);
+            content->set_visible();
+            content->set_size({200.f, 80.f});
+            panel->add_child(content);
+            dock->add_window(node, panel);
+            dock->update_layout(false);
+            const auto height = panel->size().y;
+            ACUL_ASSERT(height >= 80.f && height < 220.f);
+            content->set_size({200.f, 140.f});
+            content->invalidate_layout_measure();
+            ACUL_ASSERT(dock->update_layout_min_size());
+            dock->update_layout(true);
+            ACUL_ASSERT(panel->size().y > height && auik::size_fit(panel->requested_size().y));
+            acul::release(dock);
+        }
         auto *space = auik::make_dockspace(112);
         auik::draw_stream invalidation_stream{};
         for (auto *&stream : streams) stream = &invalidation_stream;
@@ -788,10 +815,10 @@ void test_dock_tree()
         space->set_layout_size({600.f, 600.f});
         space->update_layout(false);
         ACUL_ASSERT(preserved->size().y == origin_height);
-        ACUL_ASSERT(preserved->requested_size().y == 220.f);
+        ACUL_ASSERT(auik::size_fit(preserved->requested_size().y));
+        ACUL_ASSERT(preserved->inline_size().y == 220.f);
 
-        // the preserve policy belongs to docking. once detached, width remains fixed but height
-        // returns to the floating window's normal fit-content behavior.
+        // Undocking restores the original floating request on both axes.
         unsigned undocked = 0;
         space->on_tab_undock([&](auik::window *floating) {
             ACUL_ASSERT(floating == preserved && floating->parent() == nullptr);
@@ -800,8 +827,19 @@ void test_dock_tree()
         });
         space->undock_window(tabs_node, preserved);
         ACUL_ASSERT(undocked == 1);
-        ACUL_ASSERT(auik::size_fit(preserved->requested_size().y));
+        ACUL_ASSERT(preserved->requested_size() == amal::vec2(280.f, 220.f));
         ACUL_ASSERT(preserved->parent() == nullptr);
+        ACUL_ASSERT(auik::remove_widget_from_root_unsync(preserved));
+
+        // Moving to another leaf must preserve a mixed floating request too.
+        preserved->set_size({320.f, AUIK_SIZE_Y_FIT});
+        const auto other = space->create_leaf(space->root_node(), settings);
+        space->add_window(other, preserved);
+        space->update_layout(false);
+        ACUL_ASSERT(auik::size_fit(preserved->requested_size().x));
+        space->undock_window(other, preserved);
+        ACUL_ASSERT(undocked == 2);
+        ACUL_ASSERT(preserved->requested_size() == amal::vec2(320.f, AUIK_SIZE_Y_FIT));
         ACUL_ASSERT(auik::remove_widget_from_root_unsync(preserved));
         acul::release(preserved);
         space->on_detach();

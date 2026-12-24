@@ -1165,6 +1165,13 @@ namespace auik
         }
     }
 
+    static f32 submenu_anchor_y(const amal::rect &anchor, const style &popup_style, u32 popup_id)
+    {
+        const auto &item_style = get_theme()->get_style(get_theme()->get_resolved_style(
+            AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, popup_id, style_state::normal));
+        return anchor.offset.y - popup_style.padding().y - item_style.margin().y;
+    }
+
     amal::vec2 menu_bar::resolve_popup_position(u32 depth, const amal::rect &anchor, const amal::vec2 &popup_size,
                                                 u32 popup_id) const
     {
@@ -1188,14 +1195,12 @@ namespace auik
 
         const auto &popup_style = get_theme()->get_style(
             get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup_id, 0, style_state::normal));
-        const auto &item_style = get_theme()->get_style(get_theme()->get_resolved_style(
-            AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_TAG_COMBO_BOX_ITEM, popup_id, style_state::normal));
         // The item bounds exclude the parent menu's padding and the row margins.
         const auto parent_box = _popups[depth - 1u]->bounds();
         const auto margin = popup_style.margin();
         const f32 right_x = parent_box.offset.x + parent_box.size.x + margin.x;
         const f32 left_x = parent_box.offset.x - popup_size.x - margin.z;
-        const f32 popup_y = anchor.offset.y - popup_style.padding().y - item_style.margin().y;
+        const f32 popup_y = submenu_anchor_y(anchor, popup_style, popup_id);
         const bool fits_right = right_x + popup_size.x <= max_x;
         const bool fits_left = left_x >= min_x;
         const auto right = clamp({right_x, popup_y});
@@ -1324,21 +1329,30 @@ namespace auik
         const auto &popup_style = get_theme()->get_style(
             get_theme()->get_resolved_style(AUIK_STYLE_TAG_MENU_POPUP, popup->id(), 0, style_state::normal));
         const amal::vec4 padding = popup_style.padding();
-        // include the window/content container's own insets and round the frame outward.
-        // summing row heights alone can leave less than one pixel for a fit-content body.
+        // A reused popup still has the previous menu's explicit frame size.
+        popup->set_size(AUIK_SIZE_FIT);
         popup->update_layout_min_size_force();
         const auto measured = popup->required_size();
         const f32 popup_w = amal::ceil(amal::max(content_w + padding.x + padding.z, measured.x));
         const amal::vec4 popup_bounds = get_popup_bounds_rect();
-        const f32 popup_y = depth == 0u ? anchor.offset.y + anchor.size.y : anchor.offset.y;
+        const f32 popup_y = depth == 0u ? anchor.offset.y + anchor.size.y
+                                        : submenu_anchor_y(anchor, popup_style, popup->id());
         const f32 border_thickness = amal::max(popup_style.border_thickness(), 0.0f);
         const u32 border_mask = popup_style.border_mask();
         const f32 border_top = (border_mask & AUIK_BORDER_TOP_BIT) ? border_thickness : 0.0f;
         const f32 border_bottom = (border_mask & AUIK_BORDER_BOTTOM_BIT) ? border_thickness : 0.0f;
-        const f32 body_top = amal::ceil(popup_y + border_top);
-        const f32 body_bottom = amal::ceil(body_top + content_h + padding.y + padding.w);
-        const f32 desired_popup_h = amal::ceil(amal::max(amal::max(body_bottom + border_bottom - popup_y, measured.y),
-                                                         AUIK_MENU_POPUP_ITEM_FALLBACK_HEIGHT));
+        const f32 body_h = amal::ceil(content_h + padding.y + padding.w);
+        const f32 top = amal::max(popup_y, popup_bounds.y);
+        const f32 bottom = popup_bounds.y + popup_bounds.w;
+        const f32 body_top = amal::ceil(top + border_top);
+        f32 desired_popup_h = amal::ceil(amal::max(amal::max(body_top + body_h + border_bottom - top, measured.y),
+                                                   AUIK_MENU_POPUP_ITEM_FALLBACK_HEIGHT));
+        // When placement pins the frame to the bottom, window layout rounds inward from that edge.
+        if (top + desired_popup_h > bottom)
+        {
+            const f32 body_bottom = amal::floor(bottom - border_bottom);
+            desired_popup_h = amal::max(desired_popup_h, amal::ceil(bottom - body_bottom + body_h + border_top));
+        }
         // placement can move the complete menu upward. only constrain its
         // height when it cannot fit anywhere in the available viewport.
         const f32 popup_h = amal::min(desired_popup_h, amal::max(popup_bounds.w, 0.0f));

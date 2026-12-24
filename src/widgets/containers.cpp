@@ -1920,10 +1920,7 @@ namespace auik
         invalidate_layout_measure();
     }
 
-    widget *widget_stack::active_child() const
-    {
-        return _children.empty() ? nullptr : _children[_active_index];
-    }
+    widget *widget_stack::active_child() const { return _children.empty() ? nullptr : _children[_active_index]; }
 
     bool widget_stack::is_active_child(const widget *child) const { return child && active_child() == child; }
 
@@ -1936,8 +1933,7 @@ namespace auik
         {
             // Fast layout reuses the draw streams and only visits the incoming child.
             // Retire the outgoing subtree while its references and clips are still valid.
-            if (previous->clip_id() != 0xFFFFu)
-                previous->invalidate_draw_commands(draw_reason_flags::layout);
+            if (previous->clip_id() != 0xFFFFu) previous->invalidate_draw_commands(draw_reason_flags::layout);
             previous->remove_state_flags_inherit(widget_state_flags::visible);
             set_child_ref_active(previous, false);
             previous->reset_clip_rect_records();
@@ -2070,8 +2066,7 @@ namespace auik
         {
             if (!child || !(child->widget_flags & widget_flags::attachable)) continue;
             child->on_attach();
-            if (child != active)
-                child->remove_state_flags_inherit(widget_state_flags::visible);
+            if (child != active) child->remove_state_flags_inherit(widget_state_flags::visible);
         }
     }
 
@@ -2091,8 +2086,7 @@ namespace auik
         {
             if (!child) continue;
             auto inherited = flags;
-            if (child != active)
-                inherited &= ~widget_state_flags::visible;
+            if (child != active) inherited &= ~widget_state_flags::visible;
             child->add_state_flags_inherit(inherited);
         }
     }
@@ -2615,19 +2609,41 @@ namespace auik
             sync_widget(style_update_flags::parent_layout | style_update_flags::redraw);
     }
 
+    void collapse_header::add_state_flags_inherit(widget_state_flags flags)
+    {
+        if (!_expanded && (flags & widget_state_flags::visible))
+        {
+            widget::add_state_flags_inherit(widget_state_flags::visible);
+            flags &= ~widget_state_flags::visible;
+        }
+        if (flags) block::add_state_flags_inherit(flags);
+    }
+
     void collapse_header::apply_expansion_change()
     {
         sync_expanded_state();
         if (!_expanded)
         {
             for (auto *child : children)
-                if (child) child->invalidate_draw_commands(draw_reason_flags::layout);
+            {
+                if (child)
+                {
+                    child->invalidate_draw_commands(draw_reason_flags::layout);
+                    child->remove_state_flags_inherit(widget_state_flags::visible);
+                }
+            }
             if (_content_bg.render_id != AUIK_INVALID_DRAW_DATA_ID)
             {
                 if (auto *stream = get_primary_quads_stream(); stream && stream->invalidate_data_in_stream)
                     stream->invalidate_data_in_stream(stream, _content_bg);
                 _content_bg = {};
             }
+        }
+        else if (visible())
+        {
+            add_state_flags_inherit(widget_state_flags::visible);
+            // Children restored inside a collapsed section skipped the initial depth pass.
+            update_depth(depth_range());
         }
         // An animation tick can redraw the header before the queued parent layout runs.
         update_style();
@@ -2661,6 +2677,9 @@ namespace auik
         _changes = {};
         sync_expanded_state();
         block::on_attach();
+        if (!_expanded)
+            for (auto *child : children)
+                if (child) child->remove_state_flags_inherit(widget_state_flags::visible);
     }
 
     void collapse_header::on_detach() { block::on_detach(); }

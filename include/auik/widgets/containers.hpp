@@ -424,6 +424,7 @@ namespace auik
         AUIK_EXPORT void on_click(mouse_key key, key_press_state state, u32 click_count) override;
         AUIK_EXPORT void on_attach() override;
         AUIK_EXPORT void on_detach() override;
+        AUIK_EXPORT void add_state_flags_inherit(widget_state_flags flags) override;
         u32 signature() const noexcept override { return AUIK_TAG_COLLAPSE_HEADER; }
 
     protected:

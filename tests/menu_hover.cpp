@@ -95,7 +95,7 @@ namespace
 } // namespace
 
 // both suites use the same GPU stub; each runs independently.
-static void run_popup_tests(bool comboboxes)
+static void run_popup_tests(bool comboboxes, bool fractional = false)
 {
     using namespace auik;
     detail::context ctx{};
@@ -107,7 +107,16 @@ static void run_popup_tests(bool comboboxes)
     viewport.rect = {{0, 0}, {800, 600}};
     theme theme;
     theme.add_style(AUIK_STYLE_TAG_GLOBAL, make_style().min_width(80.f).min_height(20.f));
-    theme.add_style(AUIK_STYLE_TAG_MENU_POPUP, make_style().margin({7, 0, 9, 0}).background_color(0xff191919u));
+    auto menu_popup_style = make_style(style::extra_storage_size(sizeof(style_extra_overflow)));
+    menu_popup_style.margin({7, 0, 9, 0})
+        .padding({4, fractional ? 4.5f : 4.f, 4, 4})
+        .border_thickness(fractional ? 1.25f : 1.f)
+        .border_mask(AUIK_BORDER_LEFT_BIT | AUIK_BORDER_TOP_BIT | AUIK_BORDER_RIGHT_BIT | AUIK_BORDER_BOTTOM_BIT)
+        .background_color(0xff191919u)
+        .overflow_extra({overflow_mode::auto_, overflow_mode::auto_});
+    theme.add_style(AUIK_STYLE_TAG_MENU_POPUP, menu_popup_style);
+    menu_popup_style.destroy_extra();
+    theme.add_style(AUIK_STYLE_TAG_SCROLLBAR_TRACK, make_style().width(10.f));
     for (u32 tag : {AUIK_STYLE_TAG_COMBO_BOX_ITEM, AUIK_STYLE_TAG_COMBO_BOX_ITEM_MULTI})
     {
         theme.add_style(tag, make_style().padding({4, 3, 4, 3}).background_color(normal_color));
@@ -168,7 +177,6 @@ static void run_popup_tests(bool comboboxes)
                 {overflow_mode::hidden, overflow_mode::auto_});
             theme.add_style(AUIK_STYLE_TAG_COMBO_BOX_POPUP, popup_style);
             popup_style.destroy_extra();
-            theme.add_style(AUIK_STYLE_TAG_SCROLLBAR_TRACK, make_style().width(10.f));
             context_window outside;
             add_widget_to_root(&outside);
             auto check_combo = [&](auto &combo) {
@@ -606,11 +614,24 @@ static void run_popup_tests(bool comboboxes)
                 };
                 for (int cycle = 0; cycle < 20; ++cycle)
                 {
-                    ACUL_ASSERT(owner.open_context_at({310, 170}));
+                    ACUL_ASSERT(owner.open_context_at({310, cycle % 2 ? 590.25f : 170.25f}));
                     root.update_draw_commands(draw_reason_flags::record);
                     hover(geometry, nested);
                     hover(nested, nested_leaf);
                     hover(create, create_leaf);
+                    for (const auto &hit : hits)
+                    {
+                        ACUL_ASSERT((!detail::is_scrollbar_tag(hit.id.tag_id) || hit.bounds.size.x <= 0 ||
+                                     hit.bounds.size.y <= 0) &&
+                                    "A fitting menu must not emit scrollbar hit targets");
+                        if (hit.id == make_element_id(menu->id(), AUIK_TAG_COMBO_BOX_ITEM, create_leaf->element_id()) &&
+                            hit.bounds.size.y > 0)
+                        {
+                            const auto &clip = clips.at(hit.clip_id);
+                            ACUL_ASSERT(hit.bounds.offset.y + hit.bounds.size.y <= clip.y + clip.w &&
+                                        "A fitting submenu must not clip its only row");
+                        }
+                    }
                     hover(geometry, nested);
                     owner.set_open(false);
                     flush(ctx);
@@ -747,5 +768,9 @@ static void run_popup_tests(bool comboboxes)
                    : "PASS: service menu hover/click; titlebar popup emits quad/hit depths above a later root panel");
 }
 
-void test_menu_hover() { run_popup_tests(false); }
+void test_menu_hover()
+{
+    run_popup_tests(false);
+    run_popup_tests(false, true);
+}
 void test_combobox_focus() { run_popup_tests(true); }
