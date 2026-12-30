@@ -2629,14 +2629,10 @@ namespace auik
             node.undocked_bounds.resize(bounds_count);
             if (!node.undocked_bounds.empty()) stream.read(node.undocked_bounds.data(), node.undocked_bounds.size());
 
-            acul::vector<class widget *> windows;
+            acul::vector<acul::unique_ptr<class widget>> windows;
             stream.read(windows);
             if (windows.size() != node.undocked_bounds.size())
-            {
-                for (auto *window : windows)
-                    if (window) acul::release(window);
                 throw acul::runtime_error("invalid dockspace window count");
-            }
 
             auto serialized_bounds = acul::move(node.undocked_bounds);
             node.undocked_bounds.clear();
@@ -2646,12 +2642,9 @@ namespace auik
             node.active_window_index = static_cast<size_t>(-1);
             for (size_t window_i = 0u; window_i < windows.size(); ++window_i)
             {
-                auto *window = dynamic_cast<class window *>(windows[window_i]);
-                if (!window)
-                {
-                    if (windows[window_i]) acul::release(windows[window_i]);
-                    continue;
-                }
+                auto *window = dynamic_cast<class window *>(windows[window_i].get());
+                if (!window) continue;
+                windows[window_i].release();
                 if (window_i == serialized_active_index) node.active_window_index = node.windows.size();
                 node.windows.push_back(window);
                 node.undocked_bounds.push_back(serialized_bounds[window_i]);
@@ -2679,8 +2672,8 @@ namespace auik
             stream.read(policy_flags);
             auto new_node_settings = read_node_settings(stream);
 
-            auto *dockspace = acul::alloc<class dockspace>(common.id, widget_flags(common.widget_flags));
-            detail::apply_widget_common_data(dockspace, common);
+            auto dockspace = acul::make_unique<class dockspace>(common.id, widget_flags(common.widget_flags));
+            detail::apply_widget_common_data(dockspace.get(), common);
             dockspace->_policy_flags = dockspace_flags(policy_flags);
             dockspace->_new_node_settings = new_node_settings;
 
@@ -2697,7 +2690,7 @@ namespace auik
             }
 
             if (dockspace->_tree.nodes().empty()) dockspace->_tree.nodes().push_back({});
-            return dockspace;
+            return dockspace.release();
         }
     };
 

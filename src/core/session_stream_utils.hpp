@@ -1,6 +1,18 @@
 #pragma once
 
+#include <acul/memory/unique_ptr.hpp>
 #include <auik/widgets/widget.hpp>
+
+namespace acul
+{
+    template <> inline bin_stream &bin_stream::read(unique_ptr<auik::widget> &value)
+    {
+        auik::widget *widget = nullptr;
+        read(widget);
+        value.reset(widget);
+        return *this;
+    }
+} // namespace acul
 
 namespace auik::detail
 {

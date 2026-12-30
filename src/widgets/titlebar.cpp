@@ -956,15 +956,15 @@ namespace auik
             bool show_icon = false;
             stream.read(show_icon);
 
-            acul::vector<class widget *> children;
+            acul::vector<acul::unique_ptr<class widget>> children;
             stream.read(children);
 
-            auto *titlebar = acul::alloc<class titlebar>(common.id, widget_flags(common.widget_flags));
-            detail::apply_widget_common_data(titlebar, common);
+            auto titlebar = acul::make_unique<class titlebar>(common.id, widget_flags(common.widget_flags));
+            detail::apply_widget_common_data(titlebar.get(), common);
             titlebar->set_show_icon(show_icon);
-            for (auto *child : children)
-                if (child) titlebar->add_child(child);
-            return titlebar;
+            for (auto &child : children)
+                if (child) titlebar->add_child(child.release());
+            return titlebar.release();
         }
     } // namespace
 

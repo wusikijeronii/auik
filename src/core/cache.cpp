@@ -32,6 +32,7 @@
 #include <auik/widgets/tree.hpp>
 #include <auik/widgets/widget.hpp>
 #include <auik/widgets/window.hpp>
+#include "session_stream_utils.hpp"
 #include "umbf/umbf.hpp"
 
 namespace auik
@@ -202,21 +203,16 @@ namespace auik
 
         umbf::block *read_snapshot_tree(acul::bin_stream &stream)
         {
-            auto *tree = acul::alloc<detail::snapshot_tree>();
-            acul::vector<class widget *> blocks;
-            stream.read(blocks);
-
-            for (auto *block : blocks)
+            auto tree = acul::make_unique<detail::snapshot_tree>();
+            acul::vector<acul::unique_ptr<widget>> roots;
+            stream.read(roots);
+            tree->roots.reserve(roots.size());
+            for (auto &root : roots)
             {
-                if (block) continue;
-                for (auto *value : blocks)
-                    if (value) acul::release(value);
-                acul::release(tree);
-                throw acul::runtime_error("failed to read AUIK snapshot widget");
+                if (!root) throw acul::runtime_error("failed to read AUIK snapshot widget");
+                tree->roots.push_back(root.release());
             }
-
-            tree->roots.swap(blocks);
-            return tree;
+            return tree.release();
         }
 
         void write_global_cache(acul::bin_stream &stream, umbf::block *block)
@@ -232,7 +228,7 @@ namespace auik
 
         umbf::block *read_global_cache(acul::bin_stream &stream)
         {
-            auto *cache = acul::alloc<detail::global_cache>();
+            auto cache = acul::make_unique<detail::global_cache>();
             u64 count = 0u;
             stream.read(count);
             cache->entries.reserve(static_cast<size_t>(count));
@@ -241,9 +237,12 @@ namespace auik
                 acul::unique_ptr<umbf::block> block;
                 if (!umbf::read_block_from_stream(stream, block) || !block)
                     throw acul::runtime_error("failed to read AUIK widget state");
-                cache->entries.emplace_back(static_cast<detail::widget_state_data *>(block.release()));
+                auto *state = dynamic_cast<detail::widget_state_data *>(block.get());
+                if (!state) throw acul::runtime_error("invalid AUIK widget state");
+                cache->entries.emplace_back(state);
+                block.release();
             }
-            return cache;
+            return cache.release();
         }
     } // namespace
 

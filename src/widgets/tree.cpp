@@ -2061,7 +2061,7 @@ namespace auik
             stream.write(blocks);
         }
 
-        void read_node_row(acul::bin_stream &stream, draw_block *&label, acul::vector<draw_block *> &cells)
+        void read_node_row(acul::bin_stream &stream, draw_block *&label, acul::vector<draw_block *> *cells)
         {
             u32 cell_count = 0u;
             stream.read(cell_count);
@@ -2070,29 +2070,27 @@ namespace auik
             columns.resize(cell_count);
             if (!columns.empty()) stream.read(columns.data(), columns.size());
 
-            acul::vector<class widget *> blocks;
+            acul::vector<acul::unique_ptr<class widget>> blocks;
             stream.read(blocks);
             if (blocks.size() != columns.size())
-            {
-                for (auto *block : blocks)
-                    if (block) acul::release(block);
                 throw acul::runtime_error("invalid tree cell block count");
-            }
 
-            size_t column_count = 0u;
-            for (u32 column : columns) column_count = amal::max(column_count, static_cast<size_t>(column));
-            cells.resize(column_count);
+            if (cells)
+            {
+                size_t column_count = 0u;
+                for (u32 column : columns) column_count = amal::max(column_count, static_cast<size_t>(column));
+                cells->resize(column_count);
+                for (auto &cell : *cells) cell = nullptr;
+            }
 
             for (u32 cell_i = 0u; cell_i < cell_count; ++cell_i)
             {
-                auto *cell = dynamic_cast<draw_block *>(blocks[cell_i]);
-                if (!cell)
-                {
-                    if (blocks[cell_i]) acul::release(blocks[cell_i]);
-                    continue;
-                }
-                if (columns[cell_i] == 0u) label = cell;
-                else cells[columns[cell_i] - 1u] = cell;
+                auto *cell = dynamic_cast<draw_block *>(blocks[cell_i].get());
+                if (!cell || (!cells && columns[cell_i] != 0u)) continue;
+                auto &slot = columns[cell_i] == 0u ? label : (*cells)[columns[cell_i] - 1u];
+                if (slot) acul::release(slot);
+                slot = cell;
+                blocks[cell_i].release();
             }
         }
 
@@ -2184,8 +2182,8 @@ namespace auik
             size_overrides.resize(override_count);
             if (!size_overrides.empty()) stream.read(size_overrides.data(), size_overrides.size());
 
-            auto *tree =
-                acul::alloc<table_tree>(common.id, common.inline_size, widget_flags(common.widget_flags), style_tag);
+            auto tree = acul::make_unique<table_tree>(common.id, common.inline_size, widget_flags(common.widget_flags),
+                                                      style_tag);
             tree->set_cell_style_tag(cell_style_tag);
             tree->set_alternating_row_style_tag(alternating_row_style_tag);
             tree->set_line_style_tag(line_style_tag);
@@ -2214,7 +2212,7 @@ namespace auik
 
                 draw_block *label = nullptr;
                 acul::vector<draw_block *> cells;
-                read_node_row(stream, label, cells);
+                read_node_row(stream, label, &cells);
 
                 const size_t new_parent = find_new_parent(remap, original_parent);
                 const size_t new_index = tree->add_node(label, acul::move(cells), new_parent);
@@ -2224,8 +2222,8 @@ namespace auik
 
             for (const auto &state : expanded_states) tree->set_node_expanded(state.first, state.second, false);
 
-            detail::apply_widget_common_data(tree, common);
-            return tree;
+            detail::apply_widget_common_data(tree.get(), common);
+            return tree.release();
         }
 
         bool tree_node_has_snapshot_widget(const tree::node &node) { return is_snapshot_cell(node.label); }
@@ -2285,8 +2283,8 @@ namespace auik
                 .read(indent_width)
                 .read(tree_flags);
 
-            auto *tree =
-                acul::alloc<class tree>(common.id, common.inline_size, widget_flags(common.widget_flags), style_tag);
+            auto tree = acul::make_unique<class tree>(common.id, common.inline_size, widget_flags(common.widget_flags),
+                                                      style_tag);
             tree->set_cell_style_tag(cell_style_tag);
             tree->set_alternating_row_style_tag(alternating_row_style_tag);
             tree->set_line_style_tag(line_style_tag);
@@ -2309,8 +2307,7 @@ namespace auik
                 stream.read(original_index).read(original_parent).read(expanded);
 
                 draw_block *label = nullptr;
-                acul::vector<draw_block *> cells;
-                read_node_row(stream, label, cells);
+                read_node_row(stream, label, nullptr);
 
                 const size_t new_parent = find_new_parent(remap, original_parent);
                 const size_t new_index = tree->add_node(label, new_parent);
@@ -2320,9 +2317,9 @@ namespace auik
 
             for (const auto &state : expanded_states) tree->set_node_expanded(state.first, state.second, false);
 
-            detail::apply_widget_common_data(tree, common);
+            detail::apply_widget_common_data(tree.get(), common);
             tree->set_size(AUIK_SIZE_FIT);
-            return tree;
+            return tree.release();
         }
     } // namespace
 

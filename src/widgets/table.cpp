@@ -1719,33 +1719,21 @@ namespace auik
             columns.resize(cell_count);
             if (!columns.empty()) stream.read(columns.data(), columns.size());
 
-            acul::vector<class widget *> blocks;
+            acul::vector<acul::unique_ptr<class widget>> blocks;
             stream.read(blocks);
             if (blocks.size() != cell_count)
-            {
-                for (auto *block : blocks)
-                    if (block) acul::release(block);
                 throw acul::runtime_error("invalid table cell block count");
-            }
 
             size_t column_count = 0u;
             for (u32 cell_i = 0u; cell_i < cell_count; ++cell_i)
             {
                 const u32 column = columns[cell_i];
                 if (column == acul::numeric_limits<u32>::max())
-                {
-                    for (auto *block : blocks)
-                        if (block) acul::release(block);
                     throw acul::runtime_error("invalid table cell entry");
-                }
                 for (u32 previous_i = 0u; previous_i < cell_i; ++previous_i)
                 {
                     if (columns[previous_i] == column)
-                    {
-                        for (auto *block : blocks)
-                            if (block) acul::release(block);
                         throw acul::runtime_error("duplicate table cell column");
-                    }
                 }
                 column_count = amal::max(column_count, static_cast<size_t>(column) + 1u);
             }
@@ -1755,7 +1743,7 @@ namespace auik
             for (auto &cell : row) cell = nullptr;
             for (u32 cell_i = 0u; cell_i < cell_count; ++cell_i)
             {
-                auto *widget = blocks[cell_i];
+                auto *widget = blocks[cell_i].release();
                 if (!widget) continue;
                 row[columns[cell_i]] = widget->signature() == AUIK_TAG_DRAW_BLOCK ? static_cast<draw_block *>(widget)
                                                                                   : make_table_cell(widget);
@@ -1874,8 +1862,8 @@ namespace auik
                 cell_styles.push_back(entry);
             }
 
-            auto *table = acul::alloc<class table>(common.id, table::row_list_type{}, common.inline_size,
-                                                   widget_flags(common.widget_flags), style_tag);
+            auto table = acul::make_unique<class table>(common.id, table::row_list_type{}, common.inline_size,
+                                                        widget_flags(common.widget_flags), style_tag);
             table->set_header_cell_style_tag(header_cell_style_tag);
             table->set_cell_style_tag(cell_style_tag);
             table->set_alternating_row_style_tag(alternating_row_style_tag);
@@ -1894,27 +1882,29 @@ namespace auik
             u32 row_count = 0u;
             stream.read(row_count);
             table::row_list_type rows;
-            for (u32 row_i = 0u; row_i < row_count; ++row_i)
+            try
             {
-                u32 row_index = 0u;
-                stream.read(row_index);
-                auto row = read_widget_row(stream);
-                if (row_index >= rows.size()) rows.resize(static_cast<size_t>(row_index) + 1u);
-                if (!rows[row_index].empty())
+                for (u32 row_i = 0u; row_i < row_count; ++row_i)
                 {
-                    release_table_row(row);
-                    acul::release(table);
-                    throw acul::runtime_error("duplicate table row index");
+                    u32 row_index = 0u;
+                    stream.read(row_index);
+                    if (row_index >= rows.size()) rows.resize(static_cast<size_t>(row_index) + 1u);
+                    if (!rows[row_index].empty()) throw acul::runtime_error("duplicate table row index");
+                    rows[row_index] = read_widget_row(stream);
                 }
-                rows[row_index] = acul::move(row);
+            }
+            catch (...)
+            {
+                for (auto &row : rows) release_table_row(row, false);
+                throw;
             }
             table->set_rows(acul::move(rows));
 
             for (const auto &entry : cell_styles)
                 if (entry.tag_id != 0u) table->set_cell_style_tag(entry.row, entry.column, entry.tag_id);
 
-            detail::apply_widget_common_data(table, common);
-            return table;
+            detail::apply_widget_common_data(table.get(), common);
+            return table.release();
         }
     } // namespace
 

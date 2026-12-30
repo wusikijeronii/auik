@@ -1463,33 +1463,34 @@ namespace auik
             u32 dock_style_tag = AUIK_STYLE_TAG_DOCKED_WINDOW;
             stream.read(window_flags_mask).read(window_style_tag).read(dock_style_tag);
 
-            widget *content_block = nullptr;
+            acul::unique_ptr<widget> content_block;
             stream.read(content_block);
 
-            auto *widget =
-                acul::alloc<class window>(common.id, string_view{title.text.c_str(), title.translated}, common.bounds,
-                                          window_flags(window_flags_mask), widget_flags(common.widget_flags));
+            auto widget = acul::make_unique<class window>(common.id, string_view{title.text.c_str(), title.translated},
+                                                          common.bounds, window_flags(window_flags_mask),
+                                                          widget_flags(common.widget_flags));
             widget->set_window_style_tag(window_style_tag);
             widget->set_dock_style_tag(dock_style_tag);
             if (content_block &&
                 (content_block->signature() == AUIK_TAG_BLOCK || content_block->signature() == AUIK_TAG_DRAW_BLOCK))
             {
-                auto *content = static_cast<block *>(content_block);
+                auto *content = static_cast<block *>(content_block.get());
                 restore_window_content(widget->content_block(), content);
-                acul::release(content);
             }
-            else if (content_block) acul::release(content_block);
-            detail::apply_widget_common_data(widget, common);
+            detail::apply_widget_common_data(widget.get(), common);
             bool present = false;
             stream.read(present);
             if (present)
             {
-                class widget *menu = nullptr;
+                acul::unique_ptr<class widget> menu;
                 stream.read(menu);
-                if (auto *bar = dynamic_cast<menu_bar *>(menu)) widget->set_menu_bar(bar);
-                else if (menu) acul::release(menu);
+                if (auto *bar = dynamic_cast<menu_bar *>(menu.get()))
+                {
+                    menu.release();
+                    widget->set_menu_bar(bar);
+                }
             }
-            return widget;
+            return widget.release();
         }
 
         void write_window_state(acul::bin_stream &stream, umbf::block *block)
@@ -1500,9 +1501,9 @@ namespace auik
 
         umbf::block *read_window_state(acul::bin_stream &stream)
         {
-            auto *state = acul::alloc<window_state_data>();
+            auto state = acul::make_unique<window_state_data>();
             stream.read(state->widget_id).read(state->bounds);
-            return state;
+            return state.release();
         }
     } // namespace
 

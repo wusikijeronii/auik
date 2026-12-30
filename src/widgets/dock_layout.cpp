@@ -459,8 +459,9 @@ namespace auik
         static umbf::block *read(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
-            auto *layout = acul::alloc<dock_layout>(common.id, common.inline_size, widget_flags(common.widget_flags));
-            detail::apply_widget_common_data(layout, common);
+            auto layout =
+                acul::make_unique<dock_layout>(common.id, common.inline_size, widget_flags(common.widget_flags));
+            detail::apply_widget_common_data(layout.get(), common);
             layout->_tree.nodes().clear();
 
             u32 node_count = 0u;
@@ -491,23 +492,18 @@ namespace auik
                     stream.read(item_layout);
                     item_layouts.push_back(child_layout_flags(item_layout));
                 }
-                acul::vector<class widget *> blocks;
+                acul::vector<acul::unique_ptr<class widget>> blocks;
                 stream.read(blocks);
                 if (blocks.size() != item_layouts.size())
-                {
-                    for (auto *item : blocks)
-                        if (item) acul::release(item);
-                    acul::release(layout);
                     throw acul::runtime_error("invalid dock layout item count");
-                }
                 for (u32 item_i = 0u; item_i < item_count; ++item_i)
                 {
-                    auto *widget = blocks[item_i];
+                    auto *widget = blocks[item_i].release();
                     if (!widget) continue;
                     layout->add_child(node_i, widget, item_layouts[item_i]);
                 }
             }
-            return layout;
+            return layout.release();
         }
     };
 

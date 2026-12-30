@@ -2111,20 +2111,14 @@ namespace auik
         umbf::block *read_popup_menu(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
-            acul::vector<class widget *> blocks;
+            acul::vector<acul::unique_ptr<class widget>> blocks;
             stream.read(blocks);
 
-            menu_bar *menu = nullptr;
-            if (!blocks.empty())
-            {
-                menu = dynamic_cast<menu_bar *>(blocks[0]);
-                if (!menu && blocks[0]) acul::release(blocks[0]);
-            }
-            for (size_t i = 1u; i < blocks.size(); ++i)
-                if (blocks[i]) acul::release(blocks[i]);
-            auto *popup = acul::alloc<popup_menu>(common.id, menu, widget_flags(common.widget_flags), false);
-            detail::apply_widget_common_data(popup, common);
-            return popup;
+            auto *menu = blocks.empty() ? nullptr : dynamic_cast<menu_bar *>(blocks[0].get());
+            auto popup = acul::make_unique<popup_menu>(common.id, menu, widget_flags(common.widget_flags), false);
+            if (menu) blocks[0].release();
+            detail::apply_widget_common_data(popup.get(), common);
+            return popup.release();
         }
     } // namespace
 

@@ -2781,34 +2781,32 @@ namespace auik
 
         bool read_block_children(acul::bin_stream &stream, block *block)
         {
+            acul::vector<child_layout_flags> layouts;
+            acul::vector<acul::unique_ptr<class widget>> owned;
+            stream.read(layouts).read(owned);
+            if (owned.size() != layouts.size()) return false;
+
             acul::vector<class widget *> children;
+            children.reserve(owned.size());
+            for (auto &child : owned) children.push_back(child.get());
             const auto initial_child_count = block->children.size();
             try
             {
-                acul::vector<child_layout_flags> layouts;
-                stream.read(layouts).read(children);
-                if (children.size() != layouts.size())
-                {
-                    for (auto *child : children)
-                        if (child) acul::release(child);
-                    return false;
-                }
-
                 block->add_children(children, layouts);
-                return true;
             }
             catch (...)
             {
                 // add_children appends a prefix of the non-null children in input order.
                 auto adopted_count = block->children.size() - initial_child_count;
-                for (auto *child : children)
+                for (auto &child : owned)
                 {
-                    if (!child) continue;
-                    if (adopted_count != 0) --adopted_count;
-                    else acul::release(child);
+                    if (!adopted_count) break;
+                    if (child.release()) --adopted_count;
                 }
-                return false;
+                throw;
             }
+            for (auto &child : owned) child.release();
+            return true;
         }
 
         void write_block_payload(acul::bin_stream &stream, const block &block)
@@ -2861,15 +2859,11 @@ namespace auik
         umbf::block *read_block(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
-            auto *block =
-                acul::alloc<class block>(header.common.id, widget_flags(header.common.widget_flags), AUIK_TAG_BLOCK);
-            apply_block_header_data(block, header);
-            if (!read_block_children(stream, block))
-            {
-                acul::release(block);
-                throw acul::runtime_error("failed to read block children");
-            }
-            return block;
+            auto block = acul::make_unique<class block>(header.common.id, widget_flags(header.common.widget_flags),
+                                                        AUIK_TAG_BLOCK);
+            apply_block_header_data(block.get(), header);
+            if (!read_block_children(stream, block.get())) throw acul::runtime_error("failed to read block children");
+            return block.release();
         }
 
         void write_draw_block(acul::bin_stream &stream, umbf::block *block)
@@ -2886,14 +2880,11 @@ namespace auik
         umbf::block *read_draw_block(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
-            auto *widget = acul::alloc<draw_block>(header.common.id, widget_flags(header.common.widget_flags),
-                                                   AUIK_TAG_DRAW_BLOCK);
-            apply_block_header_data(widget, header);
-            if (!read_block_children(stream, widget))
-            {
-                acul::release(widget);
+            auto widget = acul::make_unique<draw_block>(header.common.id, widget_flags(header.common.widget_flags),
+                                                        AUIK_TAG_DRAW_BLOCK);
+            apply_block_header_data(widget.get(), header);
+            if (!read_block_children(stream, widget.get()))
                 throw acul::runtime_error("failed to read draw block children");
-            }
 
             u32 style_tag = 0u;
             u32 draw_flags = 0u;
@@ -2910,7 +2901,7 @@ namespace auik
             widget->set_draw_block_flags(draw_block_flags(draw_flags));
             widget->set_content_padding(content_padding);
             widget->set_scrollbar_style_tags(scrollbar_track_style_tag, scrollbar_thumb_style_tag);
-            return widget;
+            return widget.release();
         }
 
         void write_widget_ref(acul::bin_stream &stream, umbf::block *block)
@@ -2947,20 +2938,20 @@ namespace auik
         {
             const auto common = detail::read_widget_common_data(stream);
             u32 active_index = 0;
-            acul::vector<class widget *> pages;
+            acul::vector<acul::unique_ptr<class widget>> pages;
             stream.read(active_index).read(pages);
 
-            auto *widget = acul::alloc<widget_stack>(widget_flags(common.widget_flags));
-            detail::apply_widget_common_data(widget, common);
+            auto widget = acul::make_unique<widget_stack>(widget_flags(common.widget_flags));
+            detail::apply_widget_common_data(widget.get(), common);
             size_t restored_index = 0;
             for (size_t i = 0; i < pages.size(); ++i)
             {
                 if (!pages[i]) continue;
                 if (i == active_index) restored_index = widget->child_count();
-                widget->add_child(pages[i]);
+                widget->add_child(pages[i].release());
             }
             widget->set_active_index(restored_index);
-            return widget;
+            return widget.release();
         }
 
         void write_collapse_header(acul::bin_stream &stream, umbf::block *block)
@@ -2986,23 +2977,20 @@ namespace auik
 
         umbf::block *read_collapse_header_state(acul::bin_stream &stream)
         {
-            auto *state = acul::alloc<detail::collapse_header_state_data>();
+            auto state = acul::make_unique<detail::collapse_header_state_data>();
             stream.read(state->widget_id).read(state->expanded);
-            return state;
+            return state.release();
         }
 
         umbf::block *read_collapse_header(acul::bin_stream &stream)
         {
             const auto header = read_block_header_data(stream);
-            auto *widget =
-                acul::alloc<collapse_header>(header.common.id, acul::string{}, true,
-                                             widget_flags(header.common.widget_flags), AUIK_STYLE_TAG_COLLAPSE_HEADER);
-            apply_block_header_data(widget, header);
-            if (!read_block_children(stream, widget))
-            {
-                acul::release(widget);
+            auto widget = acul::make_unique<collapse_header>(header.common.id, acul::string{}, true,
+                                                             widget_flags(header.common.widget_flags),
+                                                             AUIK_STYLE_TAG_COLLAPSE_HEADER);
+            apply_block_header_data(widget.get(), header);
+            if (!read_block_children(stream, widget.get()))
                 throw acul::runtime_error("failed to read collapse header children");
-            }
 
             const auto label = detail::read_localized_string(stream);
             bool expanded = true;
@@ -3022,7 +3010,7 @@ namespace auik
             widget->set_closed_style_tag(closed_style_tag);
             widget->set_content_style_tag(content_style_tag);
             widget->set_trigger_style_tag(trigger_style_tag);
-            return widget;
+            return widget.release();
         }
 
         void write_dummy(acul::bin_stream &stream, umbf::block *block)

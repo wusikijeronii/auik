@@ -527,10 +527,10 @@ namespace auik
             u32 style_tag = AUIK_STYLE_TAG_COLUMN;
             stream.read(style_tag);
 
-            auto *column = acul::alloc<class column>(common.id, column::column_list_type{}, common.inline_size,
-                                                     widget_flags(common.widget_flags));
+            auto column = acul::make_unique<class column>(common.id, column::column_list_type{}, common.inline_size,
+                                                          widget_flags(common.widget_flags));
             column->set_style_tag(style_tag);
-            detail::apply_widget_common_data(column, common);
+            detail::apply_widget_common_data(column.get(), common);
 
             u32 column_count = 0u;
             stream.read(column_count);
@@ -549,23 +549,18 @@ namespace auik
                     layouts.push_back(child_layout_flags(layout));
                 }
 
-                acul::vector<class widget *> children;
+                acul::vector<acul::unique_ptr<class widget>> children;
                 stream.read(children);
                 if (children.size() != layouts.size())
-                {
-                    for (auto *child : children)
-                        if (child) acul::release(child);
-                    acul::release(column);
                     throw acul::runtime_error("invalid column child count");
-                }
                 for (u32 child_i = 0u; child_i < child_count; ++child_i)
                 {
-                    auto *child = children[child_i];
+                    auto *child = children[child_i].release();
                     if (!child) continue;
                     column->add_child(column_i, child, layouts[child_i]);
                 }
             }
-            return column;
+            return column.release();
         }
     } // namespace
 
