@@ -404,9 +404,13 @@ namespace auik
     {
         close();
         commit_selection(index);
-        if (mark_changed()) return;
-        sync_combo_selection_layout(this);
-        redraw_all_commands();
+        mark_changed();
+    }
+
+    void detail::combobox_base::on_change(change_event &event)
+    {
+        if (event.target != id() || !attached() || !visible() || clip_id() == 0xFFFFu) return;
+        sync_widget(style_update_flags::parent_layout | style_update_flags::redraw);
     }
 
     bool detail::multiple_combobox_base::is_selected(u32 index) const

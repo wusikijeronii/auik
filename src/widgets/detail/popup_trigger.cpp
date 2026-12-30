@@ -466,7 +466,7 @@ namespace auik::detail
                     icon_data.z_order = _hit_rect.depth;
                     icon_data.texture_id = static_cast<u16>(icon_texture.bind_slot);
                     icon_data.clip_id = _hit_rect.clip_id;
-                    icon_data.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+                    icon_data.flags = icon_texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
                     emit_context_draw(ctx, textured_quads_stream, _icon_draw, &icon_data, _hit_rect, false);
                 }
             }

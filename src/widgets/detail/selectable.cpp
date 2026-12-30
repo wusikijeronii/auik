@@ -227,7 +227,7 @@ namespace auik::detail
         icon.z_order = _selected_icon_z;
         icon.texture_id = static_cast<u16>(_selected_icon_texture.bind_slot);
         icon.clip_id = clip_id();
-        icon.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+        icon.flags = _selected_icon_texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
         emit_context_draw(ctx, stream, _selected_icon_draw, &icon, _selected_icon_rect, false);
     }
 } // namespace auik::detail

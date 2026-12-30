@@ -428,7 +428,7 @@ namespace auik
             icon.z_order = _selected_icon_rect.depth;
             icon.texture_id = static_cast<u16>(texture.bind_slot);
             icon.clip_id = clip_id();
-            icon.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+            icon.flags = texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
             emit_context_draw(ctx, stream, _selected_icon_draw, &icon, _selected_icon_rect, false);
         }
 
@@ -480,7 +480,7 @@ namespace auik
             icon.z_order = detail::next_depth(_content_depth_range);
             icon.texture_id = static_cast<u16>(texture.bind_slot);
             icon.clip_id = clip_id();
-            icon.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+            icon.flags = texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
             emit_context_draw(ctx, stream, _next_icon_draw, &icon, rect(), false);
         }
 

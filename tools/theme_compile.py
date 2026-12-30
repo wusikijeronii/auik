@@ -908,6 +908,7 @@ def write_outputs(output_folder: Path, model: dict) -> None:
         """#pragma once
 
 #include <auik/theme.hpp>
+#include <acul/initializer_list.hpp>
 {% if defines %}
 {% for define in defines %}
 #define {{ define.name }} {{ define.value }}u
@@ -916,7 +917,13 @@ def write_outputs(output_folder: Path, model: dict) -> None:
 
 namespace auik
 {
-    theme *create_style_sheet_theme(font **fonts, f32 dpi);
+    struct style_sheet_number
+    {
+        u32 key;
+        f32 value;
+    };
+
+    theme *create_style_sheet_theme(font **fonts, f32 dpi, acul::initializer_list<style_sheet_number> overrides = {});
 } // namespace auik
 """
     )
@@ -925,6 +932,7 @@ namespace auik
 
 #include <acul/memory/alloc.hpp>
 #include <amal/color.hpp>
+#include <acul/type_traits.hpp>
 #include <auik/auik.hpp>
 #include <auik/theme.hpp>
 {% for header in include_headers %}
@@ -933,11 +941,18 @@ namespace auik
 
 namespace auik
 {
-    theme *create_style_sheet_theme(font **fonts, f32 dpi)
+    theme *create_style_sheet_theme(font **fonts, f32 dpi, acul::initializer_list<style_sheet_number> overrides)
     {
         auto *result = acul::alloc<theme>();
+        // Evaluate overrides before dependent ASD expressions, in dependency order.
+        const auto resolve = [overrides](u32 key, auto value) {
+            if constexpr (acul::is_same_v<decltype(value), f32>)
+                for (const auto &entry : overrides)
+                    if (entry.key == key) return entry.value;
+            return value;
+        };
 {% for variable in variables %}
-        const auto {{ variable.name }} = {{ variable.value }};
+        const auto {{ variable.name }} = resolve({{ variable.macro }}, {{ variable.value }});
         result->set_var({{ variable.macro }}, {{ variable.name }});
 {% endfor %}
 {% for rule in rules %}

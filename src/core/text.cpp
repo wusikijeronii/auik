@@ -346,7 +346,7 @@ namespace auik
                         instance.z_order = render_config.z_order;
                         instance.texture_id = static_cast<u16>(glyph->texture_id.bind_slot);
                         instance.clip_id = render_config.clip_id;
-                        instance.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+                        instance.flags = glyph->texture_id.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
                         out.push_back(instance);
                     }
                 }

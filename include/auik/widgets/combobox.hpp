@@ -117,6 +117,7 @@ namespace auik
         public:
             u32 selected_index() const { return _selected_index; }
             AUIK_EXPORT void set_selected_index(u32 index);
+            AUIK_EXPORT void on_change(change_event &event) override;
 
         protected:
             combobox_base(u32 id, u32 index, amal::vec2 size, struct widget_flags flags)

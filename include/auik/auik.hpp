@@ -164,7 +164,7 @@ namespace auik
     AUIK_EXPORT bool show_widget(u32 id);
     AUIK_EXPORT void focus_widget(class widget *widget);
 
-    // transient widgets are redrawn independently from the persistent widget tree.
+    // transient widgets are redrawn independently from the persistent widget tree. Call mark_redraw() when the visual changes.
     AUIK_EXPORT void push_widget_to_transient_cache(class widget *widget);
     AUIK_EXPORT bool erase_widget_from_transient_cache(class widget *widget);
 
@@ -234,14 +234,11 @@ namespace auik
         if (!ctx.disposal_queue.is_main_queue_empty()) ctx.disposal_queue.flush_main_queue();
         if (!ctx.transient_cache.empty() && !(ctx.dirty_flags & detail::layout_update_dirty_mask))
         {
-            bool has_visible_transient = false;
             for (class widget *widget : ctx.transient_cache)
             {
                 if (!widget || !widget->visible()) continue;
-                has_visible_transient = true;
                 widget->update_draw_commands(draw_reason_flags::transient);
             }
-            if (has_visible_transient) ctx.dirty_flags |= dirty_flags::redraw;
         }
     }
 
@@ -269,6 +266,9 @@ namespace auik
         if (ctx.dirty_flags & dirty_flags::streams) sync_draw_streams();
         detail::clear_dirty_flags(detail::gpu_cache_update_dirty_mask);
     }
+
+    // Redraw the current frame without scheduling a host wake-up or invalidating layout.
+    inline void mark_redraw() { detail::get_context().dirty_flags |= dirty_flags::redraw; }
 
     inline bool is_dirty_render()
     {
@@ -298,6 +298,15 @@ namespace auik
     {
         detail::mark_fast_update_dirty();
         mark_host_refresh_request();
+    }
+
+    inline bool is_fast_layout_update() { return detail::is_fast_layout_update(); }
+
+    // Finish an interactive resize with a full layout on the current frame.
+    inline void finish_fast_update()
+    {
+        detail::clear_dirty_flags(dirty_flags::fast_update);
+        detail::mark_layout_dirty();
     }
 
     inline void set_raw_mouse_mode(bool value) { detail::get_context().raw_mouse_mode = value; }

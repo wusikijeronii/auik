@@ -1957,7 +1957,7 @@ namespace auik
         icon.z_order = visual.rect.depth;
         icon.texture_id = static_cast<u16>(static_texture.bind_slot);
         icon.clip_id = visual.rect.clip_id;
-        icon.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+        icon.flags = static_texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
         emit_context_draw(ctx, stream, visual.icon_draw, &icon, visual.rect, false);
 
         if (animating)

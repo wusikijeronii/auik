@@ -14,7 +14,19 @@ namespace auik
         if (value == static_cast<T>(0)) return "0";
 
         char buffer[64]{};
-        const int display_precision = precision == AUIK_DRAG_DISPLAY_PRECISION_AUTO ? 6 : static_cast<int>(precision);
+        constexpr int auto_precision = 6;
+        if (precision == AUIK_DRAG_DISPLAY_PRECISION_AUTO)
+        {
+            // Prefer a short round-trip decimal over exposing float representation noise.
+            const int count = acul::to_string(value, buffer, sizeof(buffer), 0);
+            if (count > 0)
+            {
+                const auto *dot = static_cast<const char *>(memchr(buffer, '.', count));
+                if (!memchr(buffer, 'e', count) && (!dot || buffer + count - dot - 1 <= auto_precision))
+                    return acul::string(buffer, buffer + count);
+            }
+        }
+        const int display_precision = precision == AUIK_DRAG_DISPLAY_PRECISION_AUTO ? auto_precision : precision;
         const int size = acul::to_string(value, buffer, sizeof(buffer), display_precision);
         if (size > 0)
         {

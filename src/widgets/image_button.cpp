@@ -2,7 +2,9 @@
 #include <auik/auik.hpp>
 #include <auik/detail/depth.hpp>
 #include <auik/detail/pixel_snap.hpp>
+#include <auik/detail/vertex_draw/quads.hpp>
 #include <auik/pipelines.hpp>
+#include <auik/post_effects.hpp>
 #include <auik/widgets/image_button.hpp>
 #include "../core/session_stream_utils.hpp"
 
@@ -153,7 +155,10 @@ namespace auik
         const child_layout_flags image_layout = resolve_style_align_layout(style);
         const amal::vec2 padded_image_pos = align_rect_pos(pos, widsize, padded_image_size, image_layout);
         _image_rect.bounds = {{padded_image_pos.x + padding.x, padded_image_pos.y + padding.y}, image_size};
-        _image_rect.bounds = detail::snap_rect_offset_to_pixel_grid(_image_rect.bounds);
+        // Snapping before rotation shifts the icon relative to its pivot on relayout.
+        const auto *effect = get_post_effect();
+        if (!effect || effect != get_rotate_post_effect())
+            _image_rect.bounds = detail::snap_rect_offset_to_pixel_grid(_image_rect.bounds);
         _image_rect.clip_id = clip_id();
         _image_rect.depth = detail::next_depth(_content_depth_range);
         _image_rect.hit_depth = _image_rect.depth;
@@ -233,8 +238,41 @@ namespace auik
         image_data.z_order = _image_rect.depth;
         image_data.texture_id = static_cast<u16>(texture_id.bind_slot);
         image_data.clip_id = clip_id();
-        image_data.flags = resolve_coverage_mode() ? AUIK_TEXTURE_INSTANCE_TINT_BIT : 0u;
+        image_data.flags = texture_id.flags | (resolve_coverage_mode() ? AUIK_TEXTURE_INSTANCE_TINT_BIT : 0u);
         emit_context_draw(ctx, textured_quads_stream, _image_draw, &image_data, _image_rect, false);
+    }
+
+    void vertex_image_button::draw(draw_ctx &ctx)
+    {
+        const auto &style = get_theme()->get_style(_style.id);
+        _vertices.clear();
+        _indices.clear();
+        const auto half = size() * .5f;
+        detail::append_rounded_quad(_vertices, _indices, position() + half, half, {1.f, 0.f}, style.border_radius(),
+                                    z_order(), style.background_color(), clip_id());
+        vertex_stream_batch_data bg{_vertices.data(), _indices.data(), u32(_vertices.size()), u32(_indices.size())};
+        emit_vertex_stream_batch(ctx, get_primary_vertex_stream(), _bg, bg, rect(), can_emit_hit(ctx), false);
+
+        auto tex = resolve_texture_id();
+        if (!tex.handle) return;
+        tex.bind_slot = get_texture_bind_slot(tex.handle);
+        if (tex.bind_slot == AUIK_INVALID_DRAW_DATA_ID) return;
+        const auto uv = resolve_uv_rect();
+        constexpr amal::vec2 corners[] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        constexpr textured_vertex_stream_index indices[] = {0, 1, 2, 0, 2, 3};
+        textured_vertex_stream_vertex vertices[4];
+        const bool coverage = resolve_coverage_mode();
+        const u32 tint = coverage ? style.text_color() : 0xffffffffu;
+        for (u32 i = 0; i < 4; ++i)
+            vertices[i] = {_image_rect.bounds.offset + corners[i] * _image_rect.bounds.size,
+                           _image_rect.depth,
+                           0.f,
+                           uv.offset + corners[i] * uv.size,
+                           clip_id(),
+                           tint};
+        textured_vertex_stream_batch_data batch{vertices, indices, 4, 6, tex};
+        batch.flags = coverage ? AUIK_TEXTURE_INSTANCE_TINT_BIT : 0u;
+        emit_context_draw(ctx, get_primary_textured_vertex_stream(), _image_draw, &batch, _image_rect, false);
     }
 
     bool image_button::has_draw_record() const
@@ -253,7 +291,7 @@ namespace auik
             stream.write(widget->image_size()).write(widget->coverage_mode()).write(widget->style_tag());
         }
 
-        umbf::block *read_image_button(acul::bin_stream &stream)
+        template <class Button> umbf::block *read_image_button(acul::bin_stream &stream)
         {
             const auto common = detail::read_widget_common_data(stream);
             amal::vec2 image_size{};
@@ -261,9 +299,9 @@ namespace auik
             u32 style_tag = AUIK_STYLE_TAG_IMAGE_BUTTON;
             stream.read(image_size).read(coverage_mode).read(style_tag);
 
-            auto *widget = acul::alloc<image_button>(common.id, AUIK_INVALID_TEXTURE_ID, image_size, common.inline_size,
-                                                     amal::rect{{0.0f, 0.0f}, {1.0f, 1.0f}},
-                                                     widget_flags(common.widget_flags), style_tag);
+            auto *widget = acul::alloc<Button>(common.id, AUIK_INVALID_TEXTURE_ID, image_size, common.inline_size,
+                                               amal::rect{{0.0f, 0.0f}, {1.0f, 1.0f}},
+                                               widget_flags(common.widget_flags), style_tag);
             widget->set_coverage_mode(coverage_mode);
             detail::apply_widget_common_data(widget, common);
             return widget;
@@ -279,6 +317,9 @@ namespace auik
 
     namespace streams
     {
-        extern AUIK_EXPORT const umbf::registry::block_stream image_button{read_image_button, write_image_button};
+        extern AUIK_EXPORT const umbf::registry::block_stream image_button{read_image_button<class image_button>,
+                                                                           write_image_button};
+        extern AUIK_EXPORT const umbf::registry::block_stream vertex_image_button{
+            read_image_button<class vertex_image_button>, write_image_button};
     } // namespace streams
 } // namespace auik

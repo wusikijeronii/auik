@@ -25,7 +25,6 @@ namespace auik::detail
         atlas_texture_resource texture{};
         umbf::image2d surface{};
         umbf::skyline_packer packer{};
-        acul::vector<amal::irect> rects;
     };
 
     struct atlas_state

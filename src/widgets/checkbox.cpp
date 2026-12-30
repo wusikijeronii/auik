@@ -167,7 +167,7 @@ namespace auik
                 checkmark_data.z_order = _checkmark_rect.depth;
                 checkmark_data.texture_id = static_cast<u16>(_checkmark_texture.bind_slot);
                 checkmark_data.clip_id = clip_id();
-                checkmark_data.flags = AUIK_TEXTURE_INSTANCE_TINT_BIT;
+                checkmark_data.flags = _checkmark_texture.flags | AUIK_TEXTURE_INSTANCE_TINT_BIT;
                 emit_context_draw(ctx, textured_quads_stream, _checkmark_draw, &checkmark_data, _checkmark_rect, false);
             }
         }

@@ -1,5 +1,7 @@
 Tag,ID
 accent-text-button,0xDCEF57FC
+base-text-size,0xF992F2A2
+caption-size,0xDB2AED0A
 caret,0x55A20797
 checkbox,0x56C0017A
 close-button,0x8CC743F3
@@ -38,6 +40,7 @@ global,0x00000000
 gradient-slider,0x5043E2F0
 gradient-slider-grab,0xE100CA9A
 gradient-slider-grab-border,0x50332FFE
+heading-size,0x8A7582D0
 image-button,0x26B85E4C
 main-menu-bar,0x7D6CD92D
 main-menu-item,0x68EED42A
@@ -93,6 +96,7 @@ table-row-alt,0xC24AB568
 table-tree-resize-border,0x56DEA60A
 text-button,0xB0CFEF4B
 text-drag-icon,0xF67AC9E8
+text-size,0x9C32F754
 textbox,0xFD48AA2F
 textbox-affix,0x1CA63C59
 titlebar,0x1B0FAC37

@@ -268,6 +268,7 @@ namespace auik
         resolver.block_streams[AUIK_TAG_IMAGE] = &streams::image;
         resolver.block_streams[AUIK_TAG_CHECKER_IMAGE] = &streams::checker_image;
         resolver.block_streams[AUIK_TAG_IMAGE_BUTTON] = &streams::image_button;
+        resolver.block_streams[AUIK_TAG_VERTEX_IMAGE_BUTTON] = &streams::vertex_image_button;
         resolver.block_streams[AUIK_TAG_TEXT] = &streams::text;
         resolver.block_streams[AUIK_TAG_ETEXT] = &streams::etext;
         resolver.block_streams[AUIK_TAG_TEXT_BUTTON] = &streams::text_button;

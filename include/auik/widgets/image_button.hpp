@@ -1,10 +1,12 @@
 #pragma once
 
+#include "../pipelines.hpp"
 #include "../theme.hpp"
 #include "image.hpp"
 #include "widget.hpp"
 
-#define AUIK_TAG_IMAGE_BUTTON 0xF669C205u
+#define AUIK_TAG_IMAGE_BUTTON        0xF669C205u
+#define AUIK_TAG_VERTEX_IMAGE_BUTTON 0x2CB46445u
 
 namespace auik
 {
@@ -52,6 +54,7 @@ namespace auik
         {
             if (_style.tag_id == tag_id) return;
             _style = {theme::STYLE_ID_INVALID, tag_id};
+            set_rect_tag_id(tag_id);
         }
 
         virtual u32 signature() const noexcept override { return AUIK_TAG_IMAGE_BUTTON; }
@@ -76,6 +79,27 @@ namespace auik
         AUIK_NO_EXPORT bool resolve_coverage_mode() const;
         AUIK_NO_EXPORT bool has_draw_record() const;
     };
+
+    // Use vertex streams for both surfaces so geometric post effects also transform the icon.
+    class AUIK_CLASS_EXPORT vertex_image_button final : public image_button
+    {
+    public:
+        using image_button::image_button;
+        u32 signature() const noexcept override { return AUIK_TAG_VERTEX_IMAGE_BUTTON; }
+        AUIK_EXPORT void draw(draw_ctx &ctx) override;
+
+    private:
+        acul::vector<vertex_stream_vertex> _vertices;
+        acul::vector<u32> _indices;
+    };
+
+    inline vertex_image_button *make_vertex_image_button(u32 id, image *image, amal::vec2 image_size = {0.f},
+                                                         amal::vec2 size = AUIK_SIZE_INHERIT)
+    {
+        constexpr widget_flags flags =
+            widget_flags::visible | widget_flags::attachable | widget_flags::cache_snapshot | widget_flags::hittable;
+        return acul::alloc<vertex_image_button>(id, image, image_size, size, flags, AUIK_STYLE_TAG_IMAGE_BUTTON);
+    }
 
     inline image_button *make_image_button(u32 id, texture_id texture_id, amal::vec2 image_size = {0.0f, 0.0f},
                                            amal::vec2 size = {0.0f, 0.0f},
@@ -107,5 +131,6 @@ namespace auik
     namespace streams
     {
         extern AUIK_EXPORT const umbf::registry::block_stream image_button;
-    }
+        extern AUIK_EXPORT const umbf::registry::block_stream vertex_image_button;
+    } // namespace streams
 } // namespace auik

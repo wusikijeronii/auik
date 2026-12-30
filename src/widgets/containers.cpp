@@ -84,9 +84,12 @@ namespace auik
             const f32 safe_available_height = amal::max(available_height, 0.0f);
             const f32 safe_fill_available = amal::max(fill_available_width, 0.0f);
             const f32 requested_width = amal::max(fallback_size.x, 0.0f);
-            const f32 occupied_width = child->width_fill()    ? amal::min(safe_fill_available, safe_available)
-                                       : child->width_fixed() ? requested_width
-                                                              : amal::min(requested_width, safe_available);
+            // The scrollable work area can be wider than its viewport. Honor the same minimum
+            // that contributed to its scroll range without stretching narrower siblings.
+            const f32 occupied_width = child->width_fill()
+                                           ? amal::min(amal::max(safe_fill_available, requested_width), safe_available)
+                                           : child->width_fixed() ? requested_width
+                                                                  : amal::min(requested_width, safe_available);
             const f32 occupied_height = child->height_fill() ? safe_available_height : amal::max(fallback_size.y, 0.0f);
             return {{occupied_width, occupied_height}, {occupied_width, occupied_height}};
         }
@@ -749,6 +752,11 @@ namespace auik
         const amal::vec2 content_size = {amal::max(size().x - padding.x - padding.z, 0.0f),
                                          amal::max(size().y - padding.y - padding.w, 0.0f)};
         layout_children({content_pos, content_size});
+        if (layout_measure_required(true) && size_fit(requested_size().y) && !has_explicit_height())
+        {
+            update_layout_min_size_with(margin, padding);
+            set_layout_size({size().x, required_size().y - margin.y - margin.w});
+        }
     }
 
     void block::translate(const amal::vec2 &delta)
@@ -1328,9 +1336,9 @@ namespace auik
         const amal::vec2 raw_available_size = {amal::max(size().x - padding.x - padding.z, 0.0f),
                                                amal::max(size().y - padding.y - padding.w, 0.0f)};
         const amal::vec4 frame_clip = clip_rect(clip_id());
-        const amal::vec4 visible_scroll_rect =
+        amal::vec4 visible_scroll_rect =
             detail::intersect_rects(frame_clip, {position().x, position().y, size().x, size().y});
-        const amal::vec2 available_size = raw_available_size;
+        amal::vec2 available_size = raw_available_size;
         ensure_scrollbars();
         const overflow_mode overflow_x = resolved_overflow.x;
         const overflow_mode overflow_y = resolved_overflow.y;
@@ -1408,6 +1416,15 @@ namespace auik
             with_scroll_trailing_padding(laid_out_children_size, need_scroll_x, need_scroll_y);
         if (laid_out_scroll_content_size != pre_layout_children_size)
         {
+            // A wrapped child can resolve its height only after receiving the available width.
+            if (layout_measure_required(true) && size_fit(requested_size().y) && !has_explicit_height())
+            {
+                update_layout_min_size_force();
+                set_layout_size({size().x, required_size().y - margin.y - margin.w});
+                available_size.y = amal::max(size().y - padding.y - padding.w, 0.f);
+                visible_scroll_rect =
+                    detail::intersect_rects(frame_clip, {position().x, position().y, size().x, size().y});
+            }
             children_layout_size = laid_out_children_size;
             bool refined_need_y = overflow_y == overflow_mode::scroll ||
                                   (overflow_y == overflow_mode::auto_ && children_layout_size.y > available_size.y);
@@ -2430,6 +2447,13 @@ namespace auik
             const amal::vec2 child_size{amal::max(content_size.x - content_padding.x - content_padding.z, 0.0f),
                                         amal::max(content_size.y - content_padding.y - content_padding.w, 0.0f)};
             layout_children({child_pos, child_size});
+            if (layout_measure_required(true) && size_fit(requested_size().y) && !has_explicit_height())
+            {
+                update_layout_min_size_force();
+                set_layout_size({size().x, required_size().y - margin.y - margin.w});
+                _content_rect.bounds.size.y =
+                    amal::max(size().y - header_h - content_margin.y - content_margin.w, 0.f);
+            }
         }
     }
 

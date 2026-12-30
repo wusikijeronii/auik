@@ -7,11 +7,10 @@
 #include <auik/pipelines.hpp>
 #include <auik/widgets/text.hpp>
 #include "../core/session_stream_utils.hpp"
+#include "detail/caret_state.hpp"
 
 #define AUIK_TEXT_SHRINK_RECORD_RATIO       8
 #define AUIK_TEXT_SHRINK_RECORD_MIN_REMOVED 64
-#define AUIK_ETEXT_CARET_ON_TIME            0.80
-#define AUIK_ETEXT_CARET_PERIOD             1.20
 
 namespace auik
 {
@@ -380,8 +379,7 @@ namespace auik
 
         auto measure_config = _layout_config;
         if (width_mode() == text_layout_width_mode::bounds && measure_config.max_width <= 0.0f &&
-            size_concrete(size().x) && size().x > 0.0f &&
-            (width_fixed() || multiline()))
+            size_concrete(size().x) && size().x > 0.0f && (width_fixed() || (width_fill() && multiline())))
             measure_config.max_width = amal::max(size().x - margin.x - margin.z - padding.x - padding.z, 0.0f);
 
         const bool is_ok = multiline()
@@ -403,7 +401,7 @@ namespace auik
         if (width_fixed() && !width_fill()) min_size.x = style_size().x;
         // Inherited fill still needs an intrinsic width for parents that size themselves to the label.
         else if (size_fill(inline_size().x) && width_mode() == text_layout_width_mode::bounds) min_size.x = 0.0f;
-        else if (size_concrete(size().x) && size().x > 0.0f && multiline())
+        else if (width_fill() && size_concrete(size().x) && size().x > 0.0f && multiline())
             min_size.x = amal::max(min_size.x, size().x);
 
         if (height_fixed() && !height_fill()) min_size.y = style_size().y;
@@ -427,7 +425,7 @@ namespace auik
         const bool measure_matches_bounds = layout_measure_was_updated() &&
                                             width_mode() == text_layout_width_mode::bounds &&
                                             _layout_config.max_width <= 0.0f && size_concrete(measured_bounds.x) &&
-                                            measured_bounds.x > 0.0f && (width_fixed() || (multiline() && !width_fill()));
+                                            measured_bounds.x > 0.0f && width_fixed();
         const f32 min_width = text_style_min_width(*this, style);
         const f32 min_height = text_style_min_height(*this, style);
         const amal::vec2 required_outer = required_size();
@@ -453,8 +451,8 @@ namespace auik
             effective_max_width = inner_size.x;
         const bool single_line_measure_fits = !multiline() && !_layout_result.truncated && effective_max_width > 0.0f &&
                                               _layout_result.size.x <= effective_max_width;
-        const bool layout_fits_bounds = width_mode != text_layout_width_mode::bounds ||
-                                        effective_max_width <= 0.0f || _layout_result.size.x <= effective_max_width;
+        const bool layout_fits_bounds = width_mode != text_layout_width_mode::bounds || effective_max_width <= 0.0f ||
+                                        _layout_result.size.x <= effective_max_width;
         const bool reuse_layout =
             layout_fits_bounds &&
             (!width_changed || width_mode != text_layout_width_mode::bounds || _layout_config.max_width > 0.0f ||
@@ -469,12 +467,14 @@ namespace auik
             const f32 resolved_width = auto_width ? amal::max(_layout_result.size.x, min_width)
                                                   : amal::max(_layout_result.size.x, inner_size.x);
             if (auto_width) outer_size.x = resolved_width + padding.x + padding.z;
-            if (multiline() && width_fill() && width_mode == text_layout_width_mode::bounds &&
-                !height_fixed() && !height_fill())
+            if (multiline() && width_fill() && width_mode == text_layout_width_mode::bounds && !height_fixed() &&
+                !height_fill())
             {
                 // Wrapping is resolved after the parent assigns a width. Reserve the resulting rows.
                 outer_size.y = resolved_height + padding.y + padding.w;
-                set_required_size({required_outer.x, outer_size.y + margin.y + margin.w});
+                const f32 height = outer_size.y + margin.y + margin.w;
+                set_required_size({required_outer.x, height});
+                if (height != required_outer.y) parent()->invalidate_layout_measure();
             }
             else if (auto_height) outer_size.y = resolved_height + padding.y + padding.w;
             set_layout_size(outer_size);
@@ -822,7 +822,7 @@ namespace auik
 
     struct etext_edit_data
     {
-        f64 caret_anim_reset_time = 0.0;
+        detail::caret_state caret_state;
         u64 caret_task = 0;
     };
 
@@ -1085,8 +1085,7 @@ namespace auik
         if (active)
         {
             detail::update_window_time(detail::get_context().window_ctx);
-            const f64 elapsed = detail::get_context().window_ctx->time - _edit->caret_anim_reset_time;
-            blink_on = amal::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD) < AUIK_ETEXT_CARET_ON_TIME;
+            blink_on = _edit->caret_state.blink_on(detail::get_context().window_ctx->time);
         }
 
         const auto &caret_style = get_theme()->get_style(_caret_style.id);
@@ -1101,6 +1100,12 @@ namespace auik
             caret.rect = caret_rect(line_index, cursor_x_on_line(line_index, cursor), caret_w);
         }
         else caret.rect = {position(), {caret_w, 0.0f}};
+        if (ctx.reason == draw_reason_flags::transient)
+        {
+            if (_edit->caret_state.matches(_caret, caret.rect)) return;
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
+        }
+        _edit->caret_state.last_rect = caret.rect;
         caret.z_order = detail::next_depth(depth_range());
         caret.background_color = visible ? caret_style.background_color() : 0;
         caret.mask = clip_id();
@@ -1113,7 +1118,7 @@ namespace auik
         if (!_edit) return;
         detail::update_window_time(detail::get_context().window_ctx);
         if (_edit->caret_task) cancel_delayed_task(_edit->caret_task);
-        _edit->caret_anim_reset_time = detail::get_context().window_ctx->time;
+        _edit->caret_state.reset_time = detail::get_context().window_ctx->time;
         _edit->caret_task = 0;
     }
 
@@ -1125,12 +1130,8 @@ namespace auik
 
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 now = detail::get_context().window_ctx->time;
-        const f64 elapsed = now - _edit->caret_anim_reset_time;
-        const f64 phase = amal::fmod(elapsed, AUIK_ETEXT_CARET_PERIOD);
-        const f64 remaining =
-            phase < AUIK_ETEXT_CARET_ON_TIME ? (AUIK_ETEXT_CARET_ON_TIME - phase) : (AUIK_ETEXT_CARET_PERIOD - phase);
-        _edit->caret_task = schedule_delayed_host_task(
-            id(), now + (remaining > 0.001 ? remaining : 0.001), [this]() { update_transient_draw_commands(); });
+        _edit->caret_task = schedule_delayed_host_task(id(), _edit->caret_state.next_blink(now),
+                                                       [this]() { update_transient_draw_commands(); });
     }
 
     void etext::update_transient_draw_commands()
@@ -1139,7 +1140,6 @@ namespace auik
         _edit->caret_task = 0;
         if (detail::get_context().focus_id != id()) return;
         update_draw_commands(draw_reason_flags::transient);
-        detail::get_context().dirty_flags |= dirty_flags::redraw;
         schedule_caret_blink();
     }
 

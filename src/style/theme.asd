@@ -9,10 +9,15 @@
 @color-text: (230, 230, 230)
 @color-picker-size: 185px
 
+@base-text-size: 9
+@text-size: @(@base-text-size * 1pt)
+@caption-size: @((@base-text-size - 1) * 1pt)
+@heading-size: @((@base-text-size + 3.5) * 1pt)
+
 global at #0:
     color: @color-text
     font-family: @font(0)
-    font-size: 8.8pt
+    font-size: @text-size
     margin: (3px, 0px)
     inline-spacing: 4px
     size: (fill, fit)
@@ -77,7 +82,7 @@ shortcut-key:
 
 shortcut-key-text:
     margin: 0px
-    font-size: 8pt
+    font-size: @caption-size
 
 shortcut-input:
     align:
@@ -263,7 +268,7 @@ text-button:
     width: fit
     height: fit
     padding: (6px, 16px)
-    font-size: @(12px * @dpi)
+    font-size: @text-size
     align:
         horizontal: center
     bg-color: @color-surface-light
@@ -278,7 +283,7 @@ accent-text-button:
     width: fit
     height: fit
     padding: (6px, 16px)
-    font-size: @(12px * @dpi)
+    font-size: @text-size
     align:
         horizontal: center
     bg-color: @color-surface-light
@@ -295,7 +300,7 @@ transparent-button:
     align:
         horizontal: center
     padding: (6px, 16px)
-    font-size: @(12px * @dpi)
+    font-size: @text-size
     radius: 5px
     @hover:
         bg-color: @color-hover
@@ -304,7 +309,7 @@ transparent-button:
 
 modal-title:
     margin: (10px, 0px, 10px, 0px)
-    font-size: @(17px * @dpi)
+    font-size: @heading-size
     font-family: @font(1)
 
 modal-message-area:
@@ -316,7 +321,7 @@ modal-icon:
     margin: (0px, 0px, 10px, 0px)
 
 modal-batch-label:
-    font-size: @(11px * @dpi)
+    font-size: @caption-size
 
 modal-controls-area:
     margin: (15px, 0px, 6px, 0px)
@@ -335,7 +340,7 @@ image-button:
         vertical: center
     inline-spacing: @(7px * @dpi)
     padding: (4px, 9px)
-    font-size: @(13px * @dpi)
+    font-size: @text-size
     bg-color: @color-surface-light
     radius: 6px
 
@@ -344,7 +349,7 @@ textbox extends @textbox-base
 textbox-affix:
     margin: 0px
     padding: 0px
-    font-size: @(11px * @dpi)
+    font-size: @caption-size
     color: (164, 164, 168)
 
 multiline-textbox:
@@ -405,7 +410,7 @@ switch-button-grab:
 
 combo-box:
     padding: (4px, 9px)
-    font-size: @(13px * @dpi)
+    font-size: @text-size
     bg-color: @color-surface-light
     radius: 6px
     @hover:

@@ -6,9 +6,8 @@
 #include <auik/pipelines.hpp>
 #include <auik/widgets/textbox.hpp>
 #include "../core/session_stream_utils.hpp"
+#include "detail/caret_state.hpp"
 
-#define AUIK_TEXTBOX_CARET_ON_TIME                    0.80
-#define AUIK_TEXTBOX_CARET_PERIOD                     1.20
 #define AUIK_TEXTBOX_CARET_BLINK_TASK_SCHEDULED_BIT   0x01u
 #define AUIK_TEXTBOX_SELECTION_DRAG_PRESS_PENDING_BIT 0x02u
 #define AUIK_TEXTBOX_SELECTION_DRAG_ACTIVE_BIT        0x04u
@@ -159,17 +158,29 @@ namespace auik
         emit_context_draw_batch(ctx, stream, draw_ids, dots, AUIK_TEXTBOX_SELECTION_DRAG_DOT_COUNT);
     }
 
+    struct text_drag_icon_state
+    {
+        draw_data_id dots[AUIK_TEXTBOX_SELECTION_DRAG_DOT_COUNT]{};
+        style_selector style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TEXT_DRAG_ICON};
+        amal::vec2 position{};
+        bool visible = false;
+
+        bool matches(bool show, amal::vec2 pos) const
+        {
+            return visible == show && (!show || (detail::has_render_record(dots[0]) && position == pos));
+        }
+    };
+
     struct textbox_edit_data
     {
         acul::vector<amal::rect> selection_rects;
         acul::vector<draw_data_id> selections;
         acul::vector<draw_data_id> password_dots;
         draw_data_id caret{};
-        draw_data_id selection_drag_dots[AUIK_TEXTBOX_SELECTION_DRAG_DOT_COUNT]{};
         style_selector caret_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_CARET};
         style_selector selection_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_SELECTION};
-        style_selector drag_icon_style{theme::STYLE_ID_INVALID, AUIK_STYLE_TAG_TEXT_DRAG_ICON};
-        f64 caret_anim_reset_time = 0.0;
+        text_drag_icon_state drag_icon;
+        detail::caret_state caret_state;
         u8 flags = 0;
     };
 
@@ -230,7 +241,7 @@ namespace auik
         {
             flags |= resolve_style_selector(_edit->caret_style, id(), parent_id, style_state::normal);
             flags |= resolve_style_selector(_edit->selection_style, id(), parent_id, style_state::normal);
-            flags |= resolve_style_selector(_edit->drag_icon_style, id(), parent_id, style_state::normal);
+            flags |= resolve_style_selector(_edit->drag_icon.style, id(), parent_id, style_state::normal);
         }
         if (_scrollbar_y) flags |= _scrollbar_y->update_style_invalidated();
         _text.set_style_tag(style_tag());
@@ -452,7 +463,7 @@ namespace auik
             _edit->selections.clear();
             _edit->password_dots.clear();
             _edit->caret = {};
-            for (auto &draw : _edit->selection_drag_dots) draw = {};
+            for (auto &draw : _edit->drag_icon.dots) draw = {};
         }
     }
 
@@ -511,7 +522,8 @@ namespace auik
     {
         const bool transient = ctx.reason & draw_reason_flags::transient;
         // Cached widgets record their overlay separately after the regular widget tree.
-        const bool draw_transient_payload = transient || (!this->transient() && (ctx.reason & draw_reason_flags::record));
+        const bool draw_transient_payload =
+            transient || (!this->transient() && (ctx.reason & draw_reason_flags::record));
         const f32 selection_z = detail::next_depth(depth_range());
         if (!transient)
         {
@@ -685,8 +697,7 @@ namespace auik
         if (active)
         {
             detail::update_window_time(detail::get_context().window_ctx);
-            const f64 elapsed = detail::get_context().window_ctx->time - _edit->caret_anim_reset_time;
-            blink_on = amal::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD) < AUIK_TEXTBOX_CARET_ON_TIME;
+            blink_on = _edit->caret_state.blink_on(detail::get_context().window_ctx->time);
         }
 
         const auto &caret_style = get_theme()->get_style(_edit->caret_style.id);
@@ -704,6 +715,12 @@ namespace auik
             caret.rect = caret_rect(line_index, x, caret_w);
         }
         else caret.rect = {_content_pos, {caret_w, 0.0f}};
+        if (ctx.reason == draw_reason_flags::transient)
+        {
+            if (_edit->caret_state.matches(_edit->caret, caret.rect)) return;
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
+        }
+        _edit->caret_state.last_rect = caret.rect;
         caret.z_order = detail::next_depth(depth_range());
         caret.background_color = visible ? caret_style.background_color() : 0;
         caret.mask = text_content_clip_id();
@@ -724,7 +741,7 @@ namespace auik
             (accepts_newline() || (ui.focus_id == id() && editing_text() && !_edit_state.has_selection())) &&
             preferred_drop_type(external_offer());
         bool show_drag_icon = external || (transient && (_edit->flags & AUIK_TEXTBOX_SELECTION_DRAG_ACTIVE_BIT));
-        const auto &drag_icon_style = get_theme()->get_style(_edit->drag_icon_style.id);
+        const auto &drag_icon_style = get_theme()->get_style(_edit->drag_icon.style.id);
         amal::vec2 icon_pos = _content_pos;
         f32 icon_line_h = style.text_size();
         if (show_drag_icon)
@@ -737,9 +754,15 @@ namespace auik
             }
             icon_pos = cursor_screen_pos(drop_cursor);
         }
-        draw_text_drag_icon(ctx, _edit->selection_drag_dots, icon_pos, icon_line_h,
-                            (selection_z + _text.z_order()) * 0.5f, text_content_clip_id(), drag_icon_style,
-                            show_drag_icon);
+        if (ctx.reason == draw_reason_flags::transient)
+        {
+            if (_edit->drag_icon.matches(show_drag_icon, icon_pos)) return;
+            detail::get_context().dirty_flags |= dirty_flags::redraw;
+        }
+        _edit->drag_icon.visible = show_drag_icon;
+        _edit->drag_icon.position = icon_pos;
+        draw_text_drag_icon(ctx, _edit->drag_icon.dots, icon_pos, icon_line_h, (selection_z + _text.z_order()) * 0.5f,
+                            text_content_clip_id(), drag_icon_style, show_drag_icon);
     }
 
     void textbox::on_focus(bool focused)
@@ -1281,7 +1304,7 @@ namespace auik
     {
         if (!_edit) return;
         detail::update_window_time(detail::get_context().window_ctx);
-        _edit->caret_anim_reset_time = detail::get_context().window_ctx->time;
+        _edit->caret_state.reset_time = detail::get_context().window_ctx->time;
         cancel_delayed_tasks(id());
         _edit->flags &= ~AUIK_TEXTBOX_CARET_BLINK_TASK_SCHEDULED_BIT;
     }
@@ -1294,13 +1317,8 @@ namespace auik
 
         detail::update_window_time(detail::get_context().window_ctx);
         const f64 now = detail::get_context().window_ctx->time;
-        const f64 elapsed = now - _edit->caret_anim_reset_time;
-        const f64 phase = amal::fmod(elapsed, AUIK_TEXTBOX_CARET_PERIOD);
-        const f64 remaining = phase < AUIK_TEXTBOX_CARET_ON_TIME ? (AUIK_TEXTBOX_CARET_ON_TIME - phase)
-                                                                 : (AUIK_TEXTBOX_CARET_PERIOD - phase);
         _edit->flags |= AUIK_TEXTBOX_CARET_BLINK_TASK_SCHEDULED_BIT;
-        schedule_delayed_host_task(id(), now + (remaining > 0.001 ? remaining : 0.001),
-                                   [this]() { tick_caret_blink(); });
+        schedule_delayed_host_task(id(), _edit->caret_state.next_blink(now), [this]() { tick_caret_blink(); });
     }
 
     void textbox::tick_caret_blink()
@@ -1308,7 +1326,8 @@ namespace auik
         if (!_edit) return;
         _edit->flags &= ~AUIK_TEXTBOX_CARET_BLINK_TASK_SCHEDULED_BIT;
         if (detail::get_context().focus_id != id()) return;
-        redraw_external(_bg.render_id != AUIK_INVALID_DRAW_DATA_ID, draw_reason_flags::transient);
+        if (_bg.render_id == AUIK_INVALID_DRAW_DATA_ID) redraw_external(false);
+        else update_draw_commands(draw_reason_flags::transient);
         schedule_caret_blink();
     }
 
@@ -1725,7 +1744,7 @@ namespace auik
             for (const auto &draw_id : _edit->password_dots)
                 if (draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
         if (_edit->caret.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
-        for (const auto &draw_id : _edit->selection_drag_dots)
+        for (const auto &draw_id : _edit->drag_icon.dots)
             if (draw_id.render_id == AUIK_INVALID_DRAW_DATA_ID) return true;
         if (_scrollbar_y && _scrollbar_y->visible() && !_scrollbar_y->has_draw_record()) return true;
         return false;

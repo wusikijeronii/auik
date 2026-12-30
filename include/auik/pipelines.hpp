@@ -4,11 +4,11 @@
 #include "draw.hpp"
 #include "theme.hpp"
 
-#define AUIK_HAS_BORDER_BIT            0x1
-#define AUIK_HAS_RADIUS_BIT            0x2
-#define AUIK_HAS_CHECKER_BIT           0x4
-#define AUIK_INVERT_RADIUS_BIT         0x8
-#define AUIK_TEXTURE_INSTANCE_TINT_BIT 0x1
+#define AUIK_HAS_BORDER_BIT                  0x1
+#define AUIK_HAS_RADIUS_BIT                  0x2
+#define AUIK_HAS_CHECKER_BIT                 0x4
+#define AUIK_INVERT_RADIUS_BIT               0x8
+#define AUIK_TEXTURE_INSTANCE_TINT_BIT       0x1
 
 #define AUIK_BORDER_LEFT_BIT     0x1u
 #define AUIK_BORDER_TOP_BIT      0x2u
@@ -218,7 +218,7 @@ namespace auik
         f32 batch_id = 0.0f;
         amal::vec2 uv;
         u32 clip_id = 0;
-        u32 _unused1 = 0u;
+        u32 tint_color = 0xffffffffu;
     };
 
     static_assert(offsetof(textured_vertex_stream_vertex, position) == 0,
